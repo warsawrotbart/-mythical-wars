@@ -28,3 +28,10 @@ Thumbs.db
 /battlefield-v02/board_assets/
 /battlefield-v02/clock_assets/
 /battlefield-v02/hero/
+
+# AI pipeline (docs/ai-pipeline.md)
+graphify-out/
+.design-cache/
+obj/claude-compile-check*/
+.claude/settings.local.json
+.claude/worktrees/

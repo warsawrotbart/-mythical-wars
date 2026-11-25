@@ -88,6 +88,7 @@ Unity-порт:
 - Первое открытие `unity/` (без `Library`) показывает окна «URP Material upgrade» и «Importing scoped registries»; пока они открыты, `unity status` отвечает `starting`, а команды MCP — таймаутом. Закрыть окна в Editor.
 - Проект Unity по длинному пути (больше ~100 символов до `unity/`) упирается в предел Windows 260: шейдеры пакета URP не импортируются, `DirectoryNotFoundException` в консоли. Чистый клон для проверки — по короткому пути (`subst`).
 - Unity CLI 1.0 новее пакета `com.unity.pipeline` 0.8.0: каждый `unity status` пишет в консоль Editor ошибку «No command named 'editor status'». Это не ошибка проекта; перед проверкой консоли — `clear_console`, состояние — командой `editor_status`.
+- Unity MCP `capture_game_view` с `save_path` пишет кадр внутрь `Assets/` (появляется ассет и `.meta`): кадры в файл снимать `screenshot` с абсолютным путём в `.design-cache/`. Сборка и Play Mode в Editor без фокуса идут, только пока к нему обращаются (опрос `build_status`, `wait_for`).
 - В PowerShell `bash` может оказаться WSL (`C:\Windows\system32\bash.exe`): скрипты `tools/claude/*.sh` запускать через инструмент Bash (Git Bash) или хуки.
 
 ## Git

@@ -9,6 +9,7 @@
         "PrimeTween.Runtime",
         "Unity.Addressables",
         "Unity.ResourceManager",
+        "Unity.InputSystem",
         "Unity.TextMeshPro",
         "UnityEngine.UI"
     ],

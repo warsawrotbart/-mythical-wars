@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using MythicalWars.Engine.Battle;
+using PrimeTween;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,6 +22,7 @@ namespace MythicalWars.Game
             {
                 var view = CardView.Create(dialog, art, card.CardId, card.Uid, 220);
                 Ui.Place(view.Rect, x, 340);
+                Ui.PopIn(view.Rect, view.gameObject.AddComponent<CanvasGroup>(), x / 6000);
                 x += 250;
                 if (card.IsCoin)
                     continue;
@@ -31,7 +33,7 @@ namespace MythicalWars.Game
                     view.Glow(selected.Contains(card.Uid) ? Ui.Red : (Color?)null);
                 };
             }
-            Ui.Button("Confirm", dialog, art["Board/panel"], new Color32(34, 92, 48, 245), "Начать бой", 40, 760, 800, 400, 90, () =>
+            Ui.Button("Confirm", dialog, art["Board/panel"], Ui.Chosen, "Начать бой", 44, 735, 800, 450, 100, () =>
             {
                 UnityEngine.Object.Destroy(dialog.gameObject);
                 onConfirm(selected.ToList());
@@ -75,7 +77,7 @@ namespace MythicalWars.Game
                 }
                 y += spec.Steps.Count > 1 ? 340 : 420;
             }
-            confirm = Ui.Button("Confirm", dialog, art["Board/panel"], new Color32(34, 92, 48, 245), "Выбрать", 36, 720, 930, 240, 80, () =>
+            confirm = Ui.Button("Confirm", dialog, art["Board/panel"], Ui.Chosen, "Выбрать", 36, 720, 930, 240, 80, () =>
             {
                 problem.text = onConfirm(selected.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value.ToList())) ?? "";
                 if (problem.text == "")
@@ -106,17 +108,29 @@ namespace MythicalWars.Game
 
         public static void Result(RectTransform stage, BattleArt art, BattleWinner winner, Action onAgain, Action onMenu)
         {
-            var title = winner == BattleWinner.Player ? "Победа!" : winner == BattleWinner.Opponent ? "Поражение" : "Ничья";
+            var title = winner == BattleWinner.Player ? "Победа" : winner == BattleWinner.Opponent ? "Поражение" : "Ничья";
             var dialog = Window(stage, "", "");
-            Ui.Text("Result", dialog, title, 130, 260, 340, 1400, 180, winner == BattleWinner.Player ? Ui.Gold : Ui.Red);
-            Ui.Button("Again", dialog, art["Board/panel"], new Color32(34, 92, 48, 245), "Ещё раз", 44, 560, 620, 380, 100, onAgain);
-            Ui.Button("Menu", dialog, art["Board/panel"], Ui.Dark, "В меню", 44, 980, 620, 380, 100, onMenu);
+            var color = winner == BattleWinner.Player ? Ui.Gold : Ui.Red;
+            var label = Ui.Title("Result", dialog, title, 190, 160, 320, 1600, 230, color);
+            foreach (var line in new[] { Ui.Line(dialog, 360, 320, 1200, color), Ui.Line(dialog, 360, 566, 1200, color) })
+                if (!GameSettings.ReducedMotion)
+                {
+                    line.rectTransform.localScale = new Vector3(0, 1, 1);
+                    Tween.ScaleX(line.rectTransform, 1, 1.1f, Ease.OutCubic);
+                }
+            if (!GameSettings.ReducedMotion)
+                Tween.Custom(40f, 12f, 1.4f, value => label.characterSpacing = value, Ease.OutCubic);
+            Ui.Button("Again", dialog, art["Board/panel"], Ui.Chosen, "Ещё раз", 44, 560, 640, 380, 100, onAgain);
+            Ui.Button("Menu", dialog, art["Board/panel"], Ui.Dark, "В меню", 44, 980, 640, 380, 100, onMenu);
         }
 
         private static RectTransform Window(RectTransform stage, string title, string hint)
         {
-            var shade = Ui.Panel("Dialog", stage, null, new Color(0, 0, 0, .78f), 0, 0, Ui.Width, Ui.Height, true);
-            Ui.Text("Title", shade.transform, title, 52, 160, 90, 1600, 80, Ui.Gold);
+            var shade = Ui.Panel("Dialog", stage, null, new Color(.02f, .018f, .015f, .86f), 0, 0, Ui.Width, Ui.Height, true);
+            Ui.Title("Title", shade.transform, title, 64, 160, 80, 1600, 100);
+            var group = shade.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0;
+            Tween.Alpha(group, 1, Motion.Window, useUnscaledTime: true);
             Ui.Text("Hint", shade.transform, hint, 28, 160, 180, 1600, 50, Color.white, TextAlignmentOptions.Center);
             return shade.rectTransform;
         }

@@ -14,6 +14,7 @@ namespace MythicalWars.Game
         public Action Clicked;
         public Action<bool> Hovered;
         public Action DragStarted;
+        public Action Dragging;
         public Action<PointerEventData> DragEnded;
 
         private bool _dragged;
@@ -45,6 +46,9 @@ namespace MythicalWars.Game
 
         public void OnDrag(PointerEventData data)
         {
+            Position = data.position;
+            if (data.button == PointerEventData.InputButton.Left)
+                Dragging?.Invoke();
         }
 
         public void OnEndDrag(PointerEventData data)

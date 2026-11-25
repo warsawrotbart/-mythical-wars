@@ -5,7 +5,6 @@ using System.Linq;
 using MythicalWars.Engine.Battle;
 using MythicalWars.Engine.Cards;
 using PrimeTween;
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -18,32 +17,30 @@ namespace MythicalWars.Game
     {
         private const int Me = 0;
         private const int Bot = 1;
-        private const float BotPause = .75f;
-        private const float RowGap = 150;
+        private const float HandLine = -Ui.Height + 330;
+        private const float RowTop = -530;
 
-        private static readonly float[] RowY = { 548, 300 };
-        private static readonly Color Playable = new Color(.35f, 1, .45f, .9f);
-        private static readonly Color Selected = new Color(1, .85f, .3f, 1);
-        private static readonly Color Targeted = new Color(1, .35f, .3f, .95f);
-
-        private readonly Dictionary<string, MinionView> _minions = new Dictionary<string, MinionView>();
-        private readonly Dictionary<string, CardView> _cards = new Dictionary<string, CardView>();
-        private readonly List<Image> _enemyHand = new List<Image>();
-        private readonly HeroView[] _heroes = new HeroView[2];
+        private static readonly Color Playable = new Color(.85f, .7f, .4f, .8f);
+        private static readonly Color Selected = new Color(1, .95f, .82f, 1);
+        private static readonly Color Targeted = new Color(.8f, .17f, .1f, .95f);
 
         private BattleEngine _engine;
         private BattleArt _art;
         private BattleField _field;
         private RectTransform _stage;
-        private RectTransform _board;
-        private RectTransform _hand;
-        private RectTransform _effects;
+        private BattleTable _table;
+        private BattleEffects _effects;
+        private BattlePlayback _playback;
         private RectTransform _arrow;
+        private PauseMenu _pause;
         private CardView _preview;
         private Action _onAgain;
         private Action _onMenu;
         private bool _busy = true;
         private Selection _selection;
+
+        // No input while steps are shown and under the pause.
+        private bool Closed => _busy || _pause != null;
 
         private enum SourceKind
         {
@@ -59,23 +56,25 @@ namespace MythicalWars.Game
             _onAgain = onAgain;
             _onMenu = onMenu;
             _stage = (RectTransform)transform;
-            _field = new BattleField(_stage, art, EndTurn, onMenu, ClickEmpty);
+            _field = new BattleField(_stage, art, EndTurn, Pause, ClickEmpty);
             _field.SetNight(!BattleEngine.IsBright(engine.State.Time));
             CreateBoardZones();
-            _board = Layer("Board");
-            CreateHero(Bot, 672, 50);
-            CreateHero(Me, 672, 724);
-            _arrow = Ui.Panel("Arrow", _stage, null, new Color(1, .8f, .25f, .8f), 0, 0, 10, 8).rectTransform;
+            var world = Layer("World");
+            var board = Layer("Board");
+            board.SetParent(world, false);
+            _arrow = Ui.Panel("Arrow", world, null, new Color(.8f, .24f, .14f, .85f), 0, 0, 10, 6).rectTransform;
             _arrow.pivot = new Vector2(0, .5f);
             _arrow.gameObject.SetActive(false);
-            _hand = Layer("Hand");
-            _effects = Layer("Effects");
+            var hand = Layer("Hand");
+            _effects = new BattleEffects(Layer("Effects"), board);
+            _field.CreateToast(_stage);
+            _table = new BattleTable(board, hand, art) { CardCreated = ConnectCard, MinionCreated = ConnectMinion };
+            ConnectHero(Bot);
+            ConnectHero(Me);
+            _playback = new BattlePlayback(_table, _field, _effects, art, engine.State.Cards);
+            engine.RecordsSteps = true;
             Refresh();
-            BattleDialogs.Mulligan(_stage, art, engine.State.Players[Me].Hand, selected =>
-            {
-                _engine.ConfirmMulligan(selected);
-                AfterAction();
-            });
+            BattleDialogs.Mulligan(_stage, art, engine.State.Players[Me].Hand, selected => Act(() => _engine.ConfirmMulligan(selected)));
         }
 
         private RectTransform Layer(string name)
@@ -89,10 +88,9 @@ namespace MythicalWars.Game
             zone.gameObject.AddComponent<PointerRelay>().Clicked = () => ClickRow(Pointer());
         }
 
-        private void CreateHero(int owner, float x, float y)
+        private void ConnectHero(int owner)
         {
-            var hero = HeroView.Create(_board, _art, owner, x, y);
-            _heroes[owner] = hero;
+            var hero = _table.Hero(owner);
             hero.Pointer.Clicked = () => ClickHero(owner);
             hero.Pointer.DragStarted = () =>
             {
@@ -110,13 +108,60 @@ namespace MythicalWars.Game
             hero.WeaponPointer.Clicked = () => SelectHeroAttack(Me);
         }
 
+        private void ConnectCard(CardView view)
+        {
+            view.Pointer.Clicked = () => ClickCard(view.Uid);
+            view.Pointer.Hovered = over => HoverCard(view, over);
+            view.Pointer.DragStarted = () =>
+            {
+                if (_selection?.Uid != view.Uid)
+                    ClickCard(view.Uid);
+                if (_selection?.Uid == view.Uid && (_selection.Targets.Count == 0 || _selection.IsCreature))
+                    StartDrag(view);
+            };
+            view.Pointer.Dragging = () => MoveDragged(view);
+            view.Pointer.DragEnded = Drop;
+        }
+
+        private void ConnectMinion(MinionView view)
+        {
+            view.Pointer.Clicked = () => ClickMinion(view);
+            view.Pointer.Hovered = over => HoverFace(view.CardId, view.Rect, over);
+            view.Pointer.DragStarted = () =>
+            {
+                if (!IsTarget(Target.Minion(view.Owner, view.Uid)) && (_selection?.Kind != SourceKind.Attacker || _selection.Uid != view.Uid))
+                    SelectAttacker(view);
+            };
+            view.Pointer.DragEnded = Drop;
+        }
+
+        private void StartDrag(CardView view)
+        {
+            HidePreview();
+            _table.Drag(view.Uid);
+            MoveDragged(view);
+        }
+
+        // A creature opens a place in the row.
+        private void MoveDragged(CardView view)
+        {
+            if (_table.Dragged != view.Uid || _selection == null)
+                return;
+            view.Follow(Pointer());
+            _table.OpenGap(OverRow() ? _table.RowIndex(Pointer().x) : (int?)null);
+        }
+
         // Input.
         private void Update()
         {
-            if (_selection != null && (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame ||
-                Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame))
+            var escape = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame;
+            if (escape && _pause != null)
+                _pause.Close();
+            else if (_selection != null && (escape || Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame))
                 Cancel();
-            var aiming = _selection != null && _selection.Targets.Count > 0;
+            else if (escape)
+                Pause();
+            var aiming = _selection != null && _selection.Targets.Count > 0 && _table.Dragged == null;
             if (_arrow.gameObject.activeSelf != aiming)
                 _arrow.gameObject.SetActive(aiming);
             if (!aiming)
@@ -144,10 +189,17 @@ namespace MythicalWars.Game
 
         private void ClickEmpty()
         {
-            if (_selection?.Kind == SourceKind.Card && _selection.Targets.Count == 0 && Pointer().y > -Ui.Height + 330)
+            if (_selection?.Kind == SourceKind.Card && _selection.Targets.Count == 0 && Pointer().y > HandLine)
                 ClickRow(Pointer());
             else
                 Cancel();
+        }
+
+        // A creature without targets is put anywhere above the hand, with targets only over the own row.
+        private bool OverRow()
+        {
+            var y = Pointer().y;
+            return _selection.IsCreature && (_selection.Targets.Count == 0 ? y > HandLine : y < RowTop && y > RowTop - 220);
         }
 
         // A creature that needs a target takes its place first, then the target is chosen.
@@ -158,20 +210,20 @@ namespace MythicalWars.Game
                 Cancel();
                 return;
             }
-            var board = _engine.State.Players[Me].Board;
-            var position = board.Count(minion => _minions[minion.Uid].Rect.anchoredPosition.x < point.x);
+            var position = _table.RowIndex(point.x);
             if (_selection.Targets.Count == 0)
                 Play(_selection.Uid, null, _selection.Status.Choice, _selection.IsCreature ? position : (int?)null);
             else
             {
                 _selection.Position = position;
+                _table.Drag(null);
                 _field.Toast("Место выбрано, теперь выберите цель");
             }
         }
 
         private void ClickCard(string uid)
         {
-            if (_busy)
+            if (Closed)
                 return;
             if (_selection?.Uid == uid)
             {
@@ -194,7 +246,7 @@ namespace MythicalWars.Game
                 Kind = SourceKind.Card,
                 Uid = uid,
                 Status = status,
-                Origin = _cards[uid].Rect,
+                Origin = _table.Card(uid).Rect,
                 IsCreature = _engine.State.Cards.TryGetValue(hand.CardId, out var definition) && definition.Type == CardType.Creature,
                 Targets = status.TargetMode == TargetMode.None
                     ? new List<Target>()
@@ -204,7 +256,7 @@ namespace MythicalWars.Game
 
         private void ClickMinion(MinionView view)
         {
-            if (_busy || IsTarget(Target.Minion(view.Owner, view.Uid)) && TryTarget(Target.Minion(view.Owner, view.Uid)))
+            if (Closed || IsTarget(Target.Minion(view.Owner, view.Uid)) && TryTarget(Target.Minion(view.Owner, view.Uid)))
                 return;
             if (view.Owner == Me && _selection?.Kind == SourceKind.Card && (_selection.Targets.Count == 0 || _selection.IsCreature))
                 ClickRow(Pointer());
@@ -215,7 +267,7 @@ namespace MythicalWars.Game
         private void SelectAttacker(MinionView view)
         {
             Cancel();
-            if (_busy || view.Owner != Me)
+            if (Closed || view.Owner != Me)
                 return;
             var targets = AttackTargets(view.Uid);
             if (targets.Count == 0)
@@ -228,7 +280,7 @@ namespace MythicalWars.Game
 
         private void ClickHero(int owner)
         {
-            if (_busy || TryTarget(Target.Hero(owner)))
+            if (Closed || TryTarget(Target.Hero(owner)))
                 return;
             SelectHeroAttack(owner);
         }
@@ -236,18 +288,18 @@ namespace MythicalWars.Game
         private void SelectHeroAttack(int owner)
         {
             Cancel();
-            if (_busy || owner != Me || _engine.State.Players[Me].Weapon == null)
+            if (Closed || owner != Me || _engine.State.Players[Me].Weapon == null)
                 return;
             var targets = AttackTargets(null);
             if (targets.Count == 0)
                 _field.Toast(AttackProblem(null));
             else
-                Select(new Selection { Kind = SourceKind.Attacker, Origin = _heroes[Me].Rect, Targets = targets });
+                Select(new Selection { Kind = SourceKind.Attacker, Origin = _table.Hero(Me).Rect, Targets = targets });
         }
 
         private void ClickPower()
         {
-            if (_busy)
+            if (Closed)
                 return;
             Cancel();
             var power = _engine.HeroPower(Me);
@@ -258,14 +310,13 @@ namespace MythicalWars.Game
             }
             if (!power.Targeted)
             {
-                _engine.UseHeroPower(Me);
-                AfterAction();
+                Act(() => _engine.UseHeroPower(Me));
                 return;
             }
             Select(new Selection
             {
                 Kind = SourceKind.HeroPower,
-                Origin = _heroes[Me].Rect,
+                Origin = _table.Hero(Me).Rect,
                 Targets = AllTargets().Where(target => _engine.IsHeroPowerTarget(Me, target)).ToList()
             });
         }
@@ -274,6 +325,16 @@ namespace MythicalWars.Game
         {
             if (_selection == null)
                 return;
+            if (Closed)
+            {
+                Cancel();
+                return;
+            }
+            if (OverRow())
+            {
+                ClickRow(Pointer());
+                return;
+            }
             var hits = new List<RaycastResult>();
             EventSystem.current.RaycastAll(data, hits);
             foreach (var hit in hits)
@@ -293,13 +354,10 @@ namespace MythicalWars.Game
                     return;
                 }
             }
-            if (_selection.Kind == SourceKind.Card && (_selection.Targets.Count == 0 || _selection.IsCreature) && Pointer().y > -Ui.Height + 330)
+            if (_selection.Kind == SourceKind.Card && _selection.Targets.Count == 0 && Pointer().y > HandLine)
                 ClickRow(Pointer());
             else
-            {
                 Cancel();
-                Refresh();
-            }
         }
 
         private bool IsTarget(Target target)
@@ -326,12 +384,11 @@ namespace MythicalWars.Game
                     break;
                 case SourceKind.Attacker:
                     Cancel();
-                    StartCoroutine(Attack(selection.Uid, target));
+                    Act(() => _engine.Attack(Me, selection.Uid, target));
                     break;
                 default:
                     Cancel();
-                    _engine.UseHeroPower(Me, target);
-                    AfterAction();
+                    Act(() => _engine.UseHeroPower(Me, target));
                     break;
             }
             return true;
@@ -359,6 +416,7 @@ namespace MythicalWars.Game
 
         private void Select(Selection selection)
         {
+            HidePreview();
             _selection = selection;
             Refresh();
         }
@@ -368,45 +426,67 @@ namespace MythicalWars.Game
             if (_selection == null)
                 return;
             _selection = null;
+            if (_table.Dragged != null)
+                _table.Drag(null);
             Refresh();
         }
 
         // Actions.
         private void Play(string uid, Target target, ChoiceSpec choice, int? position)
         {
-            Cancel();
             if (choice == null)
             {
-                Finish(_engine.PlayCard(Me, uid, target, null, position));
+                _selection = null;
+                Act(() => _engine.PlayCard(Me, uid, target, null, position));
                 return;
             }
+            Cancel();
             _busy = true;
             BattleDialogs.Choose(_stage, _art, choice, choices =>
             {
-                if (choices != null)
+                if (choices == null)
                 {
-                    var result = _engine.PlayCard(Me, uid, target, choices, position);
-                    if (!result.Ok)
-                        return result.Reason;
+                    AfterAction();
+                    return null;
                 }
-                AfterAction();
+                var result = _engine.PlayCard(Me, uid, target, choices, position);
+                if (!result.Ok)
+                    return result.Reason;
+                StartCoroutine(ShowAction());
                 return null;
             });
         }
 
-        private void Finish(ActionResult result)
-        {
-            if (!result.Ok)
-                _field.Toast(result.Reason);
-            AfterAction();
-        }
-
         private void EndTurn()
         {
-            if (_busy)
+            if (Closed)
                 return;
             Cancel();
-            _engine.EndTurn(Me);
+            Act(() => _engine.EndTurn(Me));
+        }
+
+        // The engine acts at once, then its steps are shown; the input is closed until the last of them.
+        private void Act(Func<ActionResult> action)
+        {
+            _busy = true;
+            HidePreview();
+            try
+            {
+                var result = action();
+                if (!result.Ok)
+                    _field.Toast(result.Reason);
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+            }
+            StartCoroutine(ShowAction());
+        }
+
+        private IEnumerator ShowAction()
+        {
+            _busy = true;
+            yield return ShowSteps();
             AfterAction();
         }
 
@@ -420,46 +500,67 @@ namespace MythicalWars.Game
                 StartCoroutine(BotTurn());
         }
 
-        private IEnumerator Attack(string attackerUid, Target target)
-        {
-            _busy = true;
-            _field.Show(_engine, false, false);
-            try
-            {
-                yield return Lunge(Me, attackerUid, target);
-                _engine.Attack(Me, attackerUid, target);
-            }
-            finally
-            {
-                AfterAction();
-            }
-        }
-
         private IEnumerator BotTurn()
         {
             _busy = true;
             Refresh();
-            yield return new WaitForSeconds(BotPause);
             using var steps = _engine.BotTurn(Bot).GetEnumerator();
-            while (NextBotAction(steps))
+            while (true)
             {
-                var action = steps.Current;
-                switch (action.Kind)
-                {
-                    case BotActionKind.Attack:
-                        yield return Lunge(Bot, action.AttackerUid, action.Target);
-                        break;
-                    case BotActionKind.Play:
-                        yield return ShowPlayed(action.CardId);
-                        break;
-                    case BotActionKind.HeroPower:
-                        _field.Toast("Соперник использует силу героя");
-                        break;
-                }
-                Refresh();
-                yield return new WaitForSeconds(BotPause);
+                // Nothing may happen under the pause, even when a show ends at once.
+                while (GameSettings.Paused)
+                    yield return null;
+                if (!NextBotAction(steps))
+                    break;
+                yield return ShowSteps();
+                yield return new WaitForSeconds(Motion.BotPause);
             }
+            yield return ShowSteps();
             AfterAction();
+        }
+
+        // An error of the show must not lock the battle either: the table is shown as it is.
+        private IEnumerator ShowSteps()
+        {
+            var stack = new Stack<IEnumerator>();
+            stack.Push(_playback.Play(_engine.TakeSteps()));
+            while (stack.Count > 0)
+            {
+                while (GameSettings.Paused)
+                    yield return null;
+                object current;
+                try
+                {
+                    if (!stack.Peek().MoveNext())
+                    {
+                        stack.Pop();
+                        continue;
+                    }
+                    current = stack.Peek().Current;
+                }
+                catch (Exception error)
+                {
+                    Debug.LogException(error);
+                    _playback.Abort();
+                    _table.StopMotion();
+                    break;
+                }
+                if (current is IEnumerator nested)
+                    stack.Push(nested);
+                else
+                    yield return current;
+            }
+            try
+            {
+                // A refused card goes back to the hand.
+                if (_table.Dragged != null)
+                    _table.Drag(null);
+                Refresh();
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+            }
         }
 
         // An error of an effect must not lock the battle: the bot loses the rest of its turn.
@@ -477,177 +578,82 @@ namespace MythicalWars.Game
             }
         }
 
-        private IEnumerator Lunge(int owner, string attackerUid, Target target)
-        {
-            var from = ViewOf(attackerUid == null ? Target.Hero(owner) : Target.Minion(owner, attackerUid));
-            var to = ViewOf(target);
-            if (from == null || to == null)
-                yield break;
-            from.SetAsLastSibling();
-            var start = from.anchoredPosition;
-            yield return Tween.UIAnchoredPosition(from, Vector2.Lerp(start, to.anchoredPosition, .75f), .18f, Ease.InQuad).ToYieldInstruction();
-            yield return Tween.UIAnchoredPosition(from, start, .2f, Ease.OutQuad).ToYieldInstruction();
-        }
-
-        private RectTransform ViewOf(Target target)
-        {
-            if (target.IsHero)
-                return _heroes[target.Owner].Rect;
-            return _minions.TryGetValue(target.Uid, out var view) ? view.Rect : null;
-        }
-
-        private IEnumerator ShowPlayed(string cardId)
-        {
-            var card = CardView.Create(_effects, _art, cardId, null, 300);
-            Ui.Place(card.Rect, 810, 300);
-            card.Rect.localScale = Vector3.one * .3f;
-            yield return Tween.Scale(card.Rect, 1, .25f, Ease.OutBack).ToYieldInstruction();
-            yield return new WaitForSeconds(1.1f);
-            Destroy(card.gameObject);
-        }
-
         private IEnumerator ShowResult()
         {
             _busy = true;
-            yield return new WaitForSeconds(1.2f);
+            for (var owner = 0; owner < 2; owner++)
+            {
+                if (_engine.State.Players[owner].Health > 0)
+                    continue;
+                var at = _table.Hero(owner).Rect.anchoredPosition;
+                _table.Hero(owner).Fall();
+                for (var i = 0; i < 3; i++)
+                    Tween.Delay(this, .15f + i * .25f, screen => screen.Blast(at));
+            }
+            yield return new WaitForSeconds(1.3f);
             BattleDialogs.Result(_stage, _art, _engine.State.Winner, _onAgain, _onMenu);
+        }
+
+        private void Blast(Vector2 at)
+        {
+            _effects.Burst(at, BattleEffects.Might, 30, 620, 34);
+            _effects.Ring(at, BattleEffects.Harm, 420);
+            _effects.Shake(16);
+        }
+
+        private void Pause()
+        {
+            if (_pause != null)
+                return;
+            Cancel();
+            EventSystem.current.SetSelectedGameObject(null);
+            _pause = PauseMenu.Open(_stage, _art, _onAgain, _onMenu);
         }
 
         // View.
         private void Refresh()
         {
+            var highlights = Highlights();
+            var snapshot = _engine.Snapshot();
+            _table.Show(snapshot, highlights);
+            _field.Show(snapshot, highlights.CanAct, highlights.HasMoves);
+        }
+
+        private BattleHighlights Highlights()
+        {
             var state = _engine.State;
-            var myTurn = !_busy && state.Phase == BattlePhase.Battle && state.Turn == Me;
-            var hasMoves = false;
-            RefreshHand(myTurn, ref hasMoves);
-            RefreshEnemyHand();
-            RefreshBoard(myTurn, ref hasMoves);
-            for (var owner = 0; owner < 2; owner++)
-                RefreshHero(owner, myTurn, ref hasMoves);
-            _field.Show(_engine, myTurn, hasMoves);
-        }
-
-        private void RefreshHand(bool myTurn, ref bool hasMoves)
-        {
-            var hand = _engine.State.Players[Me].Hand;
-            HidePreview();
-            foreach (var gone in _cards.Keys.Except(hand.Select(card => card.Uid)).ToList())
+            if (_busy || state.Phase != BattlePhase.Battle || state.Turn != Me)
+                return BattleHighlights.None;
+            var result = new BattleHighlights { CanAct = true };
+            foreach (var card in state.Players[Me].Hand)
             {
-                Destroy(_cards[gone].gameObject);
-                _cards.Remove(gone);
-            }
-            var gap = Math.Min(150, 1080f / Math.Max(1, hand.Count));
-            for (var i = 0; i < hand.Count; i++)
-            {
-                var card = hand[i];
-                if (!_cards.TryGetValue(card.Uid, out var view))
-                {
-                    view = CreateCard(card);
-                    _cards.Add(card.Uid, view);
-                }
                 var selected = _selection?.Kind == SourceKind.Card && _selection.Uid == card.Uid;
-                var playable = myTurn && _engine.Status(Me, card.Uid).Ok;
-                hasMoves |= playable;
-                view.Show(card, _engine, selected ? Selected : playable ? Playable : (Color?)null);
-                view.transform.SetSiblingIndex(i);
-                var x = 960 - (hand.Count - 1) * gap / 2 + i * gap;
-                Ui.MoveTo(view.Rect, new Vector2(x, !selected ? -1084 : _selection.Targets.Count > 0 ? -1030 : -930), .2f);
-            }
-        }
-
-        private CardView CreateCard(HandCard card)
-        {
-            var view = CardView.Create(_hand, _art, card.CardId, card.Uid);
-            view.Rect.anchoredPosition = new Vector2(1740, -900);
-            view.Pointer.Clicked = () => ClickCard(card.Uid);
-            view.Pointer.Hovered = over => HoverCard(view, card, over);
-            view.Pointer.DragStarted = () =>
-            {
-                if (_selection?.Uid != card.Uid)
-                    ClickCard(card.Uid);
-            };
-            view.Pointer.DragEnded = Drop;
-            return view;
-        }
-
-        private void RefreshEnemyHand()
-        {
-            var count = _engine.State.Players[Bot].Hand.Count;
-            while (_enemyHand.Count > count)
-            {
-                Destroy(_enemyHand[_enemyHand.Count - 1].gameObject);
-                _enemyHand.RemoveAt(_enemyHand.Count - 1);
-            }
-            while (_enemyHand.Count < count)
-                _enemyHand.Add(Ui.Image("EnemyCard", _board, _art["Board/card_back"], 0, 0, 120, 180));
-            var gap = Math.Min(100, 900f / Math.Max(1, count));
-            for (var i = 0; i < count; i++)
-            {
-                _enemyHand[i].rectTransform.anchoredPosition = new Vector2(960 - (count - 1) * gap / 2 + i * gap, 20);
-                _enemyHand[i].transform.SetAsFirstSibling();
-            }
-        }
-
-        private void RefreshBoard(bool myTurn, ref bool hasMoves)
-        {
-            var alive = _engine.State.Players.SelectMany(player => player.Board).Select(minion => minion.Uid).ToList();
-            foreach (var gone in _minions.Keys.Except(alive).ToList())
-            {
-                Remove(_minions[gone]);
-                _minions.Remove(gone);
+                var playable = _engine.Status(Me, card.Uid).Ok;
+                result.HasMoves |= playable;
+                if (selected || playable)
+                    result.Cards[card.Uid] = selected ? Selected : Playable;
+                if (!selected)
+                    continue;
+                result.RaisedCard = card.Uid;
+                result.RaisedLow = _selection.Targets.Count > 0;
             }
             for (var owner = 0; owner < 2; owner++)
             {
-                var board = _engine.State.Players[owner].Board;
-                for (var i = 0; i < board.Count; i++)
+                foreach (var minion in state.Players[owner].Board)
                 {
-                    var minion = board[i];
-                    var place = new Vector2(960 - (board.Count - 1) * RowGap / 2 + i * RowGap, -RowY[owner] - MinionView.Height / 2);
-                    if (!_minions.TryGetValue(minion.Uid, out var view))
-                    {
-                        view = CreateMinion(minion, owner);
-                        view.Rect.anchoredPosition = place;
-                        view.Body.localScale = Vector3.one * .4f;
-                        Tween.Scale(view.Body, 1, .3f, Ease.OutBack);
-                        _minions.Add(minion.Uid, view);
-                    }
-                    else
-                    {
-                        Popup(view.Rect, minion.Health - view.ShownHealth);
-                        Ui.MoveTo(view.Rect, place, .25f);
-                    }
-                    var canAttack = owner == Me && myTurn && AttackTargets(minion.Uid).Count > 0;
-                    hasMoves |= canAttack;
-                    view.Show(minion, _engine, GlowOf(Target.Minion(owner, minion.Uid), canAttack));
+                    var canAttack = owner == Me && AttackTargets(minion.Uid).Count > 0;
+                    result.HasMoves |= canAttack;
+                    if (GlowOf(Target.Minion(owner, minion.Uid), canAttack) is Color color)
+                        result.Minions[minion.Uid] = color;
                 }
+                var heroAttacks = owner == Me && state.Players[owner].Weapon != null && AttackTargets(null).Count > 0;
+                result.HasMoves |= heroAttacks;
+                result.Heroes[owner] = GlowOf(Target.Hero(owner), heroAttacks);
             }
-        }
-
-        private MinionView CreateMinion(Minion minion, int owner)
-        {
-            var view = MinionView.Create(_board, _art, minion, owner);
-            view.Pointer.Clicked = () => ClickMinion(view);
-            view.Pointer.Hovered = over => HoverFace(view.CardId, view.Rect, over);
-            view.Pointer.DragStarted = () =>
-            {
-                if (!IsTarget(Target.Minion(view.Owner, view.Uid)) && (_selection?.Kind != SourceKind.Attacker || _selection.Uid != view.Uid))
-                    SelectAttacker(view);
-            };
-            view.Pointer.DragEnded = Drop;
-            return view;
-        }
-
-        private void RefreshHero(int owner, bool myTurn, ref bool hasMoves)
-        {
-            var view = _heroes[owner];
-            var player = _engine.State.Players[owner];
-            if (view.ShownLife != 0)
-                Popup(view.Rect, player.Health + player.Armor - view.ShownLife);
-            var canAttack = owner == Me && myTurn && player.Weapon != null && AttackTargets(null).Count > 0;
-            var canPower = owner == Me && myTurn && _engine.HeroPower(Me).Ok;
-            hasMoves |= canAttack || canPower;
-            view.Show(_engine, GlowOf(Target.Hero(owner), canAttack),
-                _selection?.Kind == SourceKind.HeroPower && owner == Me ? Selected : canPower ? Playable : (Color?)null);
+            var canPower = _engine.HeroPower(Me).Ok;
+            result.HasMoves |= canPower;
+            result.Power = _selection?.Kind == SourceKind.HeroPower ? Selected : canPower ? Playable : (Color?)null;
+            return result;
         }
 
         private Color? GlowOf(Target target, bool canAttack)
@@ -659,33 +665,18 @@ namespace MythicalWars.Game
             return _selection.Kind == SourceKind.Attacker && target.Owner == Me && target.Uid == _selection.Uid ? Selected : (Color?)null;
         }
 
-        private void Remove(MinionView view)
-        {
-            Popup(view.Rect, -view.ShownHealth);
-            foreach (var graphic in view.GetComponentsInChildren<Graphic>())
-                graphic.raycastTarget = false;
-            Tween.Scale(view.Body, 0, .35f, Ease.InBack).OnComplete(view.gameObject, Destroy);
-        }
-
-        private void Popup(RectTransform at, int change)
-        {
-            if (change == 0)
-                return;
-            var label = Ui.Text("Popup", _effects, (change > 0 ? "+" : "") + change, 64, 0, 0, 160, 90, change > 0 ? Ui.Green : Ui.Red);
-            var rect = label.rectTransform;
-            rect.anchoredPosition = at.anchoredPosition;
-            Tween.UIAnchoredPosition(rect, at.anchoredPosition + new Vector2(0, 70), 1.1f, Ease.OutQuad).OnComplete(label.gameObject, Destroy);
-        }
-
         // Preview of a card under the pointer.
-        private void HoverCard(CardView view, HandCard card, bool over)
+        private void HoverCard(CardView view, bool over)
         {
             HidePreview();
-            if (!over || _selection != null)
+            if (over || _table.Hovered == view.Uid)
+                _table.Hover(over ? view.Uid : null);
+            var card = _engine.State.Players[Me].Hand.FirstOrDefault(entry => entry.Uid == view.Uid);
+            if (!over || card == null || _selection != null)
                 return;
-            _preview = CardView.Create(_effects, _art, card.CardId, null, 330);
-            _preview.Show(card, _engine, null);
-            PlacePreview(Mathf.Clamp(view.Rect.anchoredPosition.x - 165, 10, Ui.Width - 340), 430);
+            _preview = CardView.Create(_effects.Layer, _art, card.CardId, null, 330);
+            _preview.Show(_engine.Snapshot().Sides[Me].Hand.First(entry => entry.Uid == view.Uid));
+            PlacePreview(Mathf.Clamp(view.Rect.anchoredPosition.x - 165, 10, Ui.Width - 340), 400);
         }
 
         private void HoverFace(string cardId, RectTransform at, bool over)
@@ -693,7 +684,7 @@ namespace MythicalWars.Game
             HidePreview();
             if (!over || cardId == null || _selection != null)
                 return;
-            _preview = CardView.Create(_effects, _art, cardId, null, 300);
+            _preview = CardView.Create(_effects.Layer, _art, cardId, null, 300);
             var right = at.anchoredPosition.x < Ui.Width / 2;
             PlacePreview(at.anchoredPosition.x + (right ? 80 : -380), Mathf.Clamp(-at.anchoredPosition.y - 225, 10, Ui.Height - 460));
         }
@@ -703,6 +694,10 @@ namespace MythicalWars.Game
             Ui.Place(_preview.Rect, x, y);
             foreach (var graphic in _preview.GetComponentsInChildren<Graphic>(true))
                 graphic.raycastTarget = false;
+            if (GameSettings.ReducedMotion)
+                return;
+            _preview.Rect.localScale = Vector3.one * .8f;
+            Tween.Scale(_preview.Rect, 1, .14f, Ease.OutCubic);
         }
 
         private void HoverPower(int owner, bool over)

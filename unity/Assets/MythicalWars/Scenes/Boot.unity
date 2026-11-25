@@ -287,7 +287,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: MythicalWars.Game::MythicalWars.Game.GameBootstrap
   _cardData: {fileID: 4900000, guid: 8a632ca9d433a2d4dbb24779d9413e8a, type: 3}
   _art: {fileID: 11400000, guid: c418d8fd0ee4e7e4081ffb19429203d6, type: 2}
-  _font: {fileID: 12800000, guid: e3265ab4bf004d28a9537516768c1c75, type: 3}
+  _titleFont: {fileID: 12800000, guid: a8b46bd9db418e442a3abc82bb1344bc, type: 3}
+  _textFont: {fileID: 12800000, guid: 60f990a5f7d07d649912ef2630efa509, type: 3}
+  _fallbackFont: {fileID: 12800000, guid: e3265ab4bf004d28a9537516768c1c75, type: 3}
 --- !u!4 &1009229943
 Transform:
   m_ObjectHideFlags: 0

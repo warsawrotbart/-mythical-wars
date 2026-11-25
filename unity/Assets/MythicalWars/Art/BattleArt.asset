@@ -47,6 +47,8 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: a562688296ecea74698fb11669a44e10, type: 3}
   - Name: Board/field_night
     Sprite: {fileID: 21300000, guid: d46538472a82d7848a0707737e326d49, type: 3}
+  - Name: Board/frame
+    Sprite: {fileID: 21300000, guid: 13bb99b8606256a4e85ff45087fe6fca, type: 3}
   - Name: Board/glow_card
     Sprite: {fileID: 21300000, guid: 67e83149c2f95174c9958dab7ba02e88, type: 3}
   - Name: Board/glow_oval
@@ -447,6 +449,12 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 49c24736f26005045aa59887afc2b787, type: 3}
   - Name: Heroes/warrior_night
     Sprite: {fileID: 21300000, guid: d8ab4ad5a752b144f9ed3c64a1659006, type: 3}
+  - Name: Menu/necromancer
+    Sprite: {fileID: 21300000, guid: 8097c7564f41b8f43bbbcb26af55aec6, type: 3}
+  - Name: Menu/prince
+    Sprite: {fileID: 21300000, guid: 91b6398dc30bc10498094dd5f20f3f1e, type: 3}
+  - Name: Menu/rider
+    Sprite: {fileID: 21300000, guid: 8546974326ba8c14fad498169a88ad56, type: 3}
   - Name: Portraits/CHR-002
     Sprite: {fileID: 21300000, guid: c9a4f95543537f5468c970196c01099e, type: 3}
   - Name: Portraits/CHR-004

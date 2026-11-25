@@ -14,7 +14,7 @@ namespace MythicalWars.Game.Editor
 
         public override uint GetVersion()
         {
-            return 2;
+            return 3;
         }
 
         private void OnPreprocessTexture()
@@ -31,7 +31,7 @@ namespace MythicalWars.Game.Editor
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.textureCompression = TextureImporterCompression.CompressedHQ;
             importer.spritePixelsPerUnit = 100;
-            if (assetPath == ArtRoot + "Board/panel.png")
+            if (assetPath == ArtRoot + "Board/panel.png" || assetPath == ArtRoot + "Board/frame.png")
                 importer.spriteBorder = new Vector4(24, 24, 24, 24);
         }
 

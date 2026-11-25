@@ -17,7 +17,7 @@ namespace MythicalWars.Game
         private Vector2 _home;
         private SideSnapshot _shown;
         private Image _portrait;
-        private Image _armor;
+        private GameObject _armor;
         private Image _powerArt;
         private GameObject _weapon;
         private RawImage _weaponArt;
@@ -55,11 +55,15 @@ namespace MythicalWars.Game
             _glow = MythicalWars.Game.Glow.Create("Glow", rect, _art["Board/glow_round"], 172, 0, 232, 232);
             _portrait = Ui.Image("Portrait", rect, null, 211, 38, 154, 154, true);
             Ui.Image("Frame", rect, _art["Board/hero_frame"], 182, 10, 211, 211);
-            _flash = Ui.Panel("Flash", rect, EffectSprites.Dot, Color.clear, 158, -14, 260, 260);
-            Ui.Image("Heart", rect, _art["Board/health"], 190, 163, 64, 61);
-            _health = Ui.Text("Health", rect, "", 34, 182, 163, 80, 56);
-            _armor = Ui.Image("Armor", rect, _art["Board/armor"], 324, 163, 50, 64);
-            _armorValue = Ui.Text("ArmorValue", rect, "", 30, 314, 163, 70, 58);
+            _flash = Ui.Light("Flash", rect, EffectSprites.Dot, Color.clear, 138, -34, 300, 300);
+            Ui.Image("Heart", rect, _art["Board/health"], 176, 148, 88, 84);
+            Ui.Plate("HeartPlate", rect, 220, 191, 54, Ui.Crimson);
+            _health = Ui.Number("Health", rect, "", 46, 170, 158, 100, 66);
+            var armor = Ui.Rect("Armor", rect, 314, 150, 70, 90);
+            _armor = armor.gameObject;
+            Ui.Image("Shield", armor, _art["Board/armor"], 0, 0, 70, 88);
+            Ui.Plate("ArmorPlate", armor, 35, 42, 48, Ui.Steel);
+            _armorValue = Ui.Number("ArmorValue", armor, "", 40, -10, 11, 90, 60);
             Pointer = _portrait.gameObject.AddComponent<PointerRelay>();
         }
 
@@ -72,10 +76,12 @@ namespace MythicalWars.Game
             _weaponArt = Ui.Rect("Art", mask.transform, 0, 0, 89, 89).gameObject.AddComponent<RawImage>();
             _weaponArt.raycastTarget = false;
             Ui.Image("Frame", group, _art["Board/weapon_frame"], 0, 0, 125, 125);
-            Ui.Image("Attack", group, _art["Board/attack"], -10, 88, 52, 48);
-            _weaponAttack = Ui.Text("AttackValue", group, "", 28, -20, 88, 72, 48);
-            Ui.Image("Durability", group, _art["Board/durability"], 84, 86, 40, 51);
-            _weaponDurability = Ui.Text("DurabilityValue", group, "", 28, 68, 86, 72, 48);
+            Ui.Image("Attack", group, _art["Board/attack"], -16, 80, 62, 60);
+            Ui.Plate("AttackPlate", group, 15, 111, 40, Ui.Amber);
+            _weaponAttack = Ui.Number("AttackValue", group, "", 34, -25, 86, 80, 50);
+            Ui.Image("Durability", group, _art["Board/durability"], 84, 78, 50, 64);
+            Ui.Plate("DurabilityPlate", group, 109, 111, 40, Ui.Steel);
+            _weaponDurability = Ui.Number("DurabilityValue", group, "", 34, 69, 86, 80, 50);
             WeaponPointer = mask.gameObject.AddComponent<PointerRelay>();
         }
 
@@ -84,8 +90,8 @@ namespace MythicalWars.Game
             _powerGlow = MythicalWars.Game.Glow.Create("PowerGlow", rect, _art["Board/glow_round"], 380, 51, 152, 152);
             _powerArt = Ui.Image("PowerArt", rect, null, 408, 79, 96, 96, true);
             Ui.Image("PowerFrame", rect, _art["Board/power_frame"], 389, 60, 134, 134);
-            Ui.Image("PowerCost", rect, _art["Board/cost"], 434, 30, 45, 47);
-            _powerCost = Ui.Text("PowerCostValue", rect, "", 28, 420, 30, 73, 46);
+            Ui.Image("PowerCost", rect, _art["Board/cost"], 427, 20, 58, 60);
+            _powerCost = Ui.Number("PowerCostValue", rect, "", 38, 416, 22, 80, 56);
             PowerPointer = _powerArt.gameObject.AddComponent<PointerRelay>();
         }
 
@@ -99,9 +105,9 @@ namespace MythicalWars.Game
             _portrait.sprite = HeroArt.Portrait(_art, side.Class, day);
             Punch(_health.rectTransform, _shown != null && _shown.Health != side.Health);
             _health.text = Mathf.Max(0, side.Health).ToString();
-            _health.color = side.Health < BattleEngine.MaxHeroHealth ? Ui.Wounded : Color.white;
-            Punch(_armorValue.rectTransform, _shown != null && _shown.Armor != side.Armor);
-            _armor.enabled = side.Armor > 0;
+            _health.color = side.Health < BattleEngine.MaxHeroHealth ? Ui.Red : Color.white;
+            _armor.SetActive(side.Armor > 0);
+            Punch(_armorValue.rectTransform, _shown != null && _shown.Armor != side.Armor && side.Armor > 0);
             _armorValue.text = side.Armor > 0 ? side.Armor.ToString() : "";
             _powerArt.sprite = HeroArt.Power(_art, side.Class, day);
             _powerArt.color = side.PowerUsed ? new Color(.35f, .35f, .35f) : Color.white;
@@ -130,7 +136,7 @@ namespace MythicalWars.Game
             if (!changed || GameSettings.ReducedMotion)
                 return;
             Tween.StopAll(target);
-            Tween.Scale(target, 1.35f, 1, .35f, Ease.OutCubic);
+            Tween.Scale(target, 1.5f, 1, .4f, Ease.OutCubic);
         }
 
         public void UsePower()
@@ -140,7 +146,7 @@ namespace MythicalWars.Game
 
         public void Hurt()
         {
-            Flash(new Color(.7f, .1f, .06f), .45f);
+            Flash(new Color(1, .16f, .08f), .45f);
             if (!GameSettings.ReducedMotion)
                 Tween.ShakeLocalRotation(Body, new Vector3(0, 0, 6), .35f, 18);
         }

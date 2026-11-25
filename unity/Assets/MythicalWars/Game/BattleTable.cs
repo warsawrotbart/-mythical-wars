@@ -11,9 +11,10 @@ namespace MythicalWars.Game
     // Heroes, creatures and hands as a snapshot shows them.
     internal sealed class BattleTable
     {
-        private const float RowGap = 150;
+        // Seven creatures fill the row; the signs of neighbours touch and do not overlap.
+        private const float RowGap = 170;
 
-        private static readonly float[] RowY = { 548, 300 };
+        private static readonly float[] RowY = { 532, 291 };
 
         private readonly BattleArt _art;
         private readonly RectTransform _board;

@@ -18,16 +18,21 @@ namespace MythicalWars.Game
         public static readonly Color Pale = new Color32(226, 220, 206, 255);
         public static readonly Color Dark = new Color32(15, 13, 12, 246);
         public static readonly Color Chosen = new Color32(58, 43, 26, 245);
-        public static readonly Color Green = new Color32(150, 196, 112, 255);
-        public static readonly Color Red = new Color32(206, 74, 58, 255);
-        public static readonly Color Wounded = new Color32(222, 168, 88, 255);
+        public static readonly Color Green = new Color32(128, 240, 104, 255);
+        public static readonly Color Red = new Color32(255, 98, 80, 255);
+        public static readonly Color Ink = new Color32(12, 10, 10, 235);
+        public static readonly Color Amber = new Color32(236, 170, 72, 255);
+        public static readonly Color Crimson = new Color32(214, 62, 58, 255);
+        public static readonly Color Steel = new Color32(170, 184, 200, 255);
 
         public static Sprite FrameSprite { get; set; }
 
         private static TMP_FontAsset _titleFont;
         private static TMP_FontAsset _textFont;
+        private static TMP_FontAsset _numberFont;
         private static Material _titleOutlined;
         private static Material _textOutlined;
+        private static Material _numberOutlined;
 
         public static void UseFonts(Font title, Font text, Font fallback)
         {
@@ -35,8 +40,20 @@ namespace MythicalWars.Game
             var spare = TMP_FontAsset.CreateFontAsset(fallback);
             _titleFont = CreateFont(title, spare);
             _textFont = CreateFont(text, spare);
-            _titleOutlined = Outlined(_titleFont);
-            _textOutlined = Outlined(_textFont);
+            // Numbers have a thick outline and a shadow: their atlas keeps more room around a glyph.
+            _numberFont = TMP_FontAsset.CreateFontAsset(text, 72, 26, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 1024, 1024);
+            _numberFont.fallbackFontAssetTable = new List<TMP_FontAsset> { spare };
+            _titleOutlined = Outlined(_titleFont, .16f, .1f);
+            _textOutlined = Outlined(_textFont, .16f, .1f);
+            // An outline lies on the edge of a glyph, half of it inside: the glyph is widened by as much to keep its face.
+            // Both are shares of the room around a glyph in the atlas.
+            _numberOutlined = Outlined(_numberFont, .17f, .17f);
+            _numberOutlined.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+            _numberOutlined.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, .85f));
+            _numberOutlined.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0);
+            _numberOutlined.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -.16f);
+            _numberOutlined.SetFloat(ShaderUtilities.ID_UnderlayDilate, .1f);
+            _numberOutlined.SetFloat(ShaderUtilities.ID_UnderlaySoftness, .12f);
         }
 
         private static TMP_FontAsset CreateFont(Font source, TMP_FontAsset spare)
@@ -46,13 +63,13 @@ namespace MythicalWars.Game
             return font;
         }
 
-        private static Material Outlined(TMP_FontAsset font)
+        private static Material Outlined(TMP_FontAsset font, float width, float dilate)
         {
             var material = new Material(font.material);
             material.EnableKeyword(ShaderUtilities.Keyword_Outline);
-            material.SetFloat(ShaderUtilities.ID_OutlineWidth, .16f);
-            material.SetFloat(ShaderUtilities.ID_FaceDilate, .1f);
-            material.SetColor(ShaderUtilities.ID_OutlineColor, new Color(.02f, .015f, .01f, .9f));
+            material.SetFloat(ShaderUtilities.ID_OutlineWidth, width);
+            material.SetFloat(ShaderUtilities.ID_FaceDilate, dilate);
+            material.SetColor(ShaderUtilities.ID_OutlineColor, new Color(.02f, .015f, .01f, width > .2f ? 1 : .9f));
             return material;
         }
 
@@ -115,6 +132,34 @@ namespace MythicalWars.Game
             label.enableVertexGradient = true;
             label.colorGradient = new VertexGradient(Color.white, Color.white, new Color(.72f, .64f, .52f), new Color(.72f, .64f, .52f));
             return label;
+        }
+
+        // A game number: large, with a thick outline and a shadow.
+        public static TextMeshProUGUI Number(string name, Transform parent, string text, float size, float x, float y, float width, float height, Color? color = null)
+        {
+            var label = Text(name, parent, text, size, x, y, width, height, color ?? Color.white);
+            label.font = _numberFont;
+            label.fontSharedMaterial = _numberOutlined;
+            label.enableAutoSizing = false;
+            // The outline of a digit is drawn over the digit before it: they stand apart.
+            label.characterSpacing = 6;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Overflow;
+            return label;
+        }
+
+        // A dark round plate with a coloured border; the center is given.
+        public static RectTransform Plate(string name, Transform parent, float centerX, float centerY, float size, Color rim)
+        {
+            var plate = Panel(name, parent, EffectSprites.Disc, Ink, centerX - size / 2, centerY - size / 2, size, size);
+            Panel("Rim", plate.transform, EffectSprites.Rim, rim, 0, 0, size, size);
+            return plate.rectTransform;
+        }
+
+        // Light over the picture.
+        public static Image Light(string name, Transform parent, Sprite sprite, Color color, float x, float y, float width, float height, bool blaze = false)
+        {
+            return Panel(name, parent, sprite, color, x, y, width, height).Lit(blaze);
         }
 
         // The bronze border of windows and buttons.

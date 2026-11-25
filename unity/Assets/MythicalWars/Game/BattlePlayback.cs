@@ -121,11 +121,11 @@ namespace MythicalWars.Game
             switch (step.After.Sides[step.Owner].Class)
             {
                 case CardClass.Warlock:
-                    return new Color(.5f, .3f, .66f);
+                    return new Color(.66f, .34f, 1);
                 case CardClass.Necromancer:
-                    return new Color(.36f, .62f, .5f);
+                    return new Color(.3f, 1, .6f);
                 default:
-                    return new Color(.85f, .5f, .24f);
+                    return new Color(1, .56f, .2f);
             }
         }
 
@@ -139,9 +139,12 @@ namespace MythicalWars.Game
             _played = card;
             Apply(step);
             var type = _cards.TryGetValue(step.CardId, out var definition) ? definition.Type : CardType.Spell;
+            var color = ColorOf(step);
             if (!mine)
             {
                 yield return _effects.Fly(card, Reveal, RevealScale, Motion.PlayTravel, true);
+                if (type == CardType.Spell)
+                    Circle(card, color, 760, Motion.OpponentReveal + .3f);
                 yield return new WaitForSeconds(Motion.OpponentReveal);
             }
             if (type == CardType.Creature)
@@ -150,24 +153,36 @@ namespace MythicalWars.Game
             {
                 var weapon = _table.Hero(step.Owner).WeaponAt;
                 yield return _effects.Fly(card, weapon, .5f, Motion.PlayTravel);
-                _effects.Ring(weapon, BattleEffects.Might, 240);
+                _effects.Ring(weapon, BattleEffects.Might, 260);
+                _effects.Glint(weapon, BattleEffects.Might, 340);
+                _effects.Burst(weapon, BattleEffects.Might, 16, 320, 18);
             }
             else if (mine)
             {
                 yield return _effects.Fly(card, Reveal, 1.4f, Motion.PlayTravel);
+                Circle(card, color, 640, Motion.PlayHold + .35f);
                 yield return new WaitForSeconds(Motion.PlayHold);
             }
             var from = card.Rect.anchoredPosition;
-            var color = ColorOf(step);
             _played = null;
             _effects.Dissolve(card, color);
             if (_table.At(step.Target) is Vector2 target)
                 yield return _effects.Bolt(from, target, color);
             else if (type == CardType.Spell)
             {
-                _effects.Ring(from, color, 620, .6f);
+                _effects.Ring(from, color, 700, .6f);
+                _effects.Glint(from, color, 620, .4f);
+                _effects.Burst(from, color, 26, 520, 22, 60);
                 yield return new WaitForSeconds(.2f);
             }
+        }
+
+        // The circle of a spell turns behind its card.
+        private void Circle(CardView card, Color color, float size, float duration)
+        {
+            var rune = _effects.Rune(card.Rect.anchoredPosition, color, size, duration);
+            if (rune != null)
+                rune.SetSiblingIndex(card.transform.GetSiblingIndex());
         }
 
         private CardView CreateCard(string cardId, Vector2 at, bool down)
@@ -237,8 +252,10 @@ namespace MythicalWars.Game
             var hero = _table.Hero(step.Owner);
             var color = ColorOf(step);
             hero.UsePower();
-            _effects.Ring(hero.PowerAt, color, 260);
-            _effects.Burst(hero.PowerAt, color, 14, 260, 20);
+            _effects.Rune(hero.PowerAt, color, 300, .7f);
+            _effects.Ring(hero.PowerAt, color, 280);
+            _effects.Glint(hero.PowerAt, color, 300);
+            _effects.Burst(hero.PowerAt, color, 18, 300, 18);
             if (step.Owner != Me)
                 _field.Toast("Соперник: " + step.Source);
             if (_table.At(step.Target) is Vector2 target)
@@ -307,9 +324,14 @@ namespace MythicalWars.Game
         private void Hurt(BattleStep step, Vector2 at)
         {
             if (_return != null)
-                _effects.Slash(at);
+                _effects.Slash(at, new Color(1, .82f, .6f));
+            else
+                _effects.Glint(at, new Color(1, .7f, .5f), 240, .25f);
+            _effects.Smoke(at, new Color(.36f, .02f, .02f, .8f), 4 + Math.Min(8, step.Amount), 220 + step.Amount * 20, 46, 600);
             _effects.Number(at, "−" + step.Amount, BattleEffects.Harm);
-            _effects.Burst(at, BattleEffects.Harm, 8 + Math.Min(24, step.Amount * 3), 300 + step.Amount * 25, 22);
+            _effects.Burst(at, BattleEffects.Ember, 8 + Math.Min(24, step.Amount * 3), 320 + step.Amount * 30, 18);
+            if (step.Target.IsHero && step.Owner == Me)
+                _effects.Edge(new Color(.75f, .04f, .02f, Mathf.Min(.7f, .3f + step.Amount * .06f)));
             var minion = _table.Minion(step.Target.Uid);
             // The attacker is on its way back.
             var blow = step.Owner == _attacker ? Vector2.zero : _blow;
@@ -330,8 +352,13 @@ namespace MythicalWars.Game
             var heal = step.Kind == BattleStepKind.Heal;
             var color = heal ? BattleEffects.Life : step.Amount <= 0 ? BattleEffects.Magic : BattleEffects.Might;
             if (heal)
+            {
                 _effects.Number(at, "+" + step.Amount, BattleEffects.Life);
-            _effects.Rise(at, color, 18);
+                _effects.Ring(at, new Color(color.r, color.g, color.b, .6f), 240, .5f);
+            }
+            else
+                _effects.Glint(at + new Vector2(0, 40), color, 220, .35f);
+            _effects.Rise(at, color, 22);
             if (step.Target.IsHero)
                 _table.Hero(step.Owner).Flash(color, .5f);
             else
@@ -359,8 +386,10 @@ namespace MythicalWars.Game
             if (!GameSettings.ReducedMotion)
                 yield return new WaitForSeconds(Motion.Summon);
             var attack = step.After.Sides[step.Owner].Board.First(minion => minion.Uid == step.Uid).Attack;
-            _effects.Ring(place, new Color(.7f, .62f, .5f, .45f), 260 + attack * 14);
-            _effects.Burst(place + new Vector2(0, -60), new Color(.4f, .36f, .31f, .8f), 18, 240, 34, 120);
+            _effects.Pillar(place, Color.Lerp(ColorOf(step), new Color(1, .9f, .7f), .5f), 420 + attack * 24);
+            _effects.Ring(place, new Color(1, .86f, .62f, .5f), 280 + attack * 14);
+            _effects.Smoke(place + new Vector2(0, -70), new Color(.5f, .45f, .38f, .4f), 9, 260, 90, 30);
+            _effects.Burst(place + new Vector2(0, -60), new Color(1, .8f, .5f, .8f), 10 + attack * 2, 300, 16, 200);
             _effects.Shake(attack >= 5 ? 10 : 0);
             yield return new WaitForSeconds(.12f);
         }
@@ -373,7 +402,9 @@ namespace MythicalWars.Game
                 if (view == null)
                     continue;
                 view.Die().OnComplete(view.gameObject, UnityEngine.Object.Destroy);
-                _effects.Burst(view.Rect.anchoredPosition, BattleEffects.Ash, 26, 260, 28, -120);
+                var at = view.Rect.anchoredPosition;
+                _effects.Smoke(at, new Color(BattleEffects.Ash.r, BattleEffects.Ash.g, BattleEffects.Ash.b, .6f), 10, 150, 120, -140);
+                _effects.Rise(at, BattleEffects.Ember, 26);
             }
             yield return new WaitForSeconds(Motion.Death);
             Apply(step);
@@ -386,7 +417,8 @@ namespace MythicalWars.Game
             if (view == null)
                 yield break;
             view.Appear();
-            _effects.Rise(view.Rect.anchoredPosition, BattleEffects.Life, 24);
+            _effects.Pillar(view.Rect.anchoredPosition, BattleEffects.Life);
+            _effects.Rise(view.Rect.anchoredPosition, BattleEffects.Life, 28);
             yield return new WaitForSeconds(Motion.Summon);
         }
 
@@ -396,7 +428,7 @@ namespace MythicalWars.Game
             Apply(step);
             return step.Owner == Me
                 ? _effects.Banner("Ваш ход", Ui.Gold, Motion.TurnBanner)
-                : _effects.Banner("Ход соперника", new Color(.78f, .5f, .42f), Motion.TurnBanner);
+                : _effects.Banner("Ход соперника", new Color(1, .5f, .38f), Motion.TurnBanner);
         }
 
         private IEnumerator Clock(BattleStep step)
@@ -404,11 +436,14 @@ namespace MythicalWars.Game
             Apply(step);
             var bright = BattleEngine.IsBright(step.After.Time);
             if (bright == BattleEngine.IsBright((step.After.Time + 23) % 24))
+            {
                 yield return new WaitForSeconds(Motion.HourStep * .5f);
-            else if (bright)
-                yield return _effects.Banner("Наступает день", new Color(.9f, .8f, .58f), Motion.TurnBanner);
-            else
-                yield return _effects.Banner("Наступает ночь", new Color(.62f, .68f, .8f), Motion.TurnBanner);
+                yield break;
+            }
+            // The light of the new time of day washes over the table.
+            var color = bright ? new Color(1, .84f, .5f) : new Color(.5f, .64f, 1);
+            _effects.Flash(new Vector2(Ui.Width / 2, -Ui.Height / 2), new Color(color.r, color.g, color.b, .5f), 2600, 1.2f);
+            yield return _effects.Banner(bright ? "Наступает день" : "Наступает ночь", color, Motion.TurnBanner);
         }
     }
 }

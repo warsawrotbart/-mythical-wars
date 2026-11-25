@@ -464,6 +464,7 @@ namespace MythicalWars.Engine.Battle
             {
                 player.HandList.Remove(hand);
                 player.Mana++;
+                Record(BattleStepKind.CardPlayed, owner, uid, hand.CardId);
                 Log("Монетка: +1 временная мана.");
                 return ActionResult.Success;
             }
@@ -481,6 +482,7 @@ namespace MythicalWars.Engine.Battle
             else
                 player.Mana -= status.Cost;
             player.HandList.Remove(hand);
+            Record(BattleStepKind.CardPlayed, owner, uid, hand.CardId, target);
             if (IsSpiritCard(card))
             {
                 if (player.SpiritDiscountThisTurn > 0)

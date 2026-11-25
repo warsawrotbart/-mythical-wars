@@ -134,9 +134,18 @@ namespace MythicalWars.Engine.Battle
                 }
         }
 
-        private static void AddTimed(Minion minion, TimedKind kind, int amount, int untilOwner, int remaining = 1)
+        private void AddTimed(Minion minion, TimedKind kind, int amount, int untilOwner, int remaining = 1)
         {
+            var before = EffectiveAttack(minion);
             minion.TimedList.Add(new TimedEffect(kind, amount, untilOwner, remaining));
+            RecordBuff(minion, EffectiveAttack(minion) - before);
+        }
+
+        private void RecordBuff(Minion minion, int amount)
+        {
+            var owner = BoardOwner(minion);
+            if (owner >= 0)
+                Record(BattleStepKind.Buff, owner, minion.Uid, minion.CardId, Target.Minion(owner, minion.Uid), amount);
         }
 
         private static int Cleanse(Minion minion)
@@ -149,13 +158,14 @@ namespace MythicalWars.Engine.Battle
             return removed;
         }
 
-        private static void Buff(Minion minion, int attack, int health)
+        private void Buff(Minion minion, int attack, int health)
         {
             if (minion == null)
                 return;
             minion.Attack += attack;
             minion.MaxHealth += health;
             minion.Health += health;
+            RecordBuff(minion, attack + health);
         }
 
         // Summoning.
@@ -189,6 +199,7 @@ namespace MythicalWars.Engine.Battle
             player.BoardList.Insert(position ?? player.BoardList.Count, minion);
             SyncAuras();
             Log(Who(owner) + " призывает " + minion.Name + ".", "summon", owner, minion.CardId);
+            Record(BattleStepKind.Summon, owner, minion.Uid, minion.CardId);
             if (minion.IsPeasant && minion.Attack == 1 && player.BoardList.Any(source => source != minion && source.CardId == "NEU-010"))
                 Buff(minion, 1, 1);
             return minion;
@@ -234,6 +245,7 @@ namespace MythicalWars.Engine.Battle
             {
                 player.LastDamageTurn = _s.Turns;
                 Log("Герой " + Whose(owner) + " получает " + actual + " урона.", "damage", owner, null, actual);
+                Record(BattleStepKind.Damage, owner, target: Target.Hero(owner), amount: actual);
             }
             CheckEnd();
             return actual;
@@ -248,7 +260,10 @@ namespace MythicalWars.Engine.Battle
             player.Health = Math.Min(MaxHeroHealth, player.Health + Math.Max(0, amount));
             var restored = player.Health - before;
             if (restored != 0)
+            {
                 Log("Герой " + Whose(owner) + " восстанавливает " + restored + " здоровья.", "healing", owner, null, restored);
+                Record(BattleStepKind.Heal, owner, target: Target.Hero(owner), amount: restored);
+            }
             return restored;
         }
 
@@ -263,6 +278,7 @@ namespace MythicalWars.Engine.Battle
             if (restored > 0)
             {
                 Log(minion.Name + " восстанавливает " + restored + " здоровья.", "healing", owner, minion.CardId, restored);
+                Record(BattleStepKind.Heal, owner, uid, minion.CardId, Target.Minion(owner, uid), restored);
                 if (minion.CardId == "KNZ-028")
                     Buff(RandomMinion(owner, other => other.IsHuman), 1, 1);
             }
@@ -277,6 +293,8 @@ namespace MythicalWars.Engine.Battle
             var packet = Math.Max(0, amount) * IncomingMultiplier(minion);
             var actual = Math.Min(Math.Max(0, minion.Health), packet);
             minion.Health -= packet;
+            if (actual > 0)
+                Record(BattleStepKind.Damage, owner, uid, minion.CardId, Target.Minion(owner, uid), actual);
             if (actual > 0 && minion.Health > 0 && !minion.Silenced && minion.CardId == "CHR-041" && HasSwarm(owner, minion) &&
                 minion.DamageTriggeredTurn != _s.Turns)
             {
@@ -292,8 +310,11 @@ namespace MythicalWars.Engine.Battle
 
         private void AreaDamage(IEnumerable<(int Owner, Minion Minion)> targets, int amount)
         {
-            foreach (var (owner, minion) in targets)
-                DamageMinion(owner, minion.Uid, amount, true);
+            Together(() =>
+            {
+                foreach (var (owner, minion) in targets)
+                    DamageMinion(owner, minion.Uid, amount, true);
+            });
             RemoveDead();
         }
 
@@ -359,6 +380,8 @@ namespace MythicalWars.Engine.Battle
                 // The whole wave leaves before auras are recalculated or any death effect runs.
                 foreach (var (owner, minion) in dying)
                     P(owner).BoardList = P(owner).BoardList.Where(other => other.Uid != minion.Uid).ToList();
+                var departed = new List<Target>();
+                var reborn = new List<(int Owner, Minion Minion)>();
                 foreach (var (owner, minion) in dying)
                 {
                     if (minion.Reborn)
@@ -369,6 +392,7 @@ namespace MythicalWars.Engine.Battle
                         minion.Attacked = true;
                         P(owner).BoardList.Add(minion);
                         Log(minion.Name + ": Перараджэнне — восстановлено здоровье.");
+                        reborn.Add((owner, minion));
                         continue;
                     }
                     RecordDeath(owner, minion);
@@ -376,7 +400,12 @@ namespace MythicalWars.Engine.Battle
                         AdjustCorpses(owner, 1, "Гибель " + minion.CardId);
                     Log(minion.Name + " погибает.", "death", owner, minion.CardId);
                     context.Queue.Enqueue((owner, minion));
+                    departed.Add(Target.Minion(owner, minion.Uid));
                 }
+                if (departed.Count > 0)
+                    Record(BattleStepKind.Death, _s.Turn, dead: departed);
+                foreach (var (owner, minion) in reborn)
+                    Record(BattleStepKind.Rebirth, owner, minion.Uid, minion.CardId);
             }
         }
 
@@ -510,8 +539,9 @@ namespace MythicalWars.Engine.Battle
             var damage = attacker == null ? weapon.Attack : EffectiveAttack(attacker);
             var died = false;
             var counterDealt = 0;
-            int dealt;
+            var dealt = 0;
             Minion defender = null;
+            Record(BattleStepKind.Attack, owner, attackerUid, attacker?.CardId ?? weapon.CardId, target);
             if (target.IsHero)
                 dealt = DamageHero(enemy, damage);
             else
@@ -519,8 +549,11 @@ namespace MythicalWars.Engine.Battle
                 defender = FindMinion(enemy, target.Uid);
                 var counter = EffectiveAttack(defender);
                 var before = defender.Health;
-                dealt = DamageMinion(enemy, defender.Uid, damage, true);
-                counterDealt = attacker == null ? DamageHero(owner, counter) : DamageMinion(owner, attacker.Uid, counter, true);
+                Together(() =>
+                {
+                    dealt = DamageMinion(enemy, defender.Uid, damage, true);
+                    counterDealt = attacker == null ? DamageHero(owner, counter) : DamageMinion(owner, attacker.Uid, counter, true);
+                });
                 died = before > 0 && defender.Health <= 0;
             }
             Lifesteal(owner, attacker, dealt);
@@ -650,6 +683,9 @@ namespace MythicalWars.Engine.Battle
             if (status.Targeted && !IsHeroPowerTarget(owner, target))
                 return ActionResult.Fail("Выберите допустимую цель силы героя.", true);
             var player = P(owner);
+            player.Mana -= status.Cost;
+            player.HeroPowerUsed = true;
+            Record(BattleStepKind.HeroPower, owner, target: target, source: status.Name);
             switch (status.Id)
             {
                 case HeroPowerId.WarriorRecruit:
@@ -667,10 +703,11 @@ namespace MythicalWars.Engine.Battle
                     undead.ExpiresEndTurn = owner;
                     break;
             }
-            player.Mana -= status.Cost;
-            player.HeroPowerUsed = true;
             if (status.Id == HeroPowerId.WarlockArmor)
+            {
                 player.Armor += 2;
+                Record(BattleStepKind.Buff, owner, target: Target.Hero(owner), amount: 2);
+            }
             if (status.Id == HeroPowerId.WarlockDrain)
             {
                 var done = target.IsHero ? DamageHero(target.Owner, 1) : DamageMinion(target.Owner, target.Uid, 1);

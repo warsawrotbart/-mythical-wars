@@ -1,0 +1,236 @@
+using System.Collections.Generic;
+using System.Linq;
+using MythicalWars.Engine.Battle;
+using MythicalWars.Engine.Cards;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+
+namespace MythicalWars.Engine.Tests
+{
+    public sealed class BattleStepTests
+    {
+        private CardData _data;
+
+        [OneTimeSetUp]
+        public void Load()
+        {
+            _data = CardData.Parse(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/MythicalWars/Data/card-data.json").text);
+        }
+
+        [Test]
+        public void NothingIsRecordedByDefault()
+        {
+            var engine = Start(false);
+
+            engine.EndTurn(0);
+
+            Assert.That(engine.TakeSteps(), Is.Empty);
+        }
+
+        [Test]
+        public void TradeIsAnAttackThenBothDamagesThenOneWaveOfDeaths()
+        {
+            var engine = Start(true);
+            engine.State.Players[0].BoardList.Add(new Minion { Uid = "mine", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2, Ready = true });
+            engine.State.Players[1].BoardList.Add(new Minion { Uid = "enemy", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2 });
+
+            Assert.That(engine.Attack(0, "mine", Target.Minion(1, "enemy")).Ok, Is.True);
+            var steps = engine.TakeSteps();
+
+            Assert.That(steps.Select(step => step.Kind).Take(4),
+                Is.EqualTo(new[] { BattleStepKind.Attack, BattleStepKind.Damage, BattleStepKind.Damage, BattleStepKind.Death }));
+            Assert.That(steps.Take(4).Select(step => step.Together), Is.EqualTo(new[] { false, false, true, false }));
+            Assert.That(steps[1].Target.Uid, Is.EqualTo("enemy"));
+            Assert.That(steps[2].Target.Uid, Is.EqualTo("mine"));
+            Assert.That(steps[3].Dead.Select(target => target.Uid), Is.EqualTo(new[] { "mine", "enemy" }));
+            Assert.That(steps[2].After.Sides[0].Board.Select(minion => minion.Uid), Is.EqualTo(new[] { "mine" }));
+            Assert.That(steps[3].After.Sides.SelectMany(side => side.Board), Is.Empty);
+            Assert.That(engine.TakeSteps(), Is.Empty);
+        }
+
+        [Test]
+        public void EndOfTurnIsTheClockThenTheTurnThenTheDraw()
+        {
+            var engine = Start(true);
+
+            engine.EndTurn(0);
+
+            Assert.That(engine.TakeSteps().Select(step => (step.Kind, step.Owner)).Take(3), Is.EqualTo(new[]
+            {
+                (BattleStepKind.Clock, 0), (BattleStepKind.Turn, 1), (BattleStepKind.Draw, 1)
+            }));
+        }
+
+        [Test]
+        public void StepsOfWholeBattlesHideTheBotsCardsAndEndInTheState()
+        {
+            var kinds = new HashSet<BattleStepKind>();
+            foreach (var deck in _data.Decks)
+                foreach (var enemy in _data.Decks)
+                {
+                    var engine = BattleEngine.Create(_data, deck, enemy, Options(7));
+                    engine.RecordsSteps = true;
+                    engine.ConfirmMulligan();
+                    for (var turn = 0; turn < 120 && engine.State.Phase == BattlePhase.Battle; turn++)
+                    {
+                        engine.RunBotTurn(engine.State.Turn);
+                        Check(engine, engine.TakeSteps(), kinds);
+                    }
+                }
+            Assert.That(kinds, Is.SupersetOf(new[]
+            {
+                BattleStepKind.CardPlayed, BattleStepKind.HeroPower, BattleStepKind.Attack, BattleStepKind.Damage, BattleStepKind.Heal,
+                BattleStepKind.Buff, BattleStepKind.Summon, BattleStepKind.Death, BattleStepKind.Draw, BattleStepKind.Turn, BattleStepKind.Clock
+            }));
+        }
+
+        [Test]
+        public void BurntCardLeavesTheHandInItsStep()
+        {
+            foreach (var owner in new[] { 0, 1 })
+            {
+                var engine = Start(true);
+                if (owner == 1)
+                    engine.EndTurn(0);
+                var card = engine.State.Players[owner].Hand[0];
+                var count = engine.State.Players[owner].Hand.Count;
+                card.BurnTurnsLeft = 1;
+                card.BurnStartedAt = -1;
+                engine.TakeSteps();
+
+                engine.EndTurn(owner);
+                var step = engine.TakeSteps().Single(entry => entry.Kind == BattleStepKind.Discard);
+
+                Assert.That(step.Owner, Is.EqualTo(owner));
+                Assert.That(step.After.Sides[owner].HandCount, Is.EqualTo(count - 1));
+                Assert.That(step.Uid, Is.EqualTo(owner == 0 ? card.Uid : null));
+                Assert.That(step.CardId, Is.EqualTo(owner == 0 ? card.CardId : null));
+                Assert.That(step.After.Sides[0].Hand.Select(entry => entry.Uid), Has.No.Member(card.Uid));
+            }
+        }
+
+        [Test]
+        public void OverflowOfTheBotIsHidden()
+        {
+            var engine = Start(true);
+            var bot = engine.State.Players[1];
+            while (bot.HandList.Count < BattleEngine.MaxHand)
+                bot.HandList.Add(new HandCard("x" + bot.HandList.Count, bot.HandList[0].CardId));
+
+            engine.EndTurn(0);
+            var step = engine.TakeSteps().Single(entry => entry.Kind == BattleStepKind.Discard);
+
+            Assert.That(step.Owner, Is.EqualTo(1));
+            Assert.That(step.Source, Is.EqualTo("deck"));
+            Assert.That(step.CardId, Is.Null);
+            Assert.That(step.Uid, Is.Null);
+        }
+
+        [Test]
+        public void HeroPowerIsPaidInItsStep()
+        {
+            var engine = Start(true);
+            var player = engine.State.Players[0];
+            player.Mana = 10;
+            var cost = engine.HeroPower(0).Cost;
+
+            Assert.That(engine.UseHeroPower(0).Ok, Is.True);
+            var step = engine.TakeSteps()[0];
+
+            Assert.That(step.Kind, Is.EqualTo(BattleStepKind.HeroPower));
+            Assert.That(step.After.Sides[0].Mana, Is.EqualTo(10 - cost));
+            Assert.That(step.After.Sides[0].PowerUsed, Is.True);
+        }
+
+        [Test]
+        public void RebornCreatureIsNotAmongTheDead()
+        {
+            var engine = Start(true);
+            engine.State.Players[0].BoardList.Add(new Minion { Uid = "mine", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2, Ready = true, Reborn = true });
+            engine.State.Players[1].BoardList.Add(new Minion { Uid = "enemy", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2 });
+
+            engine.Attack(0, "mine", Target.Minion(1, "enemy"));
+            var steps = engine.TakeSteps();
+
+            Assert.That(steps.Select(step => step.Kind).Skip(3).Take(2), Is.EqualTo(new[] { BattleStepKind.Death, BattleStepKind.Rebirth }));
+            Assert.That(steps[3].Dead.Select(target => target.Uid), Is.EqualTo(new[] { "enemy" }));
+            Assert.That(steps[4].Uid, Is.EqualTo("mine"));
+        }
+
+        [Test]
+        public void TimedEffectIsABuff()
+        {
+            var engine = BattleEngine.Create(_data, _data.Decks[0], _data.Decks[1], Options(1, 22));
+            engine.ConfirmMulligan();
+            engine.State.Players[0].Mana = 10;
+            engine.State.Players[0].BoardList.Add(new Minion
+            {
+                Uid = "mine", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2, CreatureType = CreatureType.Human, Affinity = TimeAffinity.Day
+            });
+            engine.RecordsSteps = true;
+
+            Assert.That(engine.UseHeroPower(0, Target.Minion(0, "mine")).Ok, Is.True);
+            var steps = engine.TakeSteps();
+
+            Assert.That(steps.Select(step => step.Kind), Is.EqualTo(new[] { BattleStepKind.HeroPower, BattleStepKind.Buff }));
+            Assert.That(steps[1].Target.Uid, Is.EqualTo("mine"));
+            Assert.That(steps[1].Amount, Is.EqualTo(1));
+        }
+
+        private static void Check(BattleEngine engine, IReadOnlyList<BattleStep> steps, HashSet<BattleStepKind> kinds)
+        {
+            foreach (var step in steps)
+            {
+                kinds.Add(step.Kind);
+                Assert.That(step.After.Sides[0].Hand.Count, Is.EqualTo(step.After.Sides[0].HandCount));
+                if (step.Kind == BattleStepKind.Summon)
+                    Assert.That(step.After.Sides[step.Owner].Board.Select(minion => minion.Uid), Has.Member(step.Uid));
+                foreach (var dead in step.Dead)
+                    Assert.That(step.After.Sides[dead.Owner].Board.Select(minion => minion.Uid), Has.No.Member(dead.Uid));
+                Assert.That(step.After.Sides[1].Hand, Is.Empty);
+                if (step.Owner == 1 && (step.Kind == BattleStepKind.Draw || step.Kind == BattleStepKind.Discard))
+                {
+                    Assert.That(step.Uid, Is.Null);
+                    Assert.That(step.CardId, Is.Null);
+                }
+            }
+            if (steps.Count == 0)
+                return;
+            var last = steps[steps.Count - 1].After;
+            Assert.That(last.Sides.Select(side => side.Health), Is.EqualTo(engine.State.Players.Select(player => player.Health)));
+            Assert.That(last.Sides.Select(side => side.HandCount), Is.EqualTo(engine.State.Players.Select(player => player.Hand.Count)));
+            var shown = engine.Snapshot();
+            for (var owner = 0; owner < 2; owner++)
+            {
+                var player = engine.State.Players[owner];
+                var side = shown.Sides[owner];
+                Assert.That(side.Health, Is.EqualTo(player.Health));
+                Assert.That(side.HandCount, Is.EqualTo(player.Hand.Count));
+                Assert.That(side.Board.Select(minion => (minion.Uid, minion.Attack, minion.Health)),
+                    Is.EqualTo(player.Board.Select(minion => (minion.Uid, engine.EffectiveAttack(minion), minion.Health))));
+            }
+            Assert.That(shown.Sides[0].Hand.Select(card => card.Uid), Is.EqualTo(engine.State.Players[0].Hand.Select(card => card.Uid)));
+        }
+
+        private BattleEngine Start(bool recordsSteps)
+        {
+            var engine = BattleEngine.Create(_data, _data.Decks[0], _data.Decks[1], Options(1));
+            engine.ConfirmMulligan();
+            engine.RecordsSteps = recordsSteps;
+            return engine;
+        }
+
+        private static BattleOptions Options(uint seed, int hour = 10)
+        {
+            return new BattleOptions
+            {
+                Seed = seed,
+                FirstPlayer = 0,
+                Hour = hour,
+                TimeMode = TimeMode.Floor,
+                HeroProfiles = new[] { BattleEngine.ApprovedProfile, BattleEngine.ApprovedProfile }
+            };
+        }
+    }
+}

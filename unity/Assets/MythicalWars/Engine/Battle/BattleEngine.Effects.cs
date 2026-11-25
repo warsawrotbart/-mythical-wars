@@ -1,0 +1,675 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MythicalWars.Engine.Cards;
+
+namespace MythicalWars.Engine.Battle
+{
+    public sealed partial class BattleEngine
+    {
+        private void OnDeathrattle(int owner, Minion minion)
+        {
+            if (minion.Silenced || minion.NoDeathrattle)
+                return;
+            var enemy = Other(owner);
+            switch (minion.CardId)
+            {
+                case "CHR-002":
+                    DamageHero(enemy, 1);
+                    break;
+                case "CHR-023":
+                    P(owner).NextSpiritDiscount++;
+                    break;
+                case "CHR-034":
+                    DamageHero(enemy, 2);
+                    break;
+                case "KNZ-010":
+                    DrawRandomWhere(owner, IsHumanCard);
+                    break;
+                case "CHR-030":
+                    AreaDamage(AllMinions(), 1);
+                    break;
+                case "NEU-003":
+                    SummonTokens(owner, "TKN-004", 1);
+                    break;
+                case "NEU-005":
+                    Buff(RandomMinion(owner, other => other.IsPeasant), 1, 1);
+                    break;
+                case "NEU-037":
+                    HealHero(owner, 2);
+                    break;
+                case "NEU-042":
+                    AreaDamage(AllMinions(), 2);
+                    break;
+                case "ZAV-004":
+                    Draw(owner);
+                    break;
+                case "NCR-002":
+                    AdjustCorpses(owner, 1, "Предсмертный эффект NCR-002");
+                    break;
+                case "NCR-013":
+                    AdjustCorpses(owner, 2, "Предсмертный эффект NCR-013");
+                    break;
+                case "NCR-015":
+                    CreateHandCard(owner, "TKN-007", "deathrattle");
+                    break;
+            }
+        }
+
+        private void OnFriendlyDeath(int owner, Minion dead)
+        {
+            foreach (var source in P(owner).BoardList.ToList())
+            {
+                if (source.Uid == dead.Uid || source.Silenced)
+                    continue;
+                if (source.CardId == "NCR-003" && _s.Turn == owner && source.HealTriggeredTurn != _s.Turns)
+                {
+                    source.HealTriggeredTurn = _s.Turns;
+                    HealHero(owner, 2);
+                }
+                if (source.CardId == "NCR-011" && _s.Turn == owner && !dead.SummonedWithCorpses && source.HealTriggeredTurn != _s.Turns)
+                {
+                    source.HealTriggeredTurn = _s.Turns;
+                    AdjustCorpses(owner, 1, "Аура NCR-011");
+                }
+                if (source.CardId == "CHR-016" && dead.IsSpirit)
+                    Buff(source, 1, 0);
+            }
+            foreach (var ritual in _s.RitualList.Where(ritual => ritual.Owner == owner && ritual.CardId == "NCR-026").ToList())
+            {
+                ritual.Progress++;
+                if (ritual.Progress < 2)
+                    continue;
+                AdjustCorpses(owner, 3, "Ритуал ТРЫЗНА");
+                Draw(owner);
+                ritual.Done = true;
+                Log("Ритуал «ТРЫЗНА» завершён: +3 трупы, добор карты.");
+            }
+            _s.RitualList = _s.RitualList.Where(ritual => !ritual.Done).ToList();
+        }
+
+        private void CastSpell(int owner, CardDefinition card, Target target, IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
+        {
+            var player = P(owner);
+            var enemy = Other(owner);
+            var minion = target == null || target.IsHero ? null : FindMinion(target.Owner, target.Uid);
+            if (NeedsSpellChoice(card.CardId))
+            {
+                ResolveChoices(owner, card, choices);
+                return;
+            }
+            switch (card.CardId)
+            {
+                // "Вазьміце з калоды" is an automatic random draw, the player never picks.
+                case "KNZ-008":
+                    DrawRandomWhere(owner, other => IsHumanCard(other) && other.CostType == CostType.Mana && (other.CostValue ?? 0) <= 3);
+                    break;
+                case "KNZ-009":
+                    DrawRandomWhere(owner, IsSpiritCard, IsDay ? 0 : -1);
+                    break;
+                case "KNZ-016":
+                    DrawRandomWhere(owner, other => other.Type == CardType.Weapon);
+                    DrawRandomWhere(owner, other => other.Type == CardType.Spell);
+                    break;
+                case "KNZ-020":
+                    for (var i = 0; i < 2; i++)
+                        DrawRandomWhere(owner, IsHumanCard, IsDay ? -1 : 0);
+                    break;
+                case "NEU-014":
+                    var draws = CountPeasants(owner) >= 3 ? 2 : 1;
+                    for (var i = 0; i < draws; i++)
+                        DrawRandomWhere(owner, IsPeasantCard);
+                    break;
+                case "NEU-023":
+                    if (target.IsHero)
+                        DamageHero(target.Owner, 1);
+                    else
+                        DamageMinion(target.Owner, target.Uid, 1);
+                    break;
+                case "KNZ-001":
+                    AddTimed(minion, TimedKind.Attack, 1, owner);
+                    break;
+                case "KNZ-037":
+                    var removed = Cleanse(minion);
+                    HealMinion(target.Owner, target.Uid, 2);
+                    Log(card.Name + ": снято известных отрицательных состояний — " + removed +
+                        ". Остальные виды очищения требуют отдельного описания.");
+                    break;
+                case "CHR-038":
+                    AreaDamage(AllMinions(other => other.CreatureType != CreatureType.Nechysts), 2);
+                    if (!IsDay)
+                        DamageHero(enemy, 2);
+                    break;
+                case "CHR-044":
+                    SummonTokens(owner, "TKN-008", 3);
+                    break;
+                case "KNZ-004":
+                    Buff(minion, 0, 2);
+                    minion.Taunt = true;
+                    break;
+                case "KNZ-011":
+                    HealMinion(target.Owner, target.Uid, 4);
+                    if (minion.IsSpirit)
+                        Buff(minion, 1, 0);
+                    break;
+                case "KNZ-014":
+                    DamageMinion(target.Owner, target.Uid, player.Weapon != null ? 5 : 3);
+                    break;
+                case "KNZ-026":
+                    SummonTokens(owner, "TKN-001", 3, IsDay ? 1 : 0);
+                    break;
+                case "KNZ-031":
+                    foreach (var human in player.BoardList.Where(other => other.IsHuman).ToList())
+                    {
+                        Buff(human, 2, 2);
+                        AddTimed(human, TimedKind.Day, 0, owner);
+                    }
+                    break;
+                case "KNZ-036":
+                    SummonTokens(owner, "TKN-001", 7, 2, taunt: true);
+                    break;
+                case "KNZ-038":
+                    AddTimed(minion, TimedKind.Frozen, 0, target.Owner);
+                    if (!IsDay)
+                        DamageMinion(target.Owner, target.Uid, 2);
+                    break;
+                case "CHR-001":
+                    var alive = minion.Health > 0;
+                    DamageMinion(target.Owner, target.Uid, 1);
+                    if (alive && FindMinion(target.Owner, target.Uid) == null)
+                        Draw(owner);
+                    break;
+                case "CHR-003":
+                    DamageHero(owner, 2);
+                    player.SpiritDiscountThisTurn = 1;
+                    break;
+                case "CHR-005":
+                    SummonTokens(owner, "TKN-002", 2);
+                    break;
+                case "CHR-008":
+                    Destroy(target.Owner, target.Uid);
+                    Draw(owner);
+                    Draw(owner);
+                    break;
+                case "CHR-010":
+                    AreaDamage(AllMinions(other => !other.IsSpirit), IsDay ? 2 : 5);
+                    break;
+                case "CHR-018":
+                    foreach (var shadow in SummonTokens(owner, "TKN-003", 3))
+                        AddTimed(shadow, TimedKind.Night, 0, owner, 2);
+                    foreach (var spirit in player.BoardList.Where(other => other.IsSpirit).ToList())
+                        if (!spirit.Has(TimedKind.Night))
+                            AddTimed(spirit, TimedKind.Night, 0, owner, 2);
+                    break;
+                case "CHR-025":
+                    Buff(minion, 0, 3);
+                    minion.Taunt = true;
+                    if (IsDay)
+                        Draw(owner);
+                    break;
+                case "CHR-037":
+                    DamageHero(owner, 3);
+                    var before = new HashSet<string>(player.HandList.Select(hand => hand.Uid));
+                    Draw(owner);
+                    Draw(owner);
+                    if (!IsDay)
+                        foreach (var hand in player.HandList)
+                            if (!before.Contains(hand.Uid))
+                                hand.CostAdjustment--;
+                    break;
+                case "NEU-013":
+                    AddTimed(minion, TimedKind.Attack, CountPeasants(owner) >= 3 ? 2 : 1, owner);
+                    break;
+                case "NEU-015":
+                    AddTimed(minion, TimedKind.Attack, -2, target.Owner);
+                    if (CountPeasants(owner) >= 3)
+                        Buff(minion, 0, -2);
+                    RemoveDead();
+                    break;
+                case "NEU-016":
+                    SummonTokens(owner, "TKN-004", 3);
+                    break;
+                case "NEU-018":
+                    var community = CountPeasants(owner) >= 3;
+                    foreach (var peasant in player.BoardList.Where(other => other.IsPeasant).ToList())
+                        Buff(peasant, 1, 2);
+                    if (community)
+                        Draw(owner);
+                    break;
+                case "NEU-020":
+                    foreach (var cat in player.BoardList.Where(other => other.IsCat))
+                        cat.Reborn = true;
+                    break;
+                case "NEU-021":
+                    DrawRandomWhere(owner, other => other.Type == CardType.Creature && other.Subtype == CardSubtype.Cat);
+                    break;
+                case "NCR-017":
+                    AdjustCorpses(owner, 2, "Заклинание NCR-017");
+                    break;
+                case "NCR-018":
+                    Destroy(owner, minion.Uid);
+                    Draw(owner);
+                    Draw(owner);
+                    break;
+                case "NCR-019":
+                    AddTimed(minion, TimedKind.Frozen, 0, target.Owner);
+                    DamageMinion(target.Owner, target.Uid, 3);
+                    break;
+                case "NCR-020":
+                    HealHero(owner, DamageMinion(target.Owner, target.Uid, 3));
+                    break;
+                case "NCR-022":
+                    AreaDamage(AllMinions(), 3);
+                    break;
+                case "NCR-023":
+                    Buff(minion, 0, 2);
+                    AddTimed(minion, TimedKind.Night, 0, owner, 2);
+                    minion.TimedList[minion.TimedList.Count - 1].Source = card.CardId;
+                    _s.ScheduledList.Add(new ScheduledTask
+                    {
+                        Kind = ScheduledKind.RemoveHealth,
+                        Owner = owner,
+                        TargetUid = minion.Uid,
+                        Amount = 2,
+                        RemainingStarts = 1
+                    });
+                    break;
+                case "NCR-024":
+                    Destroy(target.Owner, target.Uid);
+                    break;
+                case "NCR-025":
+                    AdjustCorpses(owner, -3, "Ритуал Дзяды");
+                    Draw(owner);
+                    Draw(owner);
+                    HealHero(owner, 3);
+                    break;
+                case "NCR-026":
+                    _s.RitualList.Add(new Ritual { CardId = card.CardId, Owner = owner });
+                    break;
+                case "NCR-027":
+                    var entry = Pick(ResurrectionPool(owner));
+                    if (entry != null && Summon(owner, _s.Card(entry.CardId), withCorpses: true) != null)
+                        TakeFromGrave(owner, entry.Uid, "Карта NCR-027");
+                    break;
+                case "NCR-028":
+                    _s.ScheduledList.Add(new ScheduledTask
+                    {
+                        Kind = ScheduledKind.SecondTurn,
+                        CardId = card.CardId,
+                        IsRitual = true,
+                        Owner = owner,
+                        RemainingStarts = 2
+                    });
+                    break;
+                default:
+                    throw new InvalidOperationException("Нет обработчика заклинания " + card.CardId);
+            }
+        }
+
+        private void OnMinionPlayed(int owner, Minion played, Target target, IReadOnlyDictionary<string, IReadOnlyList<string>> choices = null)
+        {
+            var player = P(owner);
+            var enemy = Other(owner);
+            switch (played.CardId)
+            {
+                case "KNZ-007":
+                    DrawRandomWhere(owner, card => card.Type == CardType.Weapon);
+                    DrawRandomWhere(owner, card => card.Type == CardType.Creature &&
+                        (card.Subtype == CardSubtype.Druzhina || card.Subtype == CardSubtype.Druzhynnik));
+                    break;
+                case "CHR-031":
+                    var victim = target == null || target.IsHero ? null : FindMinion(target.Owner, target.Uid);
+                    if (victim != null && !victim.Infected)
+                    {
+                        victim.Infected = true;
+                        Log(victim.Name + " заражена картой ЛІХАМАНКА.", "effect", owner, played.CardId);
+                    }
+                    break;
+                case "NEU-001":
+                    ResolveChoices(owner, _s.Card(played.CardId), choices);
+                    break;
+                case "NEU-028":
+                    foreach (var (side, minion) in AllMinions(other => other.Uid != played.Uid))
+                        DamageMinion(side, minion.Uid, 5, true);
+                    DamageHero(0, 5);
+                    DamageHero(1, 5);
+                    RemoveDead();
+                    IgniteHands();
+                    RemoveDead();
+                    break;
+                case "NEU-048":
+                    if (target == null)
+                        break;
+                    if (target.IsHero)
+                        HealHero(target.Owner, 6);
+                    else
+                        HealMinion(target.Owner, target.Uid, 6);
+                    break;
+                case "NEU-049":
+                    foreach (var (_, human) in AllMinions(other => other.IsHuman))
+                        Buff(human, 1, 1);
+                    break;
+                case "NEU-033":
+                    P(enemy).NextTurnAttackReduction += 2;
+                    break;
+                case "ZAV-001":
+                    HealHero(owner, 3);
+                    if (!IsDay)
+                        foreach (var minion in player.BoardList.ToList())
+                            HealMinion(owner, minion.Uid, 2);
+                    break;
+                case "ZAV-002":
+                    var stolen = Pick(P(enemy).HandList.Where(card => !card.IsCoin).ToList());
+                    if (stolen != null)
+                        CreateHandCard(owner, stolen.CardId, "created", 1);
+                    break;
+                case "ZAV-005":
+                    if (target != null && !target.IsHero && target.Owner == enemy)
+                        DamageMinion(target.Owner, target.Uid, IsDay ? 2 : 3);
+                    else
+                        Log("ВОГНЕННЫ ДУХ: нет выбранной вражеской цели, боевой клич пропущен.");
+                    break;
+                case "KNZ-013":
+                    if (player.Weapon != null)
+                        player.Weapon.Durability++;
+                    break;
+                case "KNZ-022":
+                    var costs = player.DeckList.Select(id => _s.Card(id)).Where(card => card != null).Select(card => card.CostValue ?? 0).ToList();
+                    if (costs.Count > 0)
+                    {
+                        var highest = costs.Max();
+                        DrawRandomWhere(owner, card => (card.CostValue ?? 0) == highest);
+                    }
+                    break;
+                case "NCR-008":
+                    DrawRandomWhere(owner, IsRitualCard);
+                    break;
+                case "KNZ-017":
+                    HealMinion(owner, target.Uid, FindMinion(owner, target.Uid).IsSpirit ? 5 : 3);
+                    break;
+                case "KNZ-027":
+                    var lost = Pick(player.GraveyardList
+                        .Where(grave => !grave.Token && _s.Card(grave.CardId)?.CreatureType == CreatureType.Spirit)
+                        .ToList());
+                    if (lost != null)
+                        CreateHandCard(owner, lost.CardId, "graveyard", -1);
+                    break;
+                case "KNZ-034":
+                    SummonTokens(owner, "TKN-001", 2, charge: true);
+                    break;
+                case "KNZ-035":
+                    foreach (var human in player.BoardList.Where(other => other.IsHuman && other != played).ToList())
+                        Buff(human, 4, 4);
+                    break;
+                case "CHR-004":
+                    if (player.LastDamageTurn == _s.Turns)
+                        Buff(played, 1, 1);
+                    break;
+                case "CHR-007":
+                    // The reference fails here without a target; see openspec/rules-divergences.md.
+                    if (!IsDay && target != null)
+                        DamageMinion(enemy, target.Uid, 5);
+                    break;
+                case "CHR-020":
+                    SummonTokens(owner, "TKN-002", 7);
+                    foreach (var spirit in player.BoardList.Where(other => other != played && other.IsSpirit).ToList())
+                        Buff(spirit, 1, 1);
+                    break;
+                case "CHR-012":
+                    if (player.LastDamageTurn == _s.Turns)
+                        played.Taunt = true;
+                    break;
+                case "CHR-024":
+                    AddTimed(FindMinion(enemy, target.Uid), TimedKind.Attack, -2, enemy);
+                    break;
+                case "CHR-032":
+                    DamageHero(owner, 2);
+                    Draw(owner);
+                    if (!IsDay)
+                        Draw(owner);
+                    break;
+                case "CHR-033":
+                    DamageHero(owner, 3);
+                    Draw(owner);
+                    Draw(owner);
+                    break;
+                case "CHR-034":
+                    AreaDamage(Side(enemy), 1);
+                    break;
+                case "CHR-036":
+                    var hit = FindMinion(enemy, target.Uid);
+                    var alive = hit != null && hit.Health > 0;
+                    DamageMinion(enemy, target.Uid, 4);
+                    if (alive && FindMinion(enemy, target.Uid) == null)
+                        Draw(owner);
+                    break;
+                case "NEU-009":
+                    if (CountPeasants(owner) >= 3)
+                        Draw(owner);
+                    break;
+                case "NEU-024":
+                    P(enemy).EnemySpellTax = 1;
+                    break;
+                case "NEU-025":
+                    if (player.BoardList.Count == 1)
+                        Buff(played, 3, 3);
+                    break;
+                case "NEU-026":
+                    SummonTokens(owner, "TKN-006", 1);
+                    break;
+                case "NEU-029":
+                    player.MaxMana = Math.Min(MaxMana, player.MaxMana + 1);
+                    player.Mana = Math.Min(MaxMana, player.Mana + 1);
+                    break;
+                case "NEU-034":
+                    player.NextSpellDiscount = 1;
+                    break;
+                case "NEU-035":
+                    if (!IsDay)
+                        Draw(owner);
+                    break;
+                case "NEU-036":
+                    Draw(owner);
+                    if (IsDay)
+                        HealHero(owner, 2);
+                    break;
+                case "NEU-038":
+                    foreach (var minion in player.BoardList.ToList())
+                        HealMinion(owner, minion.Uid, 2);
+                    if (IsDay)
+                        foreach (var minion in player.BoardList)
+                            AddTimed(minion, TimedKind.Attack, 1, owner);
+                    break;
+                case "NEU-043":
+                    foreach (var (side, minion) in AllMinions())
+                        DamageMinion(side, minion.Uid, minion.IsHuman ? 10 : 5, true);
+                    RemoveDead();
+                    break;
+                case "NEU-044":
+                    var targets = AllMinions(other => other.Uid != played.Uid);
+                    foreach (var (side, minion) in targets)
+                        DamageMinion(side, minion.Uid, 3, true);
+                    var dead = targets.Count(entry => entry.Minion.Health <= 0);
+                    RemoveDead();
+                    if (dead > 0)
+                        HealHero(owner, dead);
+                    break;
+                case "NCR-001":
+                    AdjustCorpses(owner, 1, "Боевой клич NCR-001");
+                    break;
+                case "NCR-004":
+                    if (player.Corpses >= 3)
+                        Draw(owner);
+                    break;
+                case "NCR-010":
+                    HealHero(owner, DamageMinion(enemy, target.Uid, 2));
+                    break;
+            }
+        }
+
+        private void OnWeaponPlayed(int owner, Weapon weapon, Target target)
+        {
+            switch (weapon.CardId)
+            {
+                case "CHR-006":
+                    DamageHero(owner, 2);
+                    DrawRandomWhere(owner, IsSpiritCard);
+                    break;
+                case "KNZ-006":
+                    foreach (var minion in P(owner).BoardList.Where(other => other.IsDruzhina))
+                        Buff(minion, 2, 0);
+                    break;
+                case "CHR-015":
+                    var spirit = FindMinion(owner, target.Uid).IsSpirit;
+                    Destroy(owner, target.Uid);
+                    if (spirit)
+                        weapon.Durability += 2;
+                    break;
+            }
+        }
+
+        private void OnWeaponAttack(int owner, bool killedMinion, bool wasMinion)
+        {
+            var player = P(owner);
+            switch (player.Weapon?.CardId)
+            {
+                case "KNZ-018":
+                    var wounded = killedMinion ? MostWounded(owner) : null;
+                    if (wounded != null)
+                        HealMinion(owner, wounded.Uid, 2);
+                    break;
+                case "KNZ-021":
+                    if (wasMinion)
+                        SummonTokens(owner, "TKN-001", 1);
+                    break;
+                case "KNZ-029":
+                    Buff(RandomMinion(owner, minion => minion.IsHuman), 1, 1);
+                    break;
+                case "KNZ-033":
+                    foreach (var minion in player.BoardList.Where(other => other.IsHuman))
+                        AddTimed(minion, TimedKind.Attack, 1, owner);
+                    break;
+                case "NEU-011":
+                    Buff(RandomMinion(owner, minion => minion.IsPeasant), 1, 0);
+                    break;
+                case "NEU-012":
+                    foreach (var minion in player.BoardList.Where(other => other.IsPeasant && EffectiveAttack(other) == 1).ToList())
+                        AddTimed(minion, TimedKind.Attack, 1, owner);
+                    break;
+                case "CHR-019":
+                    SummonTokens(owner, "TKN-003", 1);
+                    break;
+                case "NCR-029":
+                    if (killedMinion)
+                        AdjustCorpses(owner, 1, "Оружие NCR-029");
+                    break;
+            }
+        }
+
+        private void OnCardPlayed(int owner, CardDefinition card)
+        {
+            var weapon = P(owner).Weapon;
+            if (!IsSpiritCard(card) || weapon?.CardId != "CHR-011" || weapon.LastTriggerTurn == _s.Turns)
+                return;
+            var weakest = P(Other(owner)).BoardList.OrderBy(minion => minion.Health).FirstOrDefault();
+            if (weakest == null)
+                return;
+            weapon.LastTriggerTurn = _s.Turns;
+            DamageMinion(Other(owner), weakest.Uid, 1);
+        }
+
+        private void OnEndTurn(int owner)
+        {
+            var player = P(owner);
+            var enemy = Other(owner);
+            var expiring = player.BoardList.Where(minion => minion.HeroPowerToken == HeroPowerToken.Undead && minion.ExpiresEndTurn == owner).ToList();
+            foreach (var minion in expiring)
+                minion.Health = 0;
+            if (expiring.Count > 0)
+                RemoveDead();
+            foreach (var source in player.BoardList.ToList())
+            {
+                if (FindMinion(owner, source.Uid) == null || source.Silenced)
+                    continue;
+                switch (source.CardId)
+                {
+                    case "CHR-045":
+                        SummonTokens(owner, "TKN-009", MaxBoard - player.BoardList.Count);
+                        break;
+                    case "KNZ-023":
+                        HealAll(owner, minion => minion.IsHuman || minion.IsSpirit, 1);
+                        break;
+                    case "NEU-006":
+                        HealAll(owner, minion => minion.Uid != source.Uid && minion.IsPeasant, 1);
+                        break;
+                    case "NEU-031":
+                        HealHero(owner, 4);
+                        HealAll(owner, minion => true, 4);
+                        break;
+                    case "NEU-037":
+                        var wounded = MostWounded(owner);
+                        if (wounded != null)
+                            HealMinion(owner, wounded.Uid, 1);
+                        break;
+                    case "NEU-040":
+                        var lowest = player.BoardList.Min(EffectiveAttack);
+                        var minima = player.BoardList.Where(minion => EffectiveAttack(minion) == lowest).ToList();
+                        var chosen = minima.Count == 1 ? minima[0] : Pick(minima);
+                        Buff(chosen, 1, 1);
+                        Log("ЖЫЦЕНЬ усиливает " + chosen.Name + " на +1/+1.", "buff", owner, chosen.CardId);
+                        break;
+                    case "NEU-041":
+                        var victim = RandomMinion(enemy, minion => true);
+                        if (victim != null)
+                            DamageMinion(enemy, victim.Uid, 1);
+                        if (IsDay)
+                            HealHero(owner, 1);
+                        break;
+                    case "CHR-035":
+                        AreaDamage(Side(enemy), 1);
+                        DamageHero(enemy, 1);
+                        break;
+                }
+            }
+        }
+
+        private void HealAll(int owner, Func<Minion, bool> filter, int amount)
+        {
+            foreach (var minion in P(owner).BoardList.Where(filter).ToList())
+                HealMinion(owner, minion.Uid, amount);
+        }
+
+        private void OnStartTurn(int owner)
+        {
+            var player = P(owner);
+            if (player.Weapon?.CardId == "NCR-030")
+            {
+                DrawRandomWhere(owner, IsRitualCard);
+                SpendDurability(player);
+            }
+            foreach (var minion in player.BoardList.Where(other => other.Infected).ToList())
+                if (FindMinion(owner, minion.Uid) != null && _s.Phase == BattlePhase.Battle)
+                    DamageMinion(owner, minion.Uid, 1);
+            foreach (var task in _s.ScheduledList.ToList())
+            {
+                if (task.Owner != owner)
+                    continue;
+                task.RemainingStarts--;
+                if (task.RemainingStarts > 0)
+                    continue;
+                var minion = task.TargetUid == null ? null : FindMinion(owner, task.TargetUid);
+                if (task.Kind == ScheduledKind.SecondTurn)
+                    foreach (var unit in player.BoardList)
+                        Buff(unit, 2, 2);
+                else if (minion != null)
+                {
+                    Buff(minion, 0, -task.Amount);
+                    minion.TimedList.RemoveAll(effect => effect.Source == "NCR-023");
+                    RemoveDead();
+                }
+                task.Done = true;
+            }
+            _s.ScheduledList = _s.ScheduledList.Where(task => !task.Done).ToList();
+        }
+    }
+}

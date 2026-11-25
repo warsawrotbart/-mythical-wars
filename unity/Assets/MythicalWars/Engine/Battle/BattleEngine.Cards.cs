@@ -1,0 +1,526 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MythicalWars.Engine.Cards;
+
+namespace MythicalWars.Engine.Battle
+{
+    public sealed partial class BattleEngine
+    {
+        private const string FireSpirit = "ZAV-005";
+        private const string DeckPrefix = "deck:";
+        private const string GravePrefix = "grave:";
+        private const string BoardPrefix = "board:";
+        private const string ZavPrefix = "zav:";
+        private const string TargetPrefix = "target:";
+
+        private static readonly string[] ZavIds = { "ZAV-001", "ZAV-002", "ZAV-003", "ZAV-004", FireSpirit };
+
+        private static readonly HashSet<string> SupportedSpells = new HashSet<string>
+        {
+            "KNZ-001", "KNZ-004", "KNZ-011", "KNZ-014", "KNZ-026", "KNZ-031", "KNZ-036", "KNZ-038",
+            "CHR-001", "CHR-003", "CHR-005", "CHR-008", "CHR-010", "CHR-018", "CHR-025", "CHR-037",
+            "NEU-013", "NEU-015", "NEU-016", "NEU-018", "NEU-020", "NEU-021", "NEU-023",
+            "NCR-017", "NCR-018", "NCR-019", "NCR-020", "NCR-021", "NCR-022", "NCR-023", "NCR-024", "NCR-025", "NCR-026", "NCR-027", "NCR-028",
+            "KNZ-008", "KNZ-009", "KNZ-015", "KNZ-016", "KNZ-020", "CHR-014", "CHR-021", "NEU-014", "NEU-017", "CHR-038", "CHR-044",
+            "TKN-007"
+        };
+
+        private static readonly HashSet<string> SupportedCreatures = new HashSet<string>
+        {
+            "KNZ-005", "KNZ-013", "KNZ-017", "KNZ-019", "KNZ-023", "KNZ-024", "KNZ-027", "KNZ-028", "KNZ-034", "KNZ-035",
+            "CHR-002", "CHR-004", "CHR-007", "CHR-012", "CHR-013", "CHR-016", "CHR-020", "CHR-023", "CHR-024", "CHR-030", "CHR-032", "CHR-033",
+            "CHR-034", "CHR-035", "CHR-036",
+            "NEU-003", "NEU-004", "NEU-005", "NEU-006", "NEU-007", "NEU-009", "NEU-010", "NEU-019",
+            "NEU-001", "NEU-024", "NEU-025", "NEU-026", "NEU-027", "NEU-029",
+            "NEU-045", "NEU-046", "NEU-047", "NEU-048", "NEU-049",
+            "ZAV-001", "ZAV-002", "ZAV-003", "ZAV-004", "ZAV-005", "NEU-031", "NEU-034", "NEU-035", "NEU-036", "NEU-037", "NEU-038", "NEU-039",
+            "NEU-041", "NEU-042", "NEU-043", "NEU-044",
+            "NCR-001", "NCR-002", "NCR-003", "NCR-004", "NCR-007", "NCR-008", "NCR-009", "NCR-010", "NCR-011", "NCR-013", "NCR-014",
+            "KNZ-010", "KNZ-022", "KNZ-007", "CHR-031",
+            "CHR-029", "CHR-039", "CHR-040", "CHR-041", "CHR-045", "NCR-015", "NEU-033", "NEU-028"
+        };
+
+        private static readonly HashSet<string> SupportedWeapons = new HashSet<string>
+        {
+            "KNZ-006", "KNZ-018", "KNZ-021", "KNZ-029", "KNZ-032", "KNZ-033",
+            "NEU-011", "NEU-012", "CHR-006", "CHR-011", "CHR-015", "CHR-019", "NCR-029", "NCR-030"
+        };
+
+        private static readonly HashSet<string> PureAbilities = new HashSet<string>
+        {
+            "", "Правакацыя.", "Правакацыя", "Рывок.", "Рывок", "Маскіроўка.", "Маскіроўка"
+        };
+
+        // Partly supported cards that can still be played.
+        private const string PartialSpell = "KNZ-037";
+        private const string PartialCreature = "NEU-028";
+
+        // Cards whose effect needs a decision of the player. A draw "з калоды" is automatic.
+        private static readonly HashSet<string> ChoiceSpells = new HashSet<string>
+        {
+            "KNZ-015", "CHR-014", "CHR-021", "NEU-017", "NCR-021", "TKN-007"
+        };
+
+        private static readonly Dictionary<string, TargetMode> Targets = new Dictionary<string, TargetMode>
+        {
+            { "KNZ-001", TargetMode.OwnHuman }, { "KNZ-004", TargetMode.AnyHuman }, { "KNZ-011", TargetMode.OwnMinion },
+            { "KNZ-014", TargetMode.EnemyMinion }, { "KNZ-038", TargetMode.EnemyMinion },
+            { "CHR-001", TargetMode.AnyMinion }, { "CHR-008", TargetMode.OwnMinion }, { "CHR-025", TargetMode.OwnMinion },
+            { "NEU-013", TargetMode.OwnPeasant }, { "NEU-015", TargetMode.EnemyMinion }, { "NEU-023", TargetMode.Any },
+            { "NCR-018", TargetMode.OwnMinion }, { "NCR-019", TargetMode.EnemyMinion }, { "NCR-020", TargetMode.AnyMinion },
+            { "NCR-023", TargetMode.OwnMinion }, { "NCR-024", TargetMode.EnemyWeak },
+            { "KNZ-017", TargetMode.OwnMinion }, { "CHR-024", TargetMode.EnemyMinion }, { "CHR-036", TargetMode.EnemyMinion },
+            { "NCR-010", TargetMode.EnemyMinion },
+            { "CHR-015", TargetMode.OwnMinion }, { "KNZ-037", TargetMode.OwnMinion }, { "ZAV-005", TargetMode.EnemyMinion },
+            { "CHR-031", TargetMode.EnemyMinion },
+            { "NEU-048", TargetMode.Any }
+        };
+
+        private static bool NeedsSpellChoice(string cardId)
+        {
+            return ChoiceSpells.Contains(cardId);
+        }
+
+        public static AbilitySupport Support(CardDefinition card)
+        {
+            if (card.Type == CardType.Spell)
+                return SupportedSpells.Contains(card.CardId) ? AbilitySupport.Complete
+                    : card.CardId == PartialSpell ? AbilitySupport.Partial
+                    : AbilitySupport.Unavailable;
+            if (PureAbilities.Contains(card.Ability.Trim()))
+                return AbilitySupport.Complete;
+            var supported = card.Type == CardType.Creature ? SupportedCreatures : SupportedWeapons;
+            return supported.Contains(card.CardId) ? AbilitySupport.Complete : AbilitySupport.Partial;
+        }
+
+        // Targets.
+        private TargetMode ModeOf(string cardId)
+        {
+            if (cardId == "CHR-007" && !IsDay)
+                return TargetMode.EnemyMinion;
+            return Targets.TryGetValue(cardId, out var mode) ? mode : TargetMode.None;
+        }
+
+        public bool IsCardTarget(int owner, string cardId, Target target)
+        {
+            var mode = ModeOf(cardId);
+            if (mode == TargetMode.None)
+                return true;
+            if (target == null || !target.HasOwner)
+                return false;
+            if (target.IsHero)
+                return mode == TargetMode.Any;
+            var minion = FindMinion(target.Owner, target.Uid);
+            if (minion == null || minion.Stealth && target.Owner != owner)
+                return false;
+            switch (mode)
+            {
+                case TargetMode.Any:
+                case TargetMode.AnyMinion:
+                    return true;
+                case TargetMode.AnyHuman:
+                    return minion.IsHuman;
+                case TargetMode.OwnHuman:
+                    return target.Owner == owner && minion.IsHuman;
+                case TargetMode.OwnMinion:
+                    return target.Owner == owner;
+                case TargetMode.OwnPeasant:
+                    return target.Owner == owner && minion.IsPeasant;
+                case TargetMode.EnemyMinion:
+                    return target.Owner != owner;
+                case TargetMode.EnemyWeak:
+                    return target.Owner != owner && EffectiveAttack(minion) <= 5;
+                default:
+                    return false;
+            }
+        }
+
+        private bool HasTargets(int owner, string cardId)
+        {
+            var mode = ModeOf(cardId);
+            return mode == TargetMode.None || mode == TargetMode.Any ||
+                AllMinions().Any(entry => IsCardTarget(owner, cardId, Target.Minion(entry.Owner, entry.Minion.Uid)));
+        }
+
+        // Choices from the deck, the graveyard and the board.
+        private ChoiceSpec Choice(int owner, CardDefinition card)
+        {
+            if (card.CardId == "NEU-001")
+                return ExcavationChoice(owner, card);
+            if (!NeedsSpellChoice(card.CardId))
+                return null;
+            var free = MaxBoard - P(owner).BoardList.Count;
+            ChoiceStep step;
+            switch (card.CardId)
+            {
+                case "KNZ-015":
+                    step = Step("human", "До двух дружелюбных существ «Чалавек»",
+                        BoardOptions(owner, minion => minion.IsHuman), 2, upTo: true);
+                    break;
+                case "CHR-014":
+                    step = Step("spirits", "До двух Духов стоимостью не более 2 маны для призыва",
+                        DeckOptions(owner, other => IsSpiritCard(other) && other.CostType == CostType.Mana && (other.CostValue ?? 0) <= 2),
+                        Math.Min(2, free));
+                    break;
+                case "CHR-021":
+                    step = Step("spirits", "До трёх разных погибших Духов", GraveOptions(owner, IsSpiritCard), Math.Min(3, free),
+                        distinct: true, upTo: true);
+                    break;
+                case "NEU-017":
+                    step = Step("peasants", "Два разных погибших Селянина", GraveOptions(owner, IsPeasantCard), Math.Min(2, free), distinct: true);
+                    break;
+                case "NCR-021":
+                    step = Step("grave", "Собственное нетокенное существо стоимостью до 4 маны",
+                        GraveOptions(owner, other => other.Type == CardType.Creature && other.CostType == CostType.Mana && (other.CostValue ?? 0) <= 4), 1);
+                    break;
+                default:
+                    step = Step("grave", "Кашчэй Бессмяротны на своём кладбище", GraveOptions(owner, other => other.CardId == "NCR-015"), 1);
+                    break;
+            }
+            var blocked = step.Min == 0 || step.Options.Count < step.Min || card.CardId == "NEU-017" && step.Max < 2;
+            return new ChoiceSpec(card.CardId, card.Name, new[] { step },
+                blocked ? "Нет подходящих карт или свободных мест для указанного выбора." : null);
+        }
+
+        // Offers stay the same until the end of the turn, so a cancelled choice can be reopened.
+        private ChoiceSpec ExcavationChoice(int owner, CardDefinition card)
+        {
+            var day = IsDay;
+            var needed = day ? 2 : 4;
+            var key = owner + ":" + _s.Turns + ":" + card.CardId;
+            if (!_s.DiscoveryOffers.TryGetValue(key, out var ids))
+            {
+                var all = ZavIds.Where(id => _s.Card(id) != null).ToList();
+                Shuffle(all);
+                ids = all.Take(3).ToList();
+                _s.DiscoveryOffers.Add(key, ids);
+            }
+            var steps = new List<ChoiceStep>
+            {
+                new ChoiceStep("zav", day ? "Выберите одну Карту Завальні" : "Ночь: разыграть все три Карты Завальні",
+                    ids.Select(id => new ChoiceOption(ZavPrefix + id, id, CardName(id), 0, "Асобая карта · бясплатны прызоў")).ToList(),
+                    day ? 1 : 3, day ? 1 : 3, true)
+            };
+            var enemyBoard = P(Other(owner)).BoardList;
+            if (ids.Contains(FireSpirit) && enemyBoard.Count > 0)
+                steps.Add(new ChoiceStep("fireTarget", "ВОГНЕННЫ ДУХ · выберите вражеское существо (если выбрана эта карта)",
+                    enemyBoard.Where(minion => !minion.Stealth)
+                        .Select(minion => new ChoiceOption(TargetPrefix + minion.Uid, minion.CardId, minion.Name, 0,
+                            minion.Attack + "/" + minion.Health + " · поле противника"))
+                        .ToList(),
+                    0, 1, false));
+            var reason = ids.Count != 3 ? "Не найдены все пять Карт Завальні."
+                : MaxBoard - P(owner).BoardList.Count < needed
+                    ? "Требуются " + needed + " свободных места (включая Шляхціца): переполнение не утверждено."
+                    : null;
+            return new ChoiceSpec(card.CardId, card.Name, steps, reason);
+        }
+
+        private static ChoiceStep Step(string key, string title, List<ChoiceOption> options, int requested, bool distinct = false, bool upTo = false)
+        {
+            var unique = distinct ? options.Select(option => option.CardId).Distinct().Count() : options.Count;
+            var max = Math.Min(requested, unique);
+            return new ChoiceStep(key, title, options, upTo ? Math.Min(1, max) : max, max, distinct);
+        }
+
+        private List<ChoiceOption> DeckOptions(int owner, Func<CardDefinition, bool> filter)
+        {
+            return P(owner).DeckList
+                .Select((id, index) => (Card: _s.Card(id), Index: index))
+                .Where(entry => entry.Card != null && filter(entry.Card))
+                .Select(entry => new ChoiceOption(DeckPrefix + entry.Index, entry.Card.CardId, entry.Card.Name, entry.Card.CostValue ?? 0, "Из колоды"))
+                .ToList();
+        }
+
+        private List<ChoiceOption> GraveOptions(int owner, Func<CardDefinition, bool> filter)
+        {
+            return P(owner).GraveyardList
+                .Select(grave => (Grave: grave, Card: _s.Card(grave.CardId)))
+                .Where(entry => !entry.Grave.Token && entry.Card != null && filter(entry.Card))
+                .Select(entry => new ChoiceOption(GravePrefix + entry.Grave.Uid, entry.Card.CardId, entry.Card.Name, entry.Card.CostValue ?? 0,
+                    "Погибшее существо"))
+                .ToList();
+        }
+
+        private List<ChoiceOption> BoardOptions(int owner, Func<Minion, bool> filter)
+        {
+            return P(owner).BoardList
+                .Where(filter)
+                .Select(minion => new ChoiceOption(BoardPrefix + minion.Uid, minion.CardId, minion.Name, _s.Card(minion.CardId)?.CostValue ?? 0,
+                    minion.Attack + "/" + minion.Health + " · на поле"))
+                .ToList();
+        }
+
+        private static IReadOnlyList<string> Chosen(IReadOnlyDictionary<string, IReadOnlyList<string>> choices, string key)
+        {
+            return choices != null && choices.TryGetValue(key, out var ids) && ids != null ? ids : Array.Empty<string>();
+        }
+
+        private ActionResult CheckChoices(int owner, CardDefinition card, IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
+        {
+            var spec = Choice(owner, card);
+            if (spec == null)
+                return ActionResult.Success;
+            if (spec.Blocked)
+                return ActionResult.Fail(spec.BlockedReason);
+            if (choices == null)
+                return ActionResult.Fail("Выберите карты для эффекта.", choice: spec);
+            var used = new HashSet<string>();
+            foreach (var step in spec.Steps)
+            {
+                if (!choices.TryGetValue(step.Key, out var ids) || ids == null || ids.Count < step.Min || ids.Count > step.Max)
+                    return ActionResult.Fail("«" + step.Title + "»: выберите от " + step.Min + " до " + step.Max + ".", choice: spec);
+                var names = new HashSet<string>();
+                foreach (var id in ids)
+                {
+                    if (id == null || !used.Add(id))
+                        return ActionResult.Fail("Один и тот же экземпляр выбран повторно.", choice: spec);
+                    var option = step.Options.FirstOrDefault(item => item.Id == id);
+                    if (option == null)
+                        return ActionResult.Fail("Карта больше недоступна. Обновите выбор.", choice: spec);
+                    if (!names.Add(option.CardId) && step.DistinctCardIds)
+                        return ActionResult.Fail("Нужны разные карты, а не копии одной.", choice: spec);
+                }
+            }
+            if (spec.Steps.Any(step => step.Key == "fireTarget"))
+            {
+                var fire = Chosen(choices, "zav").Contains(ZavPrefix + FireSpirit);
+                var hasTarget = Chosen(choices, "fireTarget").Count > 0;
+                if (fire && !hasTarget)
+                    return ActionResult.Fail("Для «ВОГНЕННЫ ДУХ» выберите вражеское существо.", choice: spec);
+                if (!fire && hasTarget)
+                    return ActionResult.Fail("Цель огня нужна только для «ВОГНЕННЫ ДУХ».", choice: spec);
+            }
+            return ActionResult.Success;
+        }
+
+        private void ResolveChoices(int owner, CardDefinition card, IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
+        {
+            var spec = Choice(owner, card);
+            if (card.CardId == "NEU-001")
+            {
+                ResolveExcavation(owner, card, spec, choices);
+                return;
+            }
+            var player = P(owner);
+            var entries = spec.Steps
+                .SelectMany(step => Chosen(choices, step.Key).Select(id => step.Options.First(option => option.Id == id)))
+                .ToList();
+            foreach (var index in entries
+                .Where(entry => entry.Id.StartsWith(DeckPrefix, StringComparison.Ordinal))
+                .Select(entry => int.Parse(entry.Id.Substring(DeckPrefix.Length)))
+                .OrderByDescending(index => index))
+                player.DeckList.RemoveAt(index);
+            foreach (var entry in entries)
+                switch (card.CardId)
+                {
+                    case "CHR-014":
+                        var spirit = Summon(owner, _s.Card(entry.CardId));
+                        if (!IsDay)
+                            Buff(spirit, 1, 1);
+                        break;
+                    case "KNZ-015":
+                        AddTimed(FindMinion(owner, entry.Id.Substring(BoardPrefix.Length)), TimedKind.Day, 0, owner);
+                        break;
+                    case "NCR-021":
+                        TakeFromGrave(owner, entry.Id.Substring(GravePrefix.Length), "Карта NCR-021");
+                        if (player.HandList.Count >= MaxHand)
+                            Discard(owner, entry.CardId, "overflow", "graveyard");
+                        else
+                            CreateHandCard(owner, entry.CardId, "graveyard");
+                        break;
+                    case "TKN-007":
+                        var revived = Summon(owner, _s.Card(entry.CardId));
+                        if (revived != null)
+                        {
+                            revived.NoDeathrattle = true;
+                            TakeFromGrave(owner, entry.Id.Substring(GravePrefix.Length), "Карта TKN-007");
+                        }
+                        break;
+                    case "CHR-021":
+                        var returned = Summon(owner, _s.Card(entry.CardId));
+                        if (returned != null)
+                            AddTimed(returned, TimedKind.Night, 0, owner, 2);
+                        break;
+                    case "NEU-017":
+                        var ghost = Summon(owner, _s.Card(entry.CardId));
+                        if (ghost != null)
+                        {
+                            ghost.CreatureType = CreatureType.Spirit;
+                            ghost.Affinity = TimeAffinity.Night;
+                        }
+                        break;
+                }
+            Log(card.Name + ": выбранные карты обработаны (" + entries.Count + ").");
+        }
+
+        private void ResolveExcavation(int owner, CardDefinition card, ChoiceSpec spec, IReadOnlyDictionary<string, IReadOnlyList<string>> choices)
+        {
+            var day = IsDay;
+            var offer = spec.Steps[0].Options.Select(option => option.CardId).ToList();
+            var selected = day ? Chosen(choices, "zav").Select(id => id.Substring(ZavPrefix.Length)).ToList() : offer;
+            var fire = Chosen(choices, "fireTarget").FirstOrDefault()?.Substring(TargetPrefix.Length);
+            foreach (var id in selected)
+            {
+                var summoned = Summon(owner, _s.Card(id));
+                if (summoned != null)
+                    OnMinionPlayed(owner, summoned, id == FireSpirit && fire != null ? Target.Minion(Other(owner), fire) : null);
+            }
+            if (day)
+            {
+                P(owner).DeckList.AddRange(offer.Where(id => !selected.Contains(id)));
+                Shuffle(P(owner).DeckList);
+            }
+            Log(card.Name + ": Раскопкі — " + selected.Count + " призвано" + (day ? ", остальные замешаны в колоду." : "."));
+        }
+
+        // Playing cards.
+        public CardStatus Status(int owner, string uid)
+        {
+            var card = P(owner).HandList.FirstOrDefault(hand => hand.Uid == uid);
+            var status = new CardStatus();
+            status.Reason = _s.Phase != BattlePhase.Battle || _s.Turn != owner ? "Сейчас не ваш ход."
+                : card == null ? "Карта отсутствует в руке."
+                : card.IsCoin ? null
+                : CardProblem(owner, card, status);
+            status.Ok = status.Reason == null;
+            return status;
+        }
+
+        private string CardProblem(int owner, HandCard hand, CardStatus status)
+        {
+            var player = P(owner);
+            var card = _s.Card(hand.CardId);
+            status.Cost = CurrentCost(owner, hand);
+            status.Support = Support(card);
+            if (card.CostType == CostType.Mana && status.Cost > player.Mana)
+                return "Недостаточно маны.";
+            if (card.CostType == CostType.Corpses && status.Cost > player.Corpses)
+                return "Недостаточно трупов.";
+            if (card.Type == CardType.Creature)
+            {
+                if (player.BoardList.Count >= MaxBoard)
+                    return "На поле уже семь существ.";
+                if (card.Attack == null || card.Health == null)
+                    return "Нет атаки или здоровья.";
+            }
+            else if (card.Type == CardType.Weapon)
+            {
+                if (card.Attack == null || card.Durability == null)
+                    return "Нет атаки или прочности.";
+            }
+            else
+            {
+                var problem = SpellProblem(owner, card, status);
+                if (problem != null)
+                    return problem;
+            }
+            status.TargetMode = ModeOf(card.CardId);
+            if (status.TargetMode != TargetMode.None && !HasTargets(owner, card.CardId))
+            {
+                if (card.Type != CardType.Creature)
+                    return "Нет подходящей цели для карты.";
+                status.TargetMode = TargetMode.None;
+            }
+            status.Choice = Choice(owner, card);
+            return status.Choice?.BlockedReason;
+        }
+
+        private string SpellProblem(int owner, CardDefinition card, CardStatus status)
+        {
+            var player = P(owner);
+            if (status.Support == AbilitySupport.Unavailable)
+                return "Эффект заклинания ещё не реализован или текст изменён относительно библиотеки.";
+            if (card.CardId == "NCR-025" && player.Corpses < 3)
+                return "Условие ритуала: минимум три трупа.";
+            if ((card.CardId == "NCR-027" || card.CardId == "TKN-007") && player.BoardList.Count >= MaxBoard)
+                return "Нет места для оживления.";
+            if (card.CardId == "NCR-027" && ResurrectionPool(owner).Count == 0)
+                return "В вашем кладбище нет подходящих существ.";
+            if ((card.CardId == "NCR-026" || card.CardId == "NCR-028") &&
+                _s.RitualList.Count(ritual => ritual.Owner == owner) + _s.ScheduledList.Count(task => task.Owner == owner && task.IsRitual) >= 3)
+                return "Уже ожидают три Ритуала.";
+            return null;
+        }
+
+        public ActionResult PlayCard(int owner, string uid, Target target = null,
+            IReadOnlyDictionary<string, IReadOnlyList<string>> choices = null, int? position = null)
+        {
+            return Resolve(() => PlayCardResolved(owner, uid, target, choices, position));
+        }
+
+        private ActionResult PlayCardResolved(int owner, string uid, Target target, IReadOnlyDictionary<string, IReadOnlyList<string>> choices, int? position)
+        {
+            var player = P(owner);
+            // Nothing is paid or changed until the place, the target and the choices are confirmed.
+            if (position < 0 || position > player.BoardList.Count)
+                return ActionResult.Fail("Место размещения недоступно.");
+            var status = Status(owner, uid);
+            if (!status.Ok)
+                return ActionResult.Fail(status.Reason);
+            var hand = player.HandList.First(entry => entry.Uid == uid);
+            if (hand.IsCoin)
+            {
+                player.HandList.Remove(hand);
+                player.Mana++;
+                Log("Монетка: +1 временная мана.");
+                return ActionResult.Success;
+            }
+            var card = _s.Card(hand.CardId);
+            if (card.CardId == "NEU-048" && target == null)
+                return ActionResult.Fail("Выберите существо или героя для лечения.", true);
+            var needsTarget = status.TargetMode != TargetMode.None || target != null && Targets.ContainsKey(card.CardId);
+            if (needsTarget && (target != null || card.Type == CardType.Spell || card.Type == CardType.Weapon) && !IsCardTarget(owner, card.CardId, target))
+                return ActionResult.Fail("Нужна подходящая цель.", true);
+            var verified = CheckChoices(owner, card, choices);
+            if (!verified.Ok)
+                return verified;
+            if (card.CostType == CostType.Corpses)
+                AdjustCorpses(owner, -status.Cost, "Стоимость карты " + card.CardId);
+            else
+                player.Mana -= status.Cost;
+            player.HandList.Remove(hand);
+            if (IsSpiritCard(card))
+            {
+                if (player.SpiritDiscountThisTurn > 0)
+                    player.SpiritDiscountThisTurn = 0;
+                else
+                    player.NextSpiritDiscount = 0;
+            }
+            if (card.Type == CardType.Spell)
+                player.NextSpellDiscount = 0;
+            if (card.Type == CardType.Creature)
+                PlayCreature(owner, card, target, choices, position);
+            else if (card.Type == CardType.Weapon)
+                PlayWeapon(owner, card, target);
+            else
+                CastSpell(owner, card, target, choices);
+            OnCardPlayed(owner, card);
+            SyncAuras();
+            RemoveDead();
+            CheckEnd();
+            Log(Who(owner) + " разыгрывает " + card.Name + ".", "play", owner, card.CardId);
+            return ActionResult.Success;
+        }
+
+        private void PlayCreature(int owner, CardDefinition card, Target target, IReadOnlyDictionary<string, IReadOnlyList<string>> choices, int? position)
+        {
+            var minion = Summon(owner, card, withCorpses: card.CostType == CostType.Corpses, position: position);
+            if (minion.Unsupported)
+                Log(card.Name + ": способность реализована не полностью.");
+            if ((!minion.Unsupported || card.CardId == PartialCreature) && (target != null || !Targets.ContainsKey(card.CardId)))
+                OnMinionPlayed(owner, minion, target, choices);
+        }
+
+        private void PlayWeapon(int owner, CardDefinition card, Target target)
+        {
+            var weapon = new Weapon(card.CardId, card.Name, card.Attack ?? 0, card.Durability ?? 0);
+            P(owner).Weapon = weapon;
+            if (Support(card) != AbilitySupport.Complete)
+                Log(card.Name + ": дополнительная способность пока не реализована.");
+            else
+                OnWeaponPlayed(owner, weapon, target);
+        }
+    }
+}

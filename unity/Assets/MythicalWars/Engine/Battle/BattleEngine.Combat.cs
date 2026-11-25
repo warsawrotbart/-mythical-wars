@@ -1,0 +1,684 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MythicalWars.Engine.Cards;
+
+namespace MythicalWars.Engine.Battle
+{
+    public sealed partial class BattleEngine
+    {
+        // Time of day, auras and attack.
+        private TimeAffinity AffinityOf(Minion minion)
+        {
+            var owner = BoardOwner(minion);
+            if (owner < 0)
+                return minion.Affinity;
+            if (minion.Has(TimedKind.Day))
+                return TimeAffinity.Day;
+            if (minion.Has(TimedKind.Night))
+                return TimeAffinity.Night;
+            if (minion.IsHuman)
+            {
+                var player = P(owner);
+                if (player.Weapon?.CardId == "KNZ-032" && _s.Turn == owner)
+                    return TimeAffinity.Day;
+                if (HasNeighbour(player, minion, other => other.CardId == "KNZ-019"))
+                    return TimeAffinity.Day;
+            }
+            return minion.Affinity;
+        }
+
+        private static bool HasNeighbour(PlayerState player, Minion minion, Func<Minion, bool> filter)
+        {
+            var index = player.BoardList.IndexOf(minion);
+            return index > 0 && filter(player.BoardList[index - 1]) ||
+                index + 1 < player.BoardList.Count && filter(player.BoardList[index + 1]);
+        }
+
+        // "Acts as by day or night" overrides both the clock and the veil of darkness.
+        public bool IsLocallyBright(Minion minion)
+        {
+            if (minion.Has(TimedKind.Day))
+                return true;
+            if (minion.Has(TimedKind.Night))
+                return false;
+            var owner = BoardOwner(minion);
+            if (owner >= 0 && HasNeighbour(P(owner), minion, IsVeil))
+                return false;
+            return IsDay;
+        }
+
+        private static bool IsVeil(Minion minion)
+        {
+            return !minion.Silenced && (minion.HeroPowerToken == HeroPowerToken.Idol || minion.CardId == "TKN-010");
+        }
+
+        private bool IsUnfavorable(Minion minion)
+        {
+            var affinity = AffinityOf(minion);
+            return affinity == TimeAffinity.Day && !IsLocallyBright(minion) || affinity == TimeAffinity.Night && IsLocallyBright(minion);
+        }
+
+        public int IncomingMultiplier(Minion minion)
+        {
+            return _s.TimeMode != TimeMode.Off && IsUnfavorable(minion) ? 2 : 1;
+        }
+
+        public int EffectiveAttack(Minion minion)
+        {
+            var owner = BoardOwner(minion);
+            var amount = minion.Attack + (owner < 0 ? 0 : AuraAttack(minion, owner));
+            foreach (var effect in minion.TimedList)
+                if (effect.Kind == TimedKind.Attack)
+                    amount += effect.Amount;
+            amount = Math.Max(0, amount);
+            if (_s.TimeMode == TimeMode.Off || !IsUnfavorable(minion))
+                return amount;
+            return _s.TimeMode == TimeMode.Ceil ? (amount + 1) / 2 : amount / 2;
+        }
+
+        private int AuraAttack(Minion minion, int owner)
+        {
+            var player = P(owner);
+            var attack = _s.Turn == owner ? -player.TurnAttackReduction : 0;
+            foreach (var source in player.BoardList)
+            {
+                if (source.Silenced)
+                    continue;
+                if (source.CardId == "KNZ-005" && source != minion && minion.IsDruzhina)
+                    attack++;
+                if (source.CardId == "NEU-007" && source != minion && minion.IsPeasant)
+                    attack++;
+                if (source.CardId == "NEU-004" && source == minion && player.BoardList.Any(other => other.IsPeasant))
+                    attack++;
+                if (source.CardId == "NCR-014" && source != minion && minion.IsUndead)
+                    attack++;
+                if (source.CardId == "NEU-027" && minion.IsCat)
+                    attack += 2;
+            }
+            if (!minion.Silenced && (minion.CardId == "CHR-029" || minion.CardId == "CHR-039") && HasSwarm(owner, minion))
+                attack++;
+            foreach (var source in P(Other(owner)).BoardList)
+                if (source.CardId == "CHR-027" && source != minion)
+                    attack -= 2;
+            return attack;
+        }
+
+        private static int AuraHealth(PlayerState player, Minion minion)
+        {
+            var health = 0;
+            foreach (var source in player.BoardList)
+            {
+                if (source.CardId == "KNZ-024" && minion.IsHuman)
+                    health++;
+                if (source.CardId == "NEU-019" && source != minion && minion.IsHuman)
+                    health++;
+                if (source.CardId == "NEU-039" && minion.IsSpirit)
+                    health++;
+            }
+            return health;
+        }
+
+        private void SyncAuras()
+        {
+            for (var owner = 0; owner < 2; owner++)
+                foreach (var minion in P(owner).BoardList)
+                {
+                    if (minion.CardId == "CHR-029" && minion.SummonedTurn == _s.Turns && _s.Turn == owner && !minion.Attacked)
+                        minion.Ready = minion.Charge || HasKasnaRush(owner, minion);
+                    var desired = AuraHealth(P(owner), minion);
+                    var delta = desired - minion.AuraHealth;
+                    minion.MaxHealth += delta;
+                    minion.Health += delta;
+                    minion.AuraHealth = desired;
+                }
+        }
+
+        private static void AddTimed(Minion minion, TimedKind kind, int amount, int untilOwner, int remaining = 1)
+        {
+            minion.TimedList.Add(new TimedEffect(kind, amount, untilOwner, remaining));
+        }
+
+        private static int Cleanse(Minion minion)
+        {
+            var removed = minion.TimedList.RemoveAll(effect =>
+                effect.Kind == TimedKind.Frozen || effect.Kind == TimedKind.Attack && effect.Amount < 0);
+            if (minion.Infected)
+                removed++;
+            minion.Infected = false;
+            return removed;
+        }
+
+        private static void Buff(Minion minion, int attack, int health)
+        {
+            if (minion == null)
+                return;
+            minion.Attack += attack;
+            minion.MaxHealth += health;
+            minion.Health += health;
+        }
+
+        // Summoning.
+        private Minion Summon(int owner, CardDefinition card, int bonus = 0, bool taunt = false, bool charge = false,
+            bool withCorpses = false, int? position = null)
+        {
+            var player = P(owner);
+            if (card == null || player.BoardList.Count >= MaxBoard)
+                return null;
+            var text = card.Ability.Trim();
+            var minion = new Minion
+            {
+                Uid = NextUid(),
+                CardId = card.CardId,
+                Name = card.Name,
+                Attack = (card.Attack ?? 0) + bonus,
+                Health = (card.Health ?? 0) + bonus,
+                MaxHealth = (card.Health ?? 0) + bonus,
+                Affinity = card.TimeAffinity,
+                CreatureType = card.CreatureType,
+                Subtype = card.Subtype,
+                Taunt = taunt || TauntText.IsMatch(text),
+                Charge = charge || ChargeText.IsMatch(text),
+                Stealth = StealthText.IsMatch(text),
+                Unsupported = Support(card) == AbilitySupport.Partial,
+                Token = card.Origin == "token" || card.CardId.StartsWith("TKN-", StringComparison.Ordinal),
+                SummonedWithCorpses = withCorpses,
+                SummonedTurn = _s.Turns
+            };
+            minion.Ready = minion.Charge;
+            player.BoardList.Insert(position ?? player.BoardList.Count, minion);
+            SyncAuras();
+            Log(Who(owner) + " призывает " + minion.Name + ".", "summon", owner, minion.CardId);
+            if (minion.IsPeasant && minion.Attack == 1 && player.BoardList.Any(source => source != minion && source.CardId == "NEU-010"))
+                Buff(minion, 1, 1);
+            return minion;
+        }
+
+        private List<Minion> SummonTokens(int owner, string id, int count, int bonus = 0, bool taunt = false, bool charge = false)
+        {
+            var result = new List<Minion>();
+            for (var i = 0; i < count; i++)
+            {
+                var minion = Summon(owner, _tokens[id], bonus, taunt, charge);
+                if (minion == null)
+                    break;
+                result.Add(minion);
+            }
+            return result;
+        }
+
+        private Minion RandomMinion(int owner, Func<Minion, bool> filter)
+        {
+            return Pick(P(owner).BoardList.Where(filter).ToList());
+        }
+
+        private Minion MostWounded(int owner)
+        {
+            return P(owner).BoardList
+                .Where(minion => minion.Health < minion.MaxHealth)
+                .OrderBy(minion => minion.Health - minion.MaxHealth)
+                .FirstOrDefault();
+        }
+
+        // Damage and healing.
+        private int DamageHero(int owner, int amount)
+        {
+            var player = P(owner);
+            var packet = Math.Max(0, amount);
+            var armorLoss = Math.Min(packet, Math.Max(0, player.Armor));
+            var healthLoss = Math.Min(Math.Max(0, player.Health), packet - armorLoss);
+            player.Armor -= armorLoss;
+            player.Health -= packet - armorLoss;
+            var actual = armorLoss + healthLoss;
+            if (actual > 0)
+            {
+                player.LastDamageTurn = _s.Turns;
+                Log("Герой " + Whose(owner) + " получает " + actual + " урона.", "damage", owner, null, actual);
+            }
+            CheckEnd();
+            return actual;
+        }
+
+        private int HealHero(int owner, int amount)
+        {
+            var player = P(owner);
+            if (player.Health <= 0)
+                return 0;
+            var before = player.Health;
+            player.Health = Math.Min(MaxHeroHealth, player.Health + Math.Max(0, amount));
+            var restored = player.Health - before;
+            if (restored != 0)
+                Log("Герой " + Whose(owner) + " восстанавливает " + restored + " здоровья.", "healing", owner, null, restored);
+            return restored;
+        }
+
+        private int HealMinion(int owner, string uid, int amount)
+        {
+            var minion = FindMinion(owner, uid);
+            if (minion == null)
+                return 0;
+            var before = minion.Health;
+            minion.Health = Math.Min(minion.MaxHealth, minion.Health + Math.Max(0, amount));
+            var restored = minion.Health - before;
+            if (restored > 0)
+            {
+                Log(minion.Name + " восстанавливает " + restored + " здоровья.", "healing", owner, minion.CardId, restored);
+                if (minion.CardId == "KNZ-028")
+                    Buff(RandomMinion(owner, other => other.IsHuman), 1, 1);
+            }
+            return restored;
+        }
+
+        private int DamageMinion(int owner, string uid, int amount, bool batch = false)
+        {
+            var minion = FindMinion(owner, uid);
+            if (minion == null)
+                return 0;
+            var packet = Math.Max(0, amount) * IncomingMultiplier(minion);
+            var actual = Math.Min(Math.Max(0, minion.Health), packet);
+            minion.Health -= packet;
+            if (actual > 0 && minion.Health > 0 && !minion.Silenced && minion.CardId == "CHR-041" && HasSwarm(owner, minion) &&
+                minion.DamageTriggeredTurn != _s.Turns)
+            {
+                minion.DamageTriggeredTurn = _s.Turns;
+                Buff(minion, 1, 0);
+            }
+            if (actual > 0)
+                Log(minion.Name + " получает " + actual + " урона.", "damage", owner, minion.CardId, actual);
+            if (!batch)
+                RemoveDead();
+            return actual;
+        }
+
+        private void AreaDamage(IEnumerable<(int Owner, Minion Minion)> targets, int amount)
+        {
+            foreach (var (owner, minion) in targets)
+                DamageMinion(owner, minion.Uid, amount, true);
+            RemoveDead();
+        }
+
+        private void Destroy(int owner, string uid)
+        {
+            var minion = FindMinion(owner, uid);
+            if (minion == null)
+                return;
+            minion.Health = 0;
+            RemoveDead();
+        }
+
+        // Deaths: the active side first, left to right; triggers of a wave are queued.
+        private void RemoveDead()
+        {
+            DropLostRitualTargets();
+            if (_deaths != null)
+            {
+                CollectDeaths(_deaths);
+                return;
+            }
+            var context = new DeathContext();
+            _deaths = context;
+            try
+            {
+                CollectDeaths(context);
+                while (context.Queue.Count > 0 && context.Waves < MaxDeathWaves)
+                {
+                    var (owner, minion) = context.Queue.Dequeue();
+                    OnFriendlyDeath(owner, minion);
+                    OnDeathrattle(owner, minion);
+                    CollectDeaths(context);
+                }
+                if (context.Waves >= MaxDeathWaves)
+                    Log("Защитное ограничение цепочки смертей.");
+            }
+            finally
+            {
+                _deaths = null;
+            }
+            DropLostRitualTargets();
+            CheckEnd();
+        }
+
+        private void DropLostRitualTargets()
+        {
+            _s.ScheduledList = _s.ScheduledList
+                .Where(task => !task.IsRitual || task.TargetUid == null || FindMinion(task.Owner, task.TargetUid) != null)
+                .ToList();
+        }
+
+        private void CollectDeaths(DeathContext context)
+        {
+            while (context.Waves < MaxDeathWaves)
+            {
+                SyncAuras();
+                var dying = Side(_s.Turn, minion => minion.Health <= 0)
+                    .Concat(Side(Other(_s.Turn), minion => minion.Health <= 0))
+                    .ToList();
+                if (dying.Count == 0)
+                    return;
+                context.Waves++;
+                // The whole wave leaves before auras are recalculated or any death effect runs.
+                foreach (var (owner, minion) in dying)
+                    P(owner).BoardList = P(owner).BoardList.Where(other => other.Uid != minion.Uid).ToList();
+                foreach (var (owner, minion) in dying)
+                {
+                    if (minion.Reborn)
+                    {
+                        minion.Reborn = false;
+                        minion.Health = minion.MaxHealth;
+                        minion.Ready = false;
+                        minion.Attacked = true;
+                        P(owner).BoardList.Add(minion);
+                        Log(minion.Name + ": Перараджэнне — восстановлено здоровье.");
+                        continue;
+                    }
+                    RecordDeath(owner, minion);
+                    if (!minion.SummonedWithCorpses)
+                        AdjustCorpses(owner, 1, "Гибель " + minion.CardId);
+                    Log(minion.Name + " погибает.", "death", owner, minion.CardId);
+                    context.Queue.Enqueue((owner, minion));
+                }
+            }
+        }
+
+        // Graveyard and corpses.
+        private void RecordDeath(int owner, Minion minion)
+        {
+            var player = P(owner);
+            var entry = new GraveEntry
+            {
+                Uid = minion.Uid,
+                CardId = minion.CardId,
+                Name = minion.Name,
+                Token = minion.Token,
+                Turn = _s.Turns,
+                Hour = _s.Time,
+                Attack = minion.Attack,
+                Health = minion.MaxHealth,
+                DeathId = "g" + ++_s.GraveSerial
+            };
+            player.GraveyardList.Add(entry);
+            player.GraveyardHistoryList.Add(new GraveHistoryEntry
+            {
+                EventId = entry.DeathId,
+                DeathId = entry.DeathId,
+                CardId = entry.CardId,
+                Uid = entry.Uid,
+                Name = entry.Name,
+                Turn = entry.Turn,
+                Hour = entry.Hour
+            });
+            Log(minion.Name + " → личное кладбище.", "graveyard", owner, minion.CardId);
+        }
+
+        private void TakeFromGrave(int owner, string uid, string source)
+        {
+            var player = P(owner);
+            var index = player.GraveyardList.FindIndex(grave => grave.Uid == uid);
+            if (index < 0)
+                return;
+            var entry = player.GraveyardList[index];
+            player.GraveyardList.RemoveAt(index);
+            player.GraveyardHistoryList.Add(new GraveHistoryEntry
+            {
+                EventId = "g" + ++_s.GraveSerial,
+                Removed = true,
+                DeathId = entry.DeathId,
+                CardId = entry.CardId,
+                Uid = entry.Uid,
+                Name = entry.Name,
+                Turn = _s.Turns,
+                Hour = _s.Time,
+                Source = source
+            });
+            Log(entry.Name + " удалена из кладбища: " + source + ".", "graveyard", owner, entry.CardId);
+        }
+
+        private void AdjustCorpses(int owner, int delta, string source)
+        {
+            var player = P(owner);
+            if (delta < 0 && player.Corpses < -delta)
+                return;
+            player.Corpses += delta;
+            player.CorpseLedgerList.Add(new CorpseEntry
+            {
+                EventId = "c" + ++_s.GraveSerial,
+                Turn = _s.Turns,
+                Hour = _s.Time,
+                Amount = delta,
+                Balance = player.Corpses,
+                Source = source
+            });
+            Log(source + ": " + (delta > 0 ? "+" : "") + delta + " трупы (всего " + player.Corpses + ").", "resource", owner, null, delta);
+        }
+
+        private List<GraveEntry> ResurrectionPool(int owner)
+        {
+            return P(owner).GraveyardList.Where(entry => !entry.Token && _s.Card(entry.CardId)?.Type == CardType.Creature).ToList();
+        }
+
+        // Attacks.
+        public IReadOnlyList<Target> EligibleAttackTargets(int owner)
+        {
+            var enemy = Other(owner);
+            var visible = P(enemy).BoardList.Where(minion => !minion.Stealth).ToList();
+            var taunts = visible.Where(minion => minion.Taunt).ToList();
+            var targets = (taunts.Count > 0 ? taunts : visible).Select(minion => Target.Minion(enemy, minion.Uid)).ToList();
+            if (taunts.Count == 0)
+                targets.Add(Target.Hero(enemy));
+            return targets;
+        }
+
+        // A null attacker means the hero.
+        public ActionResult AttackStatus(int owner, string attackerUid, Target target)
+        {
+            if (_s.Phase != BattlePhase.Battle || _s.Turn != owner)
+                return ActionResult.Fail("Сейчас не ваш ход.");
+            var player = P(owner);
+            if (target == null || !EligibleAttackTargets(owner).Any(allowed =>
+                allowed.Kind == target.Kind && allowed.Owner == target.Owner && (target.IsHero || allowed.Uid == target.Uid)))
+                return ActionResult.Fail("Недопустимая цель: проверьте Правакацыю и Маскіроўку.");
+            if (attackerUid == null)
+                return player.Weapon == null || player.HeroAttacked || player.Weapon.Attack <= 0
+                    ? ActionResult.Fail("Герой не готов атаковать.")
+                    : ActionResult.Success;
+            var attacker = FindMinion(owner, attackerUid);
+            if (attacker == null || !attacker.Ready || attacker.Attacked || attacker.Has(TimedKind.Frozen))
+                return ActionResult.Fail("Существо не готово атаковать.");
+            if (attacker.CardId == "NCR-009" && target.IsHero)
+                return ActionResult.Fail("Касцяны ваяр не атакует героев.");
+            if (HasKasnaRush(owner, attacker) && attacker.SummonedTurn == _s.Turns && target.IsHero)
+                return ActionResult.Fail("Націск в ход появления разрешает атаковать только существ.");
+            if (EffectiveAttack(attacker) <= 0)
+                return ActionResult.Fail("Атака равна 0.");
+            return ActionResult.Success;
+        }
+
+        public ActionResult Attack(int owner, string attackerUid, Target target)
+        {
+            return Resolve(() => AttackResolved(owner, attackerUid, target));
+        }
+
+        private ActionResult AttackResolved(int owner, string attackerUid, Target target)
+        {
+            var status = AttackStatus(owner, attackerUid, target);
+            if (!status.Ok)
+                return status;
+            var player = P(owner);
+            var enemy = Other(owner);
+            var attacker = attackerUid == null ? null : FindMinion(owner, attackerUid);
+            var weapon = player.Weapon;
+            var damage = attacker == null ? weapon.Attack : EffectiveAttack(attacker);
+            var died = false;
+            var counterDealt = 0;
+            int dealt;
+            Minion defender = null;
+            if (target.IsHero)
+                dealt = DamageHero(enemy, damage);
+            else
+            {
+                defender = FindMinion(enemy, target.Uid);
+                var counter = EffectiveAttack(defender);
+                var before = defender.Health;
+                dealt = DamageMinion(enemy, defender.Uid, damage, true);
+                counterDealt = attacker == null ? DamageHero(owner, counter) : DamageMinion(owner, attacker.Uid, counter, true);
+                died = before > 0 && defender.Health <= 0;
+            }
+            Lifesteal(owner, attacker, dealt);
+            Lifesteal(enemy, defender, counterDealt);
+            if (IsHungryKasna(attacker) && died && attacker.Health > 0 && HasSwarm(owner, attacker))
+                Buff(attacker, 1, 1);
+            if (IsHungryKasna(defender) && attacker != null && attacker.Health <= 0 && defender.Health > 0 && HasSwarm(enemy, defender))
+                Buff(defender, 1, 1);
+            if (!target.IsHero)
+                RemoveDead();
+            if (attacker == null)
+            {
+                player.HeroAttacked = true;
+                OnWeaponAttack(owner, died, !target.IsHero);
+                // The weapon might have been replaced by an effect.
+                if (player.Weapon == weapon)
+                    SpendDurability(player);
+            }
+            else
+            {
+                attacker.Attacked = true;
+                attacker.Stealth = false;
+                if (attacker.CardId == "ZAV-003" && died)
+                    Buff(attacker, 0, 1);
+                if (attacker.CardId == "CHR-013" && dealt > 0)
+                    HealHero(owner, 2);
+            }
+            Log(Who(owner) + " атакует " + (target.IsHero ? "героя" : "существо") + ".", "attack", owner);
+            CheckEnd();
+            return ActionResult.Success;
+        }
+
+        private void Lifesteal(int owner, Minion source, int actual)
+        {
+            if (source != null && !source.Silenced && (source.CardId == "CHR-040" || source.CardId == "NCR-007") && actual > 0)
+                HealHero(owner, actual);
+        }
+
+        private static bool IsHungryKasna(Minion minion)
+        {
+            return minion != null && !minion.Silenced && minion.CardId == "CHR-040";
+        }
+
+        private static void SpendDurability(PlayerState player)
+        {
+            player.Weapon.Durability--;
+            if (player.Weapon.Durability <= 0)
+                player.Weapon = null;
+        }
+
+        // Hero powers.
+        public HeroPowerStatus HeroPower(int owner)
+        {
+            var player = P(owner);
+            var bright = IsDay;
+            var status = new HeroPowerStatus { Cost = 2, Used = player.HeroPowerUsed };
+            switch (player.Class)
+            {
+                case CardClass.Warrior:
+                    status.Id = bright ? HeroPowerId.WarriorRecruit : HeroPowerId.WarriorTorch;
+                    status.Name = bright ? "Призыв рекрута" : "ФАКЕЛ";
+                    status.Cost = bright ? 2 : 3;
+                    break;
+                case CardClass.Necromancer:
+                    status.Id = bright ? HeroPowerId.NecroIdol : HeroPowerId.NecroUndead;
+                    status.Name = bright ? "Призыв идола" : "Призыв мертвеца";
+                    break;
+                case CardClass.Warlock:
+                    status.Id = bright ? HeroPowerId.WarlockArmor : HeroPowerId.WarlockDrain;
+                    status.Name = bright ? "Броня Веліміра" : "Тёмный удар Веліміра";
+                    break;
+                default:
+                    status.Name = "Сила героя";
+                    break;
+            }
+            status.Targeted = status.Id == HeroPowerId.WarriorTorch || status.Id == HeroPowerId.WarlockDrain;
+            status.Reason = HeroPowerProblem(owner, status);
+            status.Ok = status.Reason == null;
+            return status;
+        }
+
+        private string HeroPowerProblem(int owner, HeroPowerStatus status)
+        {
+            var player = P(owner);
+            if (status.Id == HeroPowerId.Unavailable)
+                return "Сила героя для класса «" + player.ClassId + "» не утверждена.";
+            if (player.HeroProfile != DemoProfile && player.HeroProfile != ApprovedProfile && player.HeroProfile != Hero(player.Class)?.Id)
+                return "Сила закрыта для текущего профиля кампании.";
+            if (_s.Phase != BattlePhase.Battle || _s.Turn != owner)
+                return "Сейчас не ваш ход.";
+            if (player.HeroPowerUsed)
+                return "Сила героя уже использована в этом ходу.";
+            if (player.Mana < status.Cost)
+                return "Недостаточно маны.";
+            if (IsSummonPower(status.Id) && player.BoardList.Count >= MaxBoard)
+                return "Нет свободного места на поле.";
+            if (status.Id == HeroPowerId.WarriorTorch && !player.BoardList.Any(minion => minion.IsHuman))
+                return "Нет дружелюбного существа «Чалавек» для ФАКЕЛА.";
+            return null;
+        }
+
+        private static bool IsSummonPower(HeroPowerId id)
+        {
+            return id == HeroPowerId.WarriorRecruit || id == HeroPowerId.NecroIdol || id == HeroPowerId.NecroUndead;
+        }
+
+        public bool IsHeroPowerTarget(int owner, Target target)
+        {
+            if (target == null || !target.HasOwner)
+                return false;
+            var minion = target.IsHero ? null : FindMinion(target.Owner, target.Uid);
+            if (P(owner).Class == CardClass.Warlock)
+                return target.Owner == Other(owner) && (target.IsHero || minion != null && !minion.Stealth);
+            return target.Owner == owner && minion != null && minion.IsHuman;
+        }
+
+        public ActionResult UseHeroPower(int owner, Target target = null)
+        {
+            return Resolve(() => UseHeroPowerResolved(owner, target));
+        }
+
+        private ActionResult UseHeroPowerResolved(int owner, Target target)
+        {
+            var status = HeroPower(owner);
+            if (!status.Ok)
+                return ActionResult.Fail(status.Reason);
+            if (status.Targeted && !IsHeroPowerTarget(owner, target))
+                return ActionResult.Fail("Выберите допустимую цель силы героя.", true);
+            var player = P(owner);
+            switch (status.Id)
+            {
+                case HeroPowerId.WarriorRecruit:
+                    Summon(owner, _tokens["TKN-001"]);
+                    break;
+                case HeroPowerId.WarriorTorch:
+                    AddTimed(FindMinion(owner, target.Uid), TimedKind.Day, 0, owner);
+                    break;
+                case HeroPowerId.NecroIdol:
+                    Summon(owner, _tokens["TKN-010"], taunt: true).HeroPowerToken = HeroPowerToken.Idol;
+                    break;
+                case HeroPowerId.NecroUndead:
+                    var undead = Summon(owner, _tokens["TKN-011"], charge: true);
+                    undead.HeroPowerToken = HeroPowerToken.Undead;
+                    undead.ExpiresEndTurn = owner;
+                    break;
+            }
+            player.Mana -= status.Cost;
+            player.HeroPowerUsed = true;
+            if (status.Id == HeroPowerId.WarlockArmor)
+                player.Armor += 2;
+            if (status.Id == HeroPowerId.WarlockDrain)
+            {
+                var done = target.IsHero ? DamageHero(target.Owner, 1) : DamageMinion(target.Owner, target.Uid, 1);
+                if (done > 0)
+                    HealHero(owner, 1);
+            }
+            Log(Who(owner) + " использует силу героя «" + status.Name + "» (" + status.Cost + " маны).", "hero-power", owner);
+            return ActionResult.Success;
+        }
+    }
+}

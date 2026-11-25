@@ -5,3 +5,6 @@
 | № | Решение | Статус |
 |---|---------|--------|
 | [0001](0001-unity-project.md) | Unity-проект: `unity/`, 6000.3.26f1, URP, Windows, сборки Engine и Game, стек | Принято |
+| [0002](0002-unity-card-data.md) | Данные карт в Unity: JSON из веб-каталога, строгий словарь, Newtonsoft через LINQ to JSON | Принято |
+| [0003](0003-unity-battle-engine.md) | Движок боя на C#, сверка с JS по записанным партиям | Принято |
+| [0004](0004-unity-battle-screen.md) | Экран боя: uGUI из кода, лица карт из веба, 2D-поле, Input System | Принято (временно) |

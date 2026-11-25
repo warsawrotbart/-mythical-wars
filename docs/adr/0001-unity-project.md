@@ -31,6 +31,6 @@
 - Правило боя живёт только в `MythicalWars.Engine`; ссылку на UnityEngine ловят `noEngineReferences` и тест `EngineAssemblyTests`.
 - Новая сборка или ссылка в asmdef — `recompile` в Editor, чтобы обновились `*.csproj`; проверка — `tools/claude/compile-check.ps1`.
 - `tools/check_static_site.py` пропускает папки из `unity/.gitignore`; `tools/build_pages.py` `unity/` не публикует.
-- Не решено: система ввода (Input System 1.20.0 стоит из шаблона), название компании и идентификатор приложения, источник данных карт и артов — `openspec/backlog.md`, «Unity-порт».
+- Не решено: название компании и идентификатор приложения, источник артов — `openspec/backlog.md`, «Unity-порт».
 
 ## История

@@ -2,7 +2,7 @@
 
 Коллекционная карточная игра. Сейчас две части:
 - **веб-версия** — vanilla JS/CSS/Canvas без сборщика, публикуется на GitHub Pages; это рабочая игра и эталон поведения;
-- **Unity-порт** — `unity/`: Unity 6000.3.26f1, URP, Windows. Пока каркас: данные карт и движок ещё не перенесены. Решения — `docs/adr/`; чего там нет, то не решено.
+- **Unity-порт** — `unity/`: Unity 6000.3.26f1, URP, Windows. Играбельный бой против бота: данные карт, движок, меню и экран боя. Решения — `docs/adr/`; чего там нет, то не решено.
 
 ## Где что лежит
 
@@ -14,7 +14,7 @@
 - Учебный бой Q010 — `mw-q010-data.js`, `mw-q010-training.js`. 3D-гавань (WebGL 1) — `arena-3d-v2.1H.js`, `arena-3d-harbor.js`, геометрия `arena-art/harbor-draft.mwmesh` (экспорт из Blender — `tools/export_harbor_arena.py`).
 - Замороженные снимки источников (библиотека r165, квестовые колоды r21, кампания r21) — `docs/integration-2026-11-19/sources/`, сверка — `T01`–`T04` там же.
 - Входы: `index.html` (игра, коллекция, колоды, бой), `v05-dynamic.html` (редактор карт). Порядок подключения скриптов — `index.html`.
-- Unity — код в `unity/Assets/MythicalWars/`: `Engine/` (сборка `MythicalWars.Engine`, без UnityEngine), `Game/` (`MythicalWars.Game`: VContainer, R3, UniTask, PrimeTween, Addressables, uGUI), `Tests/Engine/` (EditMode), сцена `Scenes/Boot.unity`; настройки URP — `unity/Assets/Settings/`, пакеты — `unity/Packages/manifest.json`.
+- Unity — код в `unity/Assets/MythicalWars/`: `Engine/` (сборка `MythicalWars.Engine`, без UnityEngine; данные карт — `Engine/Cards/`, вход `CardData.Parse`; движок боя — `Engine/Battle/`, вход `BattleEngine.Create`), `Game/` (`MythicalWars.Game`: VContainer, R3, UniTask, PrimeTween, Addressables, uGUI), экран боя — `Game/BattleScreen.cs`, запуск — `GameBootstrap` в сцене; `Tests/Engine/` (EditMode), арты `Art/`, данные `Data/card-data.json` (руками не править), сцена `Scenes/Boot.unity`; настройки URP — `unity/Assets/Settings/`, пакеты — `unity/Packages/manifest.json`.
 - Передача между сессиями — `WORK_CONTEXT.md` (текущее), `TASK_JOURNAL.md` (история). Отчёты — `docs/`, `docs/README.md` — индекс.
 - `docs/adr/` — принятые архитектурные решения, индекс `docs/adr/README.md`.
 - `openspec/` — OpenSpec: `changes/<id>/` — фичи в работе (схема `schemas/mw-cycle`), `changes/archive/` — закрытые, `specs/` — живые требования, `plan.md` — очередь, `backlog.md` — хвосты с адресатом, `rules-divergences.md` — расхождения с ТЗ и правилами. Цикл — `docs/ai-pipeline.md`.
@@ -51,6 +51,9 @@
 Unity-порт:
 - Компиляция без запуска Unity: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/claude/compile-check.ps1` — все сборки из `unity/Assets` в порядке ссылок; `-Project MythicalWars.Game` — одна сборка и те, на которые она ссылается (корень `unity/` находится сам, иначе `-UnityRoot <путь>` или `MW_UNITY_ROOT`). Нужны сгенерированные Unity `*.csproj` (в Editor выбран внешний редактор кода). Новая сборка или ссылка в asmdef — сначала `recompile` в Editor, иначе `*.csproj` старые.
 - Unity MCP — официальный, `unity mcp` по stdio (`.mcp.json`, сервер `unity-editor-mcp`); работает, только пока открыт Editor с этим проектом. Открыто несколько Editor — всегда `--project-path` на `unity/`, чужой проект не трогать. После правок `recompile`, дождаться `completed` в `recompile_status`, затем `console`. Без MCP — `unity command <имя> --<параметр> <значение> --project-path <путь>`.
+- Данные карт: после правки `card-catalog.js`, `approved-test-content.js`, `mw-q010-data.js`, `mw-q010-training.js` или токенов движка — `node tools/export_unity_card_data.cjs`, `node --test tests/unity_card_data.test.cjs` и EditMode-тесты (CI Unity не запускает); новая строка библиотеки — строка в `CardVocabulary.cs`, `Unknown` не заводить.
+- Движок боя: после правки `battle-engine.js` — `node tools/export_unity_battle_traces.cjs` и EditMode `BattleTraceTests` (каждый шаг 270 партий совпадает с JS); расхождение — `node tools/export_unity_battle_traces.cjs --state <партия> <шаг>` рядом с выводом теста.
+- Арты Unity: лица карт и портреты рисует веб — после правки карт `tools/export_unity_battle_art.py` (порядок в шапке файла), затем меню «Mythical Wars/Rebuild art».
 - Тесты: MCP `run_tests` (синхронно, узкий фильтр). Движок C# — EditMode-тесты, сверка с JS-эталоном (`docs/ai-pipeline.md`, риск «Паритет порта»).
 
 Общее:
@@ -76,6 +79,7 @@ Unity-порт:
 - Применённый CSS поля — стопка из ~10 файлов-переопределений с `!important`; координаты брать из `battlefield_layout_v02.json`, а не из CSS.
 - Проверка колоды в редакторе использует исходный `catalog`, бой — `battleCatalog` с локальными переопределениями: колода может быть валидной в редакторе и молча скрытой в бою (`renderBattleDeckOptions`). Отсутствующая стартовая колода не восстанавливается при `samples-seeded=true`.
 - Сохранение партии принимается только с `contentVersion` из списка движка (`LEGACY_RULES`, `MILITIA_PREVIEW_RULES`, `CURRENT_RULES`), и старая партия доигрывается по старым правилам: ветки `legacyRules(s)` и сравнения с `CURRENT_RULES` — не мёртвый код.
+- Литерал `TOKENS` в `battle-engine.js` перекрыт по значениям, но задаёт порядок токенов (TKN-006 раньше TKN-005) в состоянии партии и контрольных суммах повторов: не удалять без сохранения порядка.
 - Шрифтов DejaVu Serif в `v05/production/fonts/` нет (только лицензия) — рендер падает на Georgia.
 - Синтетический `visibilitychange` — не проверка скрытой вкладки; частота rAF — не GPU FPS.
 - Номер v05.11/v05.16 в документах и интерфейсе не определяет текущий коммит: точный — `git rev-parse HEAD`.

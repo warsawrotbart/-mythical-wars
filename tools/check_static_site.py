@@ -4,10 +4,24 @@ from __future__ import annotations
 from pathlib import Path
 from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
-import argparse, re, json, hashlib, sys
+import argparse, os, re, json, hashlib, sys
 
 ROOT=Path(__file__).resolve().parents[1]
 EXPECTED_MANIFEST_SHA='190371ce21046ba4530b9cb93b374292645218f4fcbe0a0f7e5ff0e529f5529f'
+
+def skipped_dirs(root):
+    # Checkout metadata, the local build and Unity output never reach the deploy artifact.
+    ignore=root/'unity'/'.gitignore'
+    lines=ignore.read_text(encoding='utf8').split() if ignore.is_file() else []
+    return {'.git','_site'}|{'unity/'+line.strip('/') for line in lines if line.endswith('/')}
+
+def site_files(root):
+    # The deploy artifact is walked whole, so private folders in it are still rejected.
+    skip=set() if root.name=='_site' else skipped_dirs(root)
+    for folder,dirs,names in os.walk(root):
+        kept=lambda name:(Path(folder)/name).relative_to(root).as_posix() not in skip
+        dirs[:]=filter(kept,dirs)
+        yield from (Path(folder)/name for name in names if kept(name))
 
 class Assets(HTMLParser):
     def __init__(self):
@@ -121,10 +135,8 @@ def check(root):
                 errors.append('Control-card v05 original source not kept: '+id)
     if root.name=='_site' and (root/'v05-studio.html').exists():
         errors.append('Development-only template studio exposed in deployment')
-    for path in root.rglob('*'):
-        if not path.is_file() or '_site' in path.parts:continue
-        # Ignore checkout metadata in the source tree; deploy artifacts still reject it.
-        if root.name!='_site' and path.relative_to(root).parts[0]=='.git':continue
+    for path in site_files(root):
+        if not path.is_file():continue
         if any(part in ('server','reference_docs','node_modules','.git') for part in path.relative_to(root).parts):
             errors.append(f'Non-static/private directory: {path.relative_to(root)}')
         if re.search(r'(service.?account|credentials|secret|private.?key)',path.name,re.I) and path.suffix=='.json':

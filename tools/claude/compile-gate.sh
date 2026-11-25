@@ -26,31 +26,16 @@ else
   exit 0
 fi
 
-projects=(Assembly-CSharp)
-if printf '%s\n' "$changed" | grep -Eq '(^|/)(Editor|Tests)/'; then
-  projects+=(Assembly-CSharp-Editor)
+report=$("${ps[@]}" tools/claude/compile-check.ps1 -Quiet ${session:+-Tag "$session"} 2>&1)
+code=$?
+
+if [ $code -ne 0 ] && [ $code -ne 1 ]; then
+  echo "compile-gate: $report" >&2
+  warn "compile check SKIPPED or incomplete (no csproj or compile-check error) - run compile-check manually"
+  exit 0
 fi
 
-failed=0
-skipped=""
-report=""
-for p in "${projects[@]}"; do
-  out=$("${ps[@]}" tools/claude/compile-check.ps1 -Project "$p" -Quiet ${session:+-Tag "$session"} 2>&1)
-  code=$?
-  if [ $code -eq 1 ]; then
-    failed=1
-    report+="$out"$'\n'
-  elif [ $code -ne 0 ]; then
-    echo "compile-gate: $p skipped: $out" >&2
-    skipped+="$p "
-  fi
-done
-
-if [ -n "$skipped" ]; then
-  warn "compile check SKIPPED for ${skipped}(no csproj or compile-check error) - run compile-check manually"
-fi
-
-if [ $failed -eq 1 ]; then
+if [ $code -eq 1 ]; then
   if [ $retry -eq 1 ]; then
     printf 'Compilation is still red:\n%s' "$report" >&2
     warn "agent stopped with RED compilation after a retry - orchestrator must run compile-check"

@@ -105,7 +105,7 @@ OpenSpec — формат хранения и жизненный цикл, а н
 
 - **Тесты веб-версии:** `node --test tests/*.test.cjs tests/*.test.js` после каждой группы с правкой JS; `node tests/node_deck_battle_tests.cjs` при «да» у Правила боя или Данные карт.
 - **Статическая сборка:** распаковка поля, `check_static_site.py`, `build_pages.py`, `check_static_site.py --root _site` — при правке HTML, CSS, ресурсов, реестров артов, `tools/build_pages.py`.
-- **Компиляция C#:** compile-check после каждой группы с `.cs` и в конце (`AGENTS.md`, «Проверка»); отдельные asmdef — `recompile` в Editor. Editor не открыт — «не проверено» в строке «Прогоны» `review.md`, не молчаливый пропуск.
+- **Компиляция C#:** compile-check после каждой группы с `.cs` и в конце (`AGENTS.md`, «Проверка»); пропущенные сборки — `recompile` в Editor. Editor не открыт — «не проверено» в строке «Прогоны» `review.md`, не молчаливый пропуск.
 - **Риски:** обязательные проверки сработавших рисков — «Карта рисков», пунктами `[<риск>]` в «Проверке».
 - **Change:** `tools/claude/change-check.sh <id>` перед `/feat-run`, `--close` перед архивом.
 - **Валидация:** `openspec validate <id> --strict` на брифе, `openspec validate --all --strict` после архивации.

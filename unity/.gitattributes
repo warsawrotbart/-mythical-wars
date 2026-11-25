@@ -1,0 +1,6 @@
+# Unity writes its text files with LF
+*                       text=auto eol=lf
+*.cs                    diff=csharp
+
+# Baked data is binary despite the extension
+LightingData.asset      binary

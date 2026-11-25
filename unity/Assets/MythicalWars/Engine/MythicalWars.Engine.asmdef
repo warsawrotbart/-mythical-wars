@@ -1,0 +1,14 @@
+{
+    "name": "MythicalWars.Engine",
+    "rootNamespace": "MythicalWars.Engine",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

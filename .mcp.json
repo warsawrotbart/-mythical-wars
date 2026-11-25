@@ -3,7 +3,7 @@
     "unity-editor-mcp": {
       "type": "stdio",
       "command": "unity",
-      "args": ["mcp"]
+      "args": ["mcp", "--project-path", "unity"]
     }
   }
 }

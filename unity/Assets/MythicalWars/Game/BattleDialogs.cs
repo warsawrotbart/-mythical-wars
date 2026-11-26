@@ -13,9 +13,13 @@ namespace MythicalWars.Game
     {
         private const float CardWidth = 190;
 
-        public static void Mulligan(RectTransform stage, BattleArt art, IReadOnlyList<HandCard> hand, Action<List<string>> onConfirm)
+        public static void Mulligan(RectTransform stage, BattleArt art, IReadOnlyList<HandCard> hand, Action<List<string>> onConfirm,
+            string notice = null)
         {
             var dialog = Window(stage, "Начальная замена карт", "Нажмите на карты, которые хотите заменить");
+            Sound.Play(Sfx.Open);
+            if (notice != null)
+                Ui.Text("Notice", dialog, notice, 26, 160, 232, 1600, 96, Ui.Gold, TextAlignmentOptions.Center);
             var selected = new HashSet<string>();
             var x = 960 - (hand.Count * 250 - 30) / 2f;
             foreach (var card in hand)
@@ -44,6 +48,7 @@ namespace MythicalWars.Game
         public static void Choose(RectTransform stage, BattleArt art, ChoiceSpec spec, Func<IReadOnlyDictionary<string, IReadOnlyList<string>>, string> onConfirm)
         {
             var dialog = Window(stage, spec.Title, "");
+            Sound.Play(Sfx.Open);
             var problem = Ui.Text("Problem", dialog, "", 28, 160, 880, 1600, 44, Ui.Red);
             var selected = spec.Steps.ToDictionary(step => step.Key, step => new List<string>());
             Button confirm = null;
@@ -82,6 +87,8 @@ namespace MythicalWars.Game
                 problem.text = onConfirm(selected.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value.ToList())) ?? "";
                 if (problem.text == "")
                     UnityEngine.Object.Destroy(dialog.gameObject);
+                else
+                    Sound.Play(Sfx.Denied);
             });
             Ui.Button("Cancel", dialog, art["Board/panel"], Ui.Dark, "Отмена", 36, 980, 930, 240, 80, () =>
             {
@@ -110,6 +117,7 @@ namespace MythicalWars.Game
         {
             var title = winner == BattleWinner.Player ? "Победа" : winner == BattleWinner.Opponent ? "Поражение" : "Ничья";
             var dialog = Window(stage, "", "");
+            Sound.Play(winner == BattleWinner.Player ? Sfx.Victory : Sfx.Defeat);
             var color = winner == BattleWinner.Player ? Ui.Gold : Ui.Red;
             var label = Ui.Title("Result", dialog, title, 190, 160, 320, 1600, 230, color);
             foreach (var line in new[] { Ui.Line(dialog, 360, 320, 1200, color), Ui.Line(dialog, 360, 566, 1200, color) })

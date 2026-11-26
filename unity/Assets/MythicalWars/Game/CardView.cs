@@ -12,6 +12,7 @@ namespace MythicalWars.Game
         public const float Width = 176;
         public const float Height = 264;
 
+        private BattleArt _art;
         private Glow _glow;
         private Image _face;
         private Image _back;
@@ -33,6 +34,7 @@ namespace MythicalWars.Game
             var rect = Ui.Rect("Card " + cardId, parent, 0, 0, width, Height * scale);
             var view = rect.gameObject.AddComponent<CardView>();
             view.Rect = rect;
+            view._art = art;
             view.Uid = uid;
             view.CardId = cardId;
             view._glow = MythicalWars.Game.Glow.Create("Glow", rect, art["Board/glow_card"], -18 * scale, -18 * scale, 212 * scale, 300 * scale);
@@ -47,6 +49,16 @@ namespace MythicalWars.Game
             view._back.enabled = false;
             view.Pointer = rect.gameObject.AddComponent<PointerRelay>();
             return view;
+        }
+
+        // Another card in the same view: a list that scrolls keeps its views.
+        public void Bind(string cardId)
+        {
+            if (CardId == cardId)
+                return;
+            CardId = cardId;
+            name = "Card " + cardId;
+            _face.sprite = cardId == null ? null : Face(_art, cardId);
         }
 
         // The price of a card in the hand is drawn large over the face. Null clears everything that is over the face.

@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MythicalWars.Engine.Cards;
+using MythicalWars.Engine.Saves;
+using PrimeTween;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MythicalWars.Game
+{
+    // All the cards of the data with filters and the decks on the right, as the web deck editor (deckgame.js:430-446).
+    internal static class CollectionScreen
+    {
+        private const float FilterHeight = 56;
+        private const float FilterSize = 26;
+        private const float HintTime = 4.2f;
+
+        private static readonly (string Text, CardClass? Class, float X, float Width)[] ClassFilters =
+        {
+            ("Все классы", null, 60, 180),
+            ("Воин", CardClass.Warrior, 250, 140),
+            ("Чернокнижник", CardClass.Warlock, 400, 230),
+            ("Некромант", CardClass.Necromancer, 640, 190),
+            ("Нейтральные", CardClass.Neutral, 840, 200)
+        };
+
+        private static readonly (string Text, CardType? Type, float X, float Width)[] TypeFilters =
+        {
+            ("Все типы", null, 60, 170),
+            ("Существа", CardType.Creature, 240, 170),
+            ("Заклинания", CardType.Spell, 420, 190),
+            ("Оружие", CardType.Weapon, 620, 150)
+        };
+
+        // From and to, both included; a card without a cost is hidden by any range.
+        private static readonly (string Text, int From, int To, float X, float Width)[] CostFilters =
+        {
+            ("Любая цена", int.MinValue, int.MaxValue, 790, 170),
+            ("0–2", 0, 2, 970, 90),
+            ("3–5", 3, 5, 1070, 90),
+            ("6+", 6, int.MaxValue, 1170, 90)
+        };
+
+        public static void Show(RectTransform stage, BattleArt art, CardData data, SaveStore store, Action onBack)
+        {
+            Backdrop.Create(stage, art);
+            Ui.Panel("Shade", stage, null, new Color32(10, 9, 9, 230), 0, 0, Ui.Width, Ui.Height);
+            Ui.Title("Title", stage, "Коллекция", 72, 60, 20, 800, 96).alignment = TextAlignmentOptions.Left;
+            Ui.Line(stage, 20, 118, 1300);
+            var cards = data.Cards.OrderBy(card => card, DeckRules.Order).ToList();
+            // What the search looks in, as the web: name, ID and keywords.
+            var texts = cards.Select(card => (card.Name + " " + card.CardId + " " + (card.Keywords ?? "")).ToLowerInvariant()).ToList();
+            var grid = CardGrid.Create(stage, art);
+            var count = Ui.Text("Count", stage, "", 28, 320, 1008, 300, 60, Ui.Gold, TextAlignmentOptions.Left);
+            var hint = Ui.Text("Hint", stage, "", 26, 640, 1008, 680, 60, Ui.Amber, TextAlignmentOptions.Left);
+            Ui.Button("Back", stage, art["Board/panel"], Ui.Dark, "Назад", 32, 60, 1008, 240, 60, onBack);
+            CardClass? cardClass = null;
+            CardType? type = null;
+            var cost = CostFilters[0];
+            var search = "";
+            DeckEditor editor = null;
+            void Apply()
+            {
+                var shown = new List<CardDefinition>();
+                for (var i = 0; i < cards.Count; i++)
+                {
+                    var card = cards[i];
+                    // An open deck of the player shows only the cards its class may take.
+                    if (editor?.ClassId != null && !DeckRules.AllowedForClass(card, editor.ClassId))
+                        continue;
+                    if (cardClass.HasValue && card.Class != cardClass)
+                        continue;
+                    if (type.HasValue && card.Type != type)
+                        continue;
+                    if (cost.From != int.MinValue && (!card.CostValue.HasValue || card.CostValue < cost.From || card.CostValue > cost.To))
+                        continue;
+                    if (search.Length > 0 && !texts[i].Contains(search))
+                        continue;
+                    shown.Add(card);
+                }
+                grid.Show(shown);
+                count.text = CardsText(shown.Count);
+            }
+            var classButtons = Choice(stage, art, 136, ClassFilters.Select(item => (item.Text, item.X, item.Width)).ToList(), index =>
+            {
+                cardClass = ClassFilters[index].Class;
+                Apply();
+            });
+            Choice(stage, art, 202, TypeFilters.Select(item => (item.Text, item.X, item.Width)).ToList(), index =>
+            {
+                type = TypeFilters[index].Type;
+                Apply();
+            });
+            Choice(stage, art, 202, CostFilters.Select(item => (item.Text, item.X, item.Width)).ToList(), index =>
+            {
+                cost = CostFilters[index];
+                Apply();
+            });
+            var field = Ui.Input("Search", stage, 1060, 136, 250, FilterHeight, FilterSize, "Поиск по названию или ID…", 40);
+            field.onValueChanged.AddListener(text =>
+            {
+                search = text.ToLowerInvariant();
+                Apply();
+            });
+            // The classes a deck cannot take are closed; a chosen one of them gives way to all classes.
+            void OnDeck()
+            {
+                var foreign = false;
+                for (var i = 0; i < ClassFilters.Length; i++)
+                {
+                    var closed = editor.ClassId != null && Foreign(ClassFilters[i].Class, ClassFilters[i].Text, editor.ClassId);
+                    classButtons[i].interactable = !closed;
+                    // A closed button fades: the tint of a disabled button is lost on the dark plate.
+                    if (!classButtons[i].TryGetComponent<CanvasGroup>(out var group))
+                        group = classButtons[i].gameObject.AddComponent<CanvasGroup>();
+                    group.alpha = closed ? .35f : 1;
+                    foreign |= closed && cardClass == ClassFilters[i].Class;
+                }
+                if (foreign)
+                    classButtons[0].onClick.Invoke();
+                else
+                    Apply();
+            }
+            editor = new DeckEditor(stage, art, data, store, text => Tell(hint, text), OnDeck, grid.Refresh);
+            grid.Copies = editor.Copies;
+            grid.Refused = editor.Refused;
+            grid.Clicked = card =>
+            {
+                if (editor.ClassId != null)
+                    editor.Add(card);
+                else
+                    CardZoom.Show(stage, art, card);
+            };
+            grid.RightClicked = card => CardZoom.Show(stage, art, card);
+            Apply();
+        }
+
+        // A row of filter buttons; the first is chosen.
+        private static List<Button> Choice(Transform parent, BattleArt art, float y, IReadOnlyList<(string Text, float X, float Width)> items,
+            Action<int> onChoose)
+        {
+            var buttons = new List<Button>();
+            var frames = new List<Image>();
+            for (var i = 0; i < items.Count; i++)
+            {
+                var index = i;
+                var item = items[i];
+                var button = Ui.Button(item.Text, parent, art["Board/panel"], Ui.Dark, item.Text, FilterSize, item.X, y, item.Width, FilterHeight, () =>
+                {
+                    Mark(frames, index);
+                    onChoose(index);
+                });
+                // A long word gets smaller instead of breaking the line.
+                button.GetComponentInChildren<TextMeshProUGUI>().textWrappingMode = TextWrappingModes.NoWrap;
+                buttons.Add(button);
+                frames.Add(button.GetComponent<Image>());
+            }
+            Mark(frames, 0);
+            return buttons;
+        }
+
+        // A class button other than all classes and the neutral cards, for another class than the deck's.
+        private static bool Foreign(CardClass? filter, string text, string classId)
+        {
+            return filter.HasValue && filter != CardClass.Neutral && text != classId;
+        }
+
+        // 1 карта, 2–4 карты, 5 карт; 11–14 карт.
+        private static string CardsText(int count)
+        {
+            var tens = count % 100;
+            var ones = count % 10;
+            var word = tens >= 11 && tens <= 14 ? "карт" : ones == 1 ? "карта" : ones >= 2 && ones <= 4 ? "карты" : "карт";
+            return count + " " + word;
+        }
+
+        private static void Mark(List<Image> frames, int chosen)
+        {
+            for (var i = 0; i < frames.Count; i++)
+                frames[i].color = i == chosen ? Ui.Chosen : Ui.Dark;
+        }
+
+        // A line at the bottom that fades out by itself.
+        private static void Tell(TextMeshProUGUI hint, string text)
+        {
+            Tween.StopAll(hint);
+            hint.text = text;
+            hint.alpha = 1;
+            Tween.Alpha(hint, 0, .6f, startDelay: HintTime, useUnscaledTime: true);
+        }
+    }
+}

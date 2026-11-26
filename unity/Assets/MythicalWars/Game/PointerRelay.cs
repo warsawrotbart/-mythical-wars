@@ -12,6 +12,7 @@ namespace MythicalWars.Game
         public static Vector2 Position { get; private set; }
 
         public Action Clicked;
+        public Action RightClicked;
         public Action<bool> Hovered;
         public Action DragStarted;
         public Action Dragging;
@@ -22,8 +23,12 @@ namespace MythicalWars.Game
         public void OnPointerClick(PointerEventData data)
         {
             Position = data.position;
-            if (!_dragged && data.button == PointerEventData.InputButton.Left)
+            if (_dragged)
+                return;
+            if (data.button == PointerEventData.InputButton.Left)
                 Clicked?.Invoke();
+            else if (data.button == PointerEventData.InputButton.Right)
+                RightClicked?.Invoke();
         }
 
         public void OnPointerEnter(PointerEventData data)

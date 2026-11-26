@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0ed3913ad765494da92442ce7c70f32, type: 3}
+  m_Name: SoundBank
+  m_EditorClassIdentifier: MythicalWars.Game::MythicalWars.Game.SoundBank
+  _entries:
+  - Name: Attack
+    Clips:
+    - {fileID: 8300000, guid: 9649b3ffe5bb442479d8cc34e4f2ed56, type: 3}
+  - Name: Buff
+    Clips:
+    - {fileID: 8300000, guid: 121a3357968315d429ae66c99cc3d29e, type: 3}
+  - Name: CardBurn
+    Clips:
+    - {fileID: 8300000, guid: 7b84d1d6f1f3ce04fa4ec0534605a367, type: 3}
+  - Name: CardDraw
+    Clips:
+    - {fileID: 8300000, guid: ea4374c930925294aa3ccb930b82547f, type: 3}
+    - {fileID: 8300000, guid: 4b179fb4a7bd22c4c8bab7f7a4e664f6, type: 3}
+  - Name: CardPlay
+    Clips:
+    - {fileID: 8300000, guid: 3a2132b3293a2e84c8c4eb72ce27d20a, type: 3}
+    - {fileID: 8300000, guid: 799ae5068feaeef4a88d8497cf0ebd37, type: 3}
+  - Name: Click
+    Clips:
+    - {fileID: 8300000, guid: 77ba702810fe83643baba2f51b174d8e, type: 3}
+  - Name: DayNight
+    Clips:
+    - {fileID: 8300000, guid: d13ffc354eb428b468849ee826d5bc2a, type: 3}
+  - Name: Death
+    Clips:
+    - {fileID: 8300000, guid: 3a44750e4e9527d469fef529894d1d39, type: 3}
+  - Name: Defeat
+    Clips:
+    - {fileID: 8300000, guid: a9ffdad4253caff4eb62051230016d58, type: 3}
+  - Name: Denied
+    Clips:
+    - {fileID: 8300000, guid: 5b7637c55875bf04190bfd8f79560185, type: 3}
+  - Name: Heal
+    Clips:
+    - {fileID: 8300000, guid: fd70ae162643a2b4083a07653b3e2992, type: 3}
+  - Name: HeroPower
+    Clips:
+    - {fileID: 8300000, guid: dcfbc7ddd1eb2f743b2723cdece785a7, type: 3}
+  - Name: HitCrushing
+    Clips:
+    - {fileID: 8300000, guid: 8bfa814e4cf25bd45ba58d363cca8414, type: 3}
+  - Name: HitHeavy
+    Clips:
+    - {fileID: 8300000, guid: b26be4e39f7f77a4abeedb279e341818, type: 3}
+  - Name: HitLight
+    Clips:
+    - {fileID: 8300000, guid: f27089d53fd737f47a5bbca1a0d33f92, type: 3}
+    - {fileID: 8300000, guid: f9c46e16b8c5cba41b761207ad2c1fe1, type: 3}
+  - Name: Hover
+    Clips:
+    - {fileID: 8300000, guid: 7c07610571af9124f87edc9f7bafeca3, type: 3}
+  - Name: Open
+    Clips:
+    - {fileID: 8300000, guid: 8ee8fb19aa134ac4cac5d6f0cc6a88fd, type: 3}
+  - Name: Spell
+    Clips:
+    - {fileID: 8300000, guid: 1eadae695306be042a1d52a5560f569d, type: 3}
+  - Name: Summon
+    Clips:
+    - {fileID: 8300000, guid: 77734ab106f67ac42998c88ae045b4d2, type: 3}
+  - Name: Turn
+    Clips:
+    - {fileID: 8300000, guid: 94cc69acb49f8f44ea6e22fbcf0c2549, type: 3}
+  - Name: Victory
+    Clips:
+    - {fileID: 8300000, guid: a0f2051c47ab34c4f99bd8ed39e51235, type: 3}
+  - Name: Weapon
+    Clips:
+    - {fileID: 8300000, guid: 88b63e2541e5b504e802c24468cc99a2, type: 3}

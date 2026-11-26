@@ -1,7 +1,11 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using MythicalWars.Engine.Battle;
 using MythicalWars.Engine.Cards;
+using MythicalWars.Engine.Saves;
 using PrimeTween;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -19,8 +23,12 @@ namespace MythicalWars.Game
         [SerializeField] private Font _fallbackFont;
         [SerializeField] private Shader _glowShader;
         [SerializeField] private Shader _dissolveShader;
+        [SerializeField] private SoundBank _sound;
 
         private CardData _data;
+        private SaveStore _store;
+        private int _shownProblems;
+        private bool _lastMoveLost;
         private RectTransform _stage;
         private BattleScreen _battle;
         private Image _curtain;
@@ -32,9 +40,12 @@ namespace MythicalWars.Game
             PrimeTweenConfig.warnEndValueEqualsCurrent = false;
             PrimeTweenConfig.SetTweensCapacity(800);
             Fx.Use(_glowShader, _dissolveShader);
+            Sound.Use(_sound, transform);
             Ui.UseFonts(_titleFont, _textFont, _fallbackFont);
             Ui.FrameSprite = _art["Board/frame"];
             _data = CardData.Parse(_cardData.text);
+            _store = new SaveStore(Application.persistentDataPath);
+            GameSettings.Load(_store);
             _stage = CreateStage();
             _curtain = CreateCurtain();
             OpenMenu();
@@ -42,34 +53,143 @@ namespace MythicalWars.Game
 
         private void ShowMenu()
         {
+            Flush();
             StartCoroutine(Switch(OpenMenu));
+        }
+
+        // A failed write of the battle is told in the next menu.
+        private void Flush()
+        {
+            if (!_store.FlushBattle())
+                _lastMoveLost = true;
         }
 
         private void ShowDecks()
         {
             StartCoroutine(Switch(() =>
-                DeckScreen.Show(_stage, _art, _data, StartBattle, ShowMenu)));
+                DeckScreen.Show(_stage, _art, _data, _store.LoadDecks(), StartBattle, ShowMenu)));
+        }
+
+        private void ShowCollection()
+        {
+            StartCoroutine(Switch(() =>
+                CollectionScreen.Show(_stage, _art, _data, _store, ShowMenu)));
         }
 
         private void StartBattle(DeckDefinition deck, DeckDefinition enemyDeck)
         {
-            StartCoroutine(Switch(() => OpenBattle(deck, enemyDeck)));
+            StartCoroutine(Switch(() => NewBattle(deck, enemyDeck, null)));
         }
 
+        private void StartTraining()
+        {
+            var quest = Quest("Q010");
+            StartCoroutine(Switch(() => NewBattle(quest.PlayerDeck, quest.EnemyDeck, quest.QuestId)));
+        }
+
+        private void ContinueBattle(BattleSave save)
+        {
+            StartCoroutine(Switch(() => OpenBattle(save)));
+        }
+
+        private QuestDefinition Quest(string questId)
+        {
+            return _data.Quests.First(entry => entry.QuestId == questId);
+        }
+
+        // The saved battle is read again each time: the menu offers it while the file is there.
         private void OpenMenu()
         {
-            MainMenu.Show(_stage, _art, ShowDecks, Quit);
+            Flush();
+            var save = _store.LoadBattle(_data);
+            var onContinue = save == null ? (Action)null : () => ContinueBattle(save);
+            MainMenu.Show(_stage, _art, onContinue, ShowDecks, StartTraining, ShowCollection, Quit, TakeNotice());
         }
 
-        private void OpenBattle(DeckDefinition deck, DeckDefinition enemyDeck)
+        // Problems of reading and a lost write are shown once, in the next menu.
+        private string TakeNotice()
         {
-            var engine = BattleEngine.Create(_data, deck, enemyDeck, new BattleOptions
+            var moved = new List<string>();
+            var kept = new List<string>();
+            var problems = _store.Problems;
+            for (; _shownProblems < problems.Count; _shownProblems++)
             {
-                TimeMode = TimeMode.Floor,
-                HeroProfiles = new[] { BattleEngine.ApprovedProfile, BattleEngine.ApprovedProfile }
-            });
+                var problem = problems[_shownProblems];
+                var kinds = problem.MovedTo == null ? kept : moved;
+                var kind = Path.GetFileName(problem.File) == "settings.json" ? "настройки"
+                    : Path.GetFileName(problem.File) == "battle.json" ? "партия" : "колода";
+                if (!kinds.Contains(kind))
+                    kinds.Add(kind);
+            }
+            var lines = new List<string>();
+            if (moved.Count == 1)
+                lines.Add($"Не удалось прочитать сохранение ({moved[0]}); файл отложен рядом с расширением .bak.");
+            else if (moved.Count > 1)
+                lines.Add($"Не удалось прочитать сохранения ({string.Join(", ", moved)}); файлы отложены рядом с расширением .bak.");
+            if (kept.Count == 1)
+                lines.Add($"Не удалось прочитать сохранение ({kept[0]}); файл оставлен на месте и до перезапуска не изменяется.");
+            else if (kept.Count > 1)
+                lines.Add($"Не удалось прочитать сохранения ({string.Join(", ", kept)}); файлы оставлены на месте и до перезапуска не изменяются.");
+            if (_lastMoveLost)
+                lines.Add("Последний ход не удалось сохранить.");
+            _lastMoveLost = false;
+            return lines.Count == 0 ? null : string.Join("\n", lines);
+        }
+
+        private void NewBattle(DeckDefinition deck, DeckDefinition enemyDeck, string questId)
+        {
+            var options = questId == null
+                ? new BattleOptions
+                {
+                    TimeMode = TimeMode.Floor,
+                    HeroProfiles = new[] { BattleEngine.ApprovedProfile, BattleEngine.ApprovedProfile }
+                }
+                : BattleOptions.ForQuest(Quest(questId));
+            var save = new BattleSave(BattleEngine.Create(_data, deck, enemyDeck, options), deck, enemyDeck, questId);
+            Commit(save);
+            OpenBattle(save);
+        }
+
+        // A new battle, "again" and "continue" all open a save.
+        private void OpenBattle(BattleSave save)
+        {
+            string notice = null;
+            if (save.QuestId != null)
+            {
+                var quest = Quest(save.QuestId);
+                notice = $"Тестовый сценарий {quest.QuestId}: {quest.Hour:00}:00, без таймера и сил героя; не выдаёт награды кампании\n" +
+                         "Соперник: " + quest.EnemyHeroName;
+            }
+            // The battle is left for a new one: a failed write of it does not matter any more.
+            Action again = () =>
+            {
+                _store.FlushBattle();
+                StartCoroutine(Switch(() => NewBattle(save.PlayerDeck, save.EnemyDeck, save.QuestId)));
+            };
             _battle = _stage.gameObject.AddComponent<BattleScreen>();
-            _battle.Show(engine, _art, () => StartBattle(deck, enemyDeck), ShowMenu);
+            _battle.Show(save.Engine, _art, again, ShowMenu, notice, () => Commit(save));
+        }
+
+        // The state is taken at once and written in the background; a finished battle is not continued.
+        // False tells the screen that an earlier write failed.
+        private bool Commit(BattleSave save)
+        {
+            _store.SaveBattleLater(save);
+            // The finished state is written first: if the delete fails, the next load finds it finished and deletes it.
+            if (save.Engine.State.Phase == BattlePhase.Ended)
+                _store.DeleteBattle();
+            return !_store.BattleWriteFailed;
+        }
+
+        // The last state of the battle reaches the disk before the game closes.
+        private void OnApplicationQuit()
+        {
+            _store?.FlushBattle();
+        }
+
+        private void OnDestroy()
+        {
+            _store?.FlushBattle();
         }
 
         // The old screen goes behind the curtain, the new one appears from behind it.
@@ -82,7 +202,24 @@ namespace MythicalWars.Game
             yield return Draw(1, .2f);
             ClearStage();
             yield return null;
-            open();
+            try
+            {
+                open();
+            }
+            catch (Exception error)
+            {
+                // A screen that failed to open must not leave the curtain closed: the menu is shown instead.
+                Debug.LogException(error);
+                ClearStage();
+                try
+                {
+                    OpenMenu();
+                }
+                catch (Exception menuError)
+                {
+                    Debug.LogException(menuError);
+                }
+            }
             _curtain.raycastTarget = false;
             _switching = false;
             yield return Draw(0, .35f);
@@ -104,6 +241,8 @@ namespace MythicalWars.Game
         {
             if (_battle != null)
                 DestroyImmediate(_battle);
+            // Stopped before the pause is lifted: a held battle sound must not sound again for a moment.
+            Sound.Stop(SoundChannel.Battle);
             GameSettings.Paused = false;
             Tween.StopAll();
             Ui.Clear(_stage);

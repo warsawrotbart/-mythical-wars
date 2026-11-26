@@ -199,6 +199,50 @@ namespace MythicalWars.Game
             return button;
         }
 
+        // A line of text to type in: a dark plate with the border, like a button; the text has no outline.
+        public static TMP_InputField Input(string name, Transform parent, float x, float y, float width, float height, float size,
+            string placeholder, int limit)
+        {
+            var image = Panel(name, parent, null, Dark, x, y, width, height, true);
+            // The field is put together before it wakes up.
+            image.gameObject.SetActive(false);
+            Frame(image.transform, width, height);
+            var area = Rect("Text Area", image.transform, 18, 0, width - 36, height);
+            area.gameObject.AddComponent<RectMask2D>();
+            var hint = OneLine(Text("Placeholder", area, placeholder, size, 0, 0, width - 36, height, Bronze, TextAlignmentOptions.Left, false));
+            hint.fontStyle = FontStyles.Italic;
+            // No caret on the placeholder: a long one gets smaller to fit.
+            hint.enableAutoSizing = true;
+            var text = OneLine(Text("Text", area, "", size, 0, 0, width - 36, height, Pale, TextAlignmentOptions.Left, false));
+            var field = image.gameObject.AddComponent<TMP_InputField>();
+            field.targetGraphic = image;
+            field.transition = Selectable.Transition.None;
+            field.navigation = new Navigation { mode = Navigation.Mode.None };
+            field.textViewport = area;
+            field.textComponent = text;
+            field.placeholder = hint;
+            field.lineType = TMP_InputField.LineType.SingleLine;
+            field.characterLimit = limit;
+            // What is typed is shown as typed: tags are not markup.
+            field.richText = false;
+            text.richText = false;
+            field.caretColor = Gold;
+            field.customCaretColor = true;
+            field.selectionColor = new Color(Bronze.r, Bronze.g, Bronze.b, .45f);
+            image.gameObject.SetActive(true);
+            return field;
+        }
+
+        // One line of a fixed size: a field does not keep its caret right on auto-sized text.
+        private static TextMeshProUGUI OneLine(TextMeshProUGUI label)
+        {
+            label.enableAutoSizing = false;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.overflowMode = TextOverflowModes.Overflow;
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            return label;
+        }
+
         public static void MoveTo(RectTransform rect, Vector2 position, float duration)
         {
             Tween.StopAll(rect);

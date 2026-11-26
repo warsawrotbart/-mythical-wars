@@ -37,6 +37,8 @@ namespace MythicalWars.Game
         private CardView _preview;
         private Action _onAgain;
         private Action _onMenu;
+        private Func<bool> _onCommit;
+        private bool _commitFailed;
         private bool _busy = true;
         private Selection _selection;
 
@@ -50,12 +52,13 @@ namespace MythicalWars.Game
             HeroPower
         }
 
-        public void Show(BattleEngine engine, BattleArt art, Action onAgain, Action onMenu)
+        public void Show(BattleEngine engine, BattleArt art, Action onAgain, Action onMenu, string notice = null, Func<bool> onCommit = null)
         {
             _engine = engine;
             _art = art;
             _onAgain = onAgain;
             _onMenu = onMenu;
+            _onCommit = onCommit;
             _stage = (RectTransform)transform;
             _camera = _stage.GetComponentInParent<Canvas>().worldCamera;
             _field = new BattleField(_stage, art, EndTurn, Pause, ClickEmpty);
@@ -81,7 +84,14 @@ namespace MythicalWars.Game
             _playback = new BattlePlayback(_table, _field, _effects, art, engine.State.Cards);
             engine.RecordsSteps = true;
             Refresh();
-            BattleDialogs.Mulligan(_stage, art, engine.State.Players[Me].Hand, selected => Act(() => _engine.ConfirmMulligan(selected)));
+            // A continued battle past the mulligan goes on at once: the bot replays its turn from the start.
+            if (engine.State.Phase != BattlePhase.Mulligan)
+            {
+                AfterAction();
+                return;
+            }
+            BattleDialogs.Mulligan(_stage, art, engine.State.Players[Me].Hand, selected => Act(() => _engine.ConfirmMulligan(selected)),
+                notice);
         }
 
         private RectTransform Layer(string name)
@@ -245,7 +255,7 @@ namespace MythicalWars.Game
             if (!status.Ok)
             {
                 Cancel();
-                _field.Toast(status.Reason);
+                _field.Refuse(status.Reason);
                 return;
             }
             var hand = _engine.State.Players[Me].Hand.First(card => card.Uid == uid);
@@ -280,7 +290,7 @@ namespace MythicalWars.Game
             var targets = AttackTargets(view.Uid);
             if (targets.Count == 0)
             {
-                _field.Toast(AttackProblem(view.Uid));
+                _field.Refuse(AttackProblem(view.Uid));
                 return;
             }
             Select(new Selection { Kind = SourceKind.Attacker, Uid = view.Uid, Origin = view.Rect, Targets = targets });
@@ -300,7 +310,7 @@ namespace MythicalWars.Game
                 return;
             var targets = AttackTargets(null);
             if (targets.Count == 0)
-                _field.Toast(AttackProblem(null));
+                _field.Refuse(AttackProblem(null));
             else
                 Select(new Selection { Kind = SourceKind.Attacker, Origin = _table.Hero(Me).Rect, Targets = targets });
         }
@@ -313,7 +323,7 @@ namespace MythicalWars.Game
             var power = _engine.HeroPower(Me);
             if (!power.Ok)
             {
-                _field.Toast(power.Reason);
+                _field.Refuse(power.Reason);
                 return;
             }
             if (!power.Targeted)
@@ -380,7 +390,7 @@ namespace MythicalWars.Game
                 return false;
             if (!IsTarget(target))
             {
-                _field.Toast("Недопустимая цель");
+                _field.Refuse("Недопустимая цель");
                 Cancel();
                 return true;
             }
@@ -460,6 +470,7 @@ namespace MythicalWars.Game
                 var result = _engine.PlayCard(Me, uid, target, choices, position);
                 if (!result.Ok)
                     return result.Reason;
+                Commit();
                 StartCoroutine(ShowAction());
                 return null;
             });
@@ -481,14 +492,40 @@ namespace MythicalWars.Game
             try
             {
                 var result = action();
-                if (!result.Ok)
-                    _field.Toast(result.Reason);
+                if (result.Ok)
+                    Commit();
+                else
+                    _field.Refuse(result.Reason);
             }
             catch (Exception error)
             {
                 Debug.LogException(error);
+                // The engine may have changed before the error.
+                Commit();
             }
             StartCoroutine(ShowAction());
+        }
+
+        // The battle is saved after an accepted action of the player and after the turn of the bot.
+        // A failed save must not lock the battle either.
+        private void Commit()
+        {
+            if (_onCommit == null)
+                return;
+            bool saved;
+            try
+            {
+                saved = _onCommit();
+            }
+            catch (Exception error)
+            {
+                Debug.LogException(error);
+                saved = false;
+            }
+            if (saved || _commitFailed)
+                return;
+            _commitFailed = true;
+            _field.Toast("Партию не удалось сохранить");
         }
 
         private IEnumerator ShowAction()
@@ -523,6 +560,7 @@ namespace MythicalWars.Game
                 yield return ShowSteps();
                 yield return new WaitForSeconds(Motion.BotPause);
             }
+            Commit();
             yield return ShowSteps();
             AfterAction();
         }
@@ -606,6 +644,7 @@ namespace MythicalWars.Game
         {
             _effects.Blast(at + UnityEngine.Random.insideUnitCircle * 60, BattleEffects.Ember, 1.5f);
             _effects.Shake(16);
+            Sound.Play(Sfx.HitCrushing);
         }
 
         private void Pause()

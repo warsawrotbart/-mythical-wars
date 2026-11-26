@@ -138,6 +138,7 @@ namespace MythicalWars.Game
             card.transform.SetAsLastSibling();
             _played = card;
             Apply(step);
+            Sound.Play(Sfx.CardPlay);
             var type = _cards.TryGetValue(step.CardId, out var definition) ? definition.Type : CardType.Spell;
             var color = ColorOf(step);
             if (!mine)
@@ -153,6 +154,7 @@ namespace MythicalWars.Game
             {
                 var weapon = _table.Hero(step.Owner).WeaponAt;
                 yield return _effects.Fly(card, weapon, .5f, Motion.PlayTravel);
+                Sound.Play(Sfx.Weapon);
                 _effects.Ring(weapon, BattleEffects.Might, 260);
                 _effects.Glint(weapon, BattleEffects.Might, 340);
                 _effects.Burst(weapon, BattleEffects.Might, 16, 320, 18);
@@ -166,6 +168,8 @@ namespace MythicalWars.Game
             var from = card.Rect.anchoredPosition;
             _played = null;
             _effects.Dissolve(card, color);
+            if (type == CardType.Spell)
+                Sound.Play(Sfx.Spell);
             if (_table.At(step.Target) is Vector2 target)
                 yield return _effects.Bolt(from, target, color);
             else if (type == CardType.Spell)
@@ -203,8 +207,10 @@ namespace MythicalWars.Game
             _played = null;
         }
 
+        // The bot draws with the same sound: it does not tell the card.
         private IEnumerator Draw(BattleStep step)
         {
+            Sound.Play(Sfx.CardDraw);
             if (step.CardId == null)
             {
                 var back = CreateCard(null, BattleTable.Deck(step.Owner), true);
@@ -236,6 +242,7 @@ namespace MythicalWars.Game
             yield return _effects.Fly(card, Vector2.Lerp(from, Reveal, .6f), 1.3f, Motion.DrawReveal);
             yield return new WaitForSeconds(Motion.DrawHold);
             _effects.Dissolve(card, BattleEffects.Harm);
+            Sound.Play(Sfx.CardBurn);
             yield return new WaitForSeconds(.25f);
         }
 
@@ -249,6 +256,7 @@ namespace MythicalWars.Game
         private IEnumerator HeroPower(BattleStep step)
         {
             Apply(step);
+            Sound.Play(Sfx.HeroPower);
             var hero = _table.Hero(step.Owner);
             var color = ColorOf(step);
             hero.UsePower();
@@ -267,7 +275,10 @@ namespace MythicalWars.Game
         private IEnumerator Attack(BattleStep step)
         {
             Apply(step);
-            if (!(_table.At(step.Target) is Vector2 to) || GameSettings.ReducedMotion)
+            if (!(_table.At(step.Target) is Vector2 to))
+                yield break;
+            Sound.Play(Sfx.Attack);
+            if (GameSettings.ReducedMotion)
                 yield break;
             var minion = _table.Minion(step.Uid);
             var hero = _table.Hero(step.Owner);
@@ -295,6 +306,7 @@ namespace MythicalWars.Game
             Apply(group[group.Count - 1]);
             var pause = 0f;
             var strongest = 0;
+            bool hurt = false, healed = false, buffed = false;
             foreach (var step in group)
             {
                 if (!(_table.At(step.Target) is Vector2 at))
@@ -302,12 +314,24 @@ namespace MythicalWars.Game
                 if (step.Kind == BattleStepKind.Damage)
                 {
                     strongest = Math.Max(strongest, step.Amount);
+                    hurt = true;
                     Hurt(step, at);
                 }
                 else
+                {
+                    healed |= step.Kind == BattleStepKind.Heal;
+                    buffed |= step.Kind == BattleStepKind.Buff;
                     Help(step, at);
+                }
                 pause = Math.Max(pause, step.Kind == BattleStepKind.Damage ? Motion.Hit : step.Kind == BattleStepKind.Heal ? Motion.Heal : Motion.Buff);
             }
+            // One blow for the moment, by its strongest damage: a mass blow does not crackle.
+            if (hurt)
+                Sound.Play(SoundCues.Hit(strongest));
+            if (healed)
+                Sound.Play(Sfx.Heal);
+            if (buffed)
+                Sound.Play(Sfx.Buff);
             _effects.Shake(strongest >= 3 ? Math.Min(18, strongest * 2.5f) : 0);
             _blow = Vector2.zero;
             _return?.Invoke();
@@ -383,6 +407,7 @@ namespace MythicalWars.Game
                 UnityEngine.Object.Destroy(card.gameObject);
             }
             view.Appear();
+            Sound.Play(Sfx.Summon);
             if (!GameSettings.ReducedMotion)
                 yield return new WaitForSeconds(Motion.Summon);
             var attack = step.After.Sides[step.Owner].Board.First(minion => minion.Uid == step.Uid).Attack;
@@ -396,16 +421,20 @@ namespace MythicalWars.Game
 
         private IEnumerator Death(BattleStep step)
         {
+            var died = false;
             foreach (var dead in step.Dead)
             {
                 var view = _table.TakeMinion(dead.Uid);
                 if (view == null)
                     continue;
+                died = true;
                 view.Die().OnComplete(view.gameObject, UnityEngine.Object.Destroy);
                 var at = view.Rect.anchoredPosition;
                 _effects.Smoke(at, new Color(BattleEffects.Ash.r, BattleEffects.Ash.g, BattleEffects.Ash.b, .6f), 10, 150, 120, -140);
                 _effects.Rise(at, BattleEffects.Ember, 26);
             }
+            if (died)
+                Sound.Play(Sfx.Death);
             yield return new WaitForSeconds(Motion.Death);
             Apply(step);
         }
@@ -417,6 +446,7 @@ namespace MythicalWars.Game
             if (view == null)
                 yield break;
             view.Appear();
+            Sound.Play(Sfx.Rebirth);
             _effects.Pillar(view.Rect.anchoredPosition, BattleEffects.Life);
             _effects.Rise(view.Rect.anchoredPosition, BattleEffects.Life, 28);
             yield return new WaitForSeconds(Motion.Summon);
@@ -426,6 +456,7 @@ namespace MythicalWars.Game
         private IEnumerator Turn(BattleStep step)
         {
             Apply(step);
+            Sound.Play(step.Owner == Me ? Sfx.TurnMine : Sfx.TurnEnemy);
             return step.Owner == Me
                 ? _effects.Banner("Ваш ход", Ui.Gold, Motion.TurnBanner)
                 : _effects.Banner("Ход соперника", new Color(1, .5f, .38f), Motion.TurnBanner);
@@ -440,6 +471,7 @@ namespace MythicalWars.Game
                 yield return new WaitForSeconds(Motion.HourStep * .5f);
                 yield break;
             }
+            Sound.Play(bright ? Sfx.Dawn : Sfx.Dusk);
             // The light of the new time of day washes over the table.
             var color = bright ? new Color(1, .84f, .5f) : new Color(.5f, .64f, 1);
             _effects.Flash(new Vector2(Ui.Width / 2, -Ui.Height / 2), new Color(color.r, color.g, color.b, .5f), 2600, 1.2f);

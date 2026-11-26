@@ -37,13 +37,13 @@ namespace MythicalWars.Engine.Tests
                     failures.Add(failure);
             }
             Assert.That(failures, Is.Empty, failures.Count + " of " + _battles.Count + " battles diverge");
-            Assert.That(_battles.Count, Is.EqualTo(270));
+            Assert.That(_battles.Count, Is.EqualTo(274));
             Assert.That(steps, Is.EqualTo(_battles.Sum(battle => ((JArray)battle["steps"]).Count)));
         }
 
         private string Replay(JObject battle, int index, bool recordsSteps, ref int steps)
         {
-            var engine = BattleEngine.Create(_data, Deck(battle["decks"][0]), Deck(battle["decks"][1]), Options(battle["options"]));
+            var engine = BattleEngine.Create(_data, Deck(_data, battle["decks"][0]), Deck(_data, battle["decks"][1]), Options(_data, battle));
             if (Hash(engine) != (string)battle["start"])
                 return $"battle {index}: start differs\n{BattleDescription.Of(engine)}";
             engine.RecordsSteps = recordsSteps;
@@ -64,7 +64,8 @@ namespace MythicalWars.Engine.Tests
             return null;
         }
 
-        private static (bool Ok, string Reason) Run(BattleEngine engine, string type, int owner, JArray args)
+        // Shared with BattleSaveTests: one recorded step of the web engine on the port.
+        internal static (bool Ok, string Reason) Run(BattleEngine engine, string type, int owner, JArray args)
         {
             switch (type)
             {
@@ -107,8 +108,17 @@ namespace MythicalWars.Engine.Tests
                 : ((JObject)token).Properties().ToDictionary(step => step.Name, step => (IReadOnlyList<string>)step.Value.Select(id => (string)id).ToList());
         }
 
-        private static BattleOptions Options(JToken token)
+        // A quest battle is started by the quest options of the port; only its seed and first player come from the record.
+        internal static BattleOptions Options(CardData data, JToken battle)
         {
+            var token = battle["options"];
+            if (battle["quest"] != null)
+            {
+                var options = BattleOptions.ForQuest(data.Quests.Single(quest => quest.QuestId == (string)battle["quest"]));
+                options.Seed = (uint)(long)token["seed"];
+                options.FirstPlayer = (int)token["firstPlayer"];
+                return options;
+            }
             return new BattleOptions
             {
                 Seed = (uint)(long)token["seed"],
@@ -119,16 +129,16 @@ namespace MythicalWars.Engine.Tests
             };
         }
 
-        private DeckDefinition Deck(JToken token)
+        internal static DeckDefinition Deck(CardData data, JToken token)
         {
             if (token.Type == JTokenType.String)
-                return _data.Decks.First(deck => deck.DeckId == (string)token);
+                return data.Decks.First(deck => deck.DeckId == (string)token);
             var classId = (string)token["classId"];
             var cards = ((JObject)token["counts"]).Properties().Select(entry => new DeckEntry(entry.Name, (int)entry.Value)).ToList();
             return new DeckDefinition((string)token["deckId"], (string)token["name"], classId, CardVocabulary.Classes[classId], "", cards);
         }
 
-        private static string Hash(BattleEngine engine)
+        internal static string Hash(BattleEngine engine)
         {
             return BattleDescription.Checksum(BattleDescription.Of(engine));
         }

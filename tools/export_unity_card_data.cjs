@@ -19,14 +19,23 @@ function buildCardData(){
  const {heroes}=require('../approved-test-content.js');
  const {TOKEN_DATA}=require('../battle-engine.js');
  const q010=require('../mw-q010-training.js');
- const deck=(d,deckId)=>({deckId,name:d.name,classId:d.classId,source:d.source,counts:d.counts});
+ const q010Data=require('../mw-q010-data.js');
+ // heroName and questId exist only on quest decks; they are copied when present.
+ const deck=(d,deckId)=>({deckId,name:d.name,classId:d.classId,
+  ...(d.heroName!==undefined&&{heroName:d.heroName}),...(d.questId!==undefined&&{questId:d.questId}),
+  source:d.source,counts:d.counts});
+ const quest={questId:q010Data.questId,hour:q010Data.hour,timerMs:q010.timerMs,opponentProfile:q010.opponentProfile,
+  heroProfiles:[...q010.heroProfiles],playerDeckId:q010Data.playerDeckId,enemyDeckId:q010Data.enemyDeckId,
+  enemyHeroName:q010Data.enemyHeroName,enemyClass:q010Data.enemyClass,enemyHealth:q010Data.enemyHealth,
+  enemyArmor:q010Data.enemyArmor};
  const sections={
   cards:MW_CANONICAL_CARDS.map(checkCard),
   tokens:Object.values(TOKEN_DATA).map(checkCard),
   heroes:Object.entries(heroes).map(([classId,{id,name,health,armor}])=>({classId,id,name,health,armor})),
-  decks:[...MW_APPROVED_EXAMPLE_DECKS.map(d=>deck(d,d.id)),...[q010.player,q010.opponent].map(d=>deck(d,d.deckId))]
+  decks:[...MW_APPROVED_EXAMPLE_DECKS.map(d=>deck(d,d.id)),...[q010.player,q010.opponent].map(d=>deck(d,d.deckId))],
+  quests:[quest]
  };
- const lines=['{','"format":"mythical-wars-card-data",','"version":1,'];
+ const lines=['{','"format":"mythical-wars-card-data",','"version":2,'];
  const names=Object.keys(sections);
  names.forEach((name,i)=>{
   lines.push(JSON.stringify(name)+':[');

@@ -19,6 +19,10 @@ namespace MythicalWars.Engine.Tests
         private const string Hero = "{\"classId\":\"Воин\",\"id\":\"ragvalod\",\"name\":\"H\",\"health\":30,\"armor\":10}";
         private const string Deck = "{\"deckId\":\"sample\",\"name\":\"D\",\"classId\":\"Воин\",\"source\":\"X\",\"counts\":{\"KNZ-001\":2}}";
 
+        private const string Quest =
+            "{\"questId\":\"Q010\",\"hour\":23,\"timerMs\":0,\"opponentProfile\":\"P\",\"heroProfiles\":[\"campaign\",\"demo-unlocked\"]," +
+            "\"playerDeckId\":\"sample\",\"enemyDeckId\":\"sample\",\"enemyHeroName\":\"M\",\"enemyClass\":\"Воин\",\"enemyHealth\":30,\"enemyArmor\":0}";
+
         [Test]
         public void TheSampleItselfIsValid()
         {
@@ -44,10 +48,12 @@ namespace MythicalWars.Engine.Tests
         }
 
         [TestCase("\"format\":\"mythical-wars-card-data\"", "\"format\":\"other\"", "root", "format", "other")]
-        [TestCase("\"version\":1", "\"version\":2", "root", "version", "2")]
-        [TestCase("\"version\":1", "\"version\":\"1\"", "root", "version", "1")]
-        [TestCase("\"version\":1", "\"version\":1,\"extra\":5", "root", "extra", "5")]
-        [TestCase("\"version\":1,", "", "root", "version", "missing")]
+        [TestCase("\"version\":2", "\"version\":3", "root", "version", "3")]
+        [TestCase("\"version\":2", "\"version\":1", "root", "version", "unsupported", "1")]
+        [TestCase("\"version\":2", "\"version\":\"2\"", "root", "version", "2")]
+        [TestCase("\"version\":2", "\"version\":2,\"extra\":5", "root", "extra", "5")]
+        [TestCase("\"version\":2,", "", "root", "version", "missing")]
+        [TestCase(",\"quests\":[]", "", "root", "quests", "missing")]
         [TestCase("\"tokens\":[", "\"tokens\":{},\"tokens2\":[", "root", "tokens2", "unknown")]
         public void Root(string from, string to, params string[] expected)
         {
@@ -147,6 +153,47 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
+        public void QuestAndQuestDeckFieldsAreRead()
+        {
+            var deck = Deck.Replace("\"source\"", "\"heroName\":\"M\",\"questId\":\"Q010\",\"source\"");
+            var data = CardData.Parse(Json(deck: deck, quest: Quest));
+            Assert.That(data.Decks.Single().HeroName, Is.EqualTo("M"));
+            Assert.That(data.Decks.Single().QuestId, Is.EqualTo("Q010"));
+            var quest = data.Quests.Single();
+            Assert.That(quest.PlayerDeck, Is.SameAs(data.Decks.Single()));
+            Assert.That(quest.HeroProfiles, Is.EqualTo(new[] { "campaign", "demo-unlocked" }));
+            Assert.That(quest.Hour, Is.EqualTo(23));
+            Assert.That(CardData.Parse(Json()).Decks.Single().HeroName, Is.Null);
+        }
+
+        [TestCase("\"enemyArmor\":0", "\"enemyArmor\":0,\"rewardSource\":\"R\"", "rewardSource", "unknown")]
+        [TestCase(",\"enemyArmor\":0", "", "enemyArmor", "missing")]
+        [TestCase("\"hour\":23", "\"hour\":24", "hour", "24")]
+        [TestCase("\"hour\":23", "\"hour\":-1", "hour", "-1")]
+        [TestCase("\"timerMs\":0", "\"timerMs\":\"0\"", "timerMs", "0")]
+        [TestCase("[\"campaign\",\"demo-unlocked\"]", "[\"campaign\"]", "heroProfiles", "two")]
+        [TestCase("[\"campaign\",\"demo-unlocked\"]", "[\"campaign\",\"\"]", "heroProfiles", "two")]
+        [TestCase("[\"campaign\",\"demo-unlocked\"]", "[\"campaign\",\"a\",\"b\"]", "heroProfiles", "two")]
+        [TestCase("[\"campaign\",\"demo-unlocked\"]", "[\"campaign\",5]", "heroProfiles", "5")]
+        [TestCase("\"playerDeckId\":\"sample\"", "\"playerDeckId\":\"other\"", "playerDeckId", "unknown deck", "other")]
+        [TestCase("\"enemyDeckId\":\"sample\"", "\"enemyDeckId\":\"other\"", "enemyDeckId", "unknown deck", "other")]
+        [TestCase("\"enemyClass\":\"Воин\"", "\"enemyClass\":\"Волат\"", "enemyClass", "Волат")]
+        [TestCase("\"enemyHeroName\":\"M\"", "\"enemyHeroName\":null", "enemyHeroName", "null")]
+        public void QuestFields(string from, string to, params string[] expected)
+        {
+            Fails(Json(quest: Quest), from, to, expected.Prepend("quests[Q010]").ToArray());
+        }
+
+        [Test]
+        public void QuestErrors()
+        {
+            Fails(Json(quest: Quest + "," + Quest), "", "", "quests[Q010]", "questId", "duplicate");
+            Fails(Json(quest: Quest), "\"questId\":\"Q010\"", "\"questId\":\"\"", "quests[0]", "questId", "empty");
+            Fails(Json(deck: Deck.Replace("\"source\"", "\"heroName\":5,\"source\"")), "", "", "sample", "heroName", "5");
+            Fails(Json(deck: Deck.Replace("\"source\"", "\"questId\":null,\"source\"")), "", "", "sample", "questId", "null");
+        }
+
+        [Test]
         public void SectionsMustBeArraysOfObjects()
         {
             Fails(Json(), "\"heroes\":[" + Hero + "]", "\"heroes\":" + Hero, "root", "heroes", "array");
@@ -159,8 +206,8 @@ namespace MythicalWars.Engine.Tests
             Fails(Json(), "\"cardId\":\"KNZ-001\"", "\"cardId\":\"\"", "cards[0]", "cardId", "empty");
             Fails(Json(), "\"deckId\":\"sample\"", "\"deckId\":\"\"", "decks[0]", "deckId", "empty");
             Fails(Json(), "\"health\":3", "\"health\":}", "cards[0]");
-            Fails(Json(), "\"version\":1", "\"version\":1,\"x]y\":[{\"a\":1,\"a\":2}]", "x]y");
-            Fails(Json(), "\"version\":1", "\"version\":1,\"version\":1", "root", "version");
+            Fails(Json(), "\"version\":2", "\"version\":2,\"x]y\":[{\"a\":1,\"a\":2}]", "x]y");
+            Fails(Json(), "\"version\":2", "\"version\":2,\"version\":2", "root", "version");
             Fails(Json(), "\"cardId\":\"TKN-001\",", "", "tokens[0]", "cardId", "missing");
         }
 
@@ -171,10 +218,10 @@ namespace MythicalWars.Engine.Tests
             Assert.That(CardData.Parse(Json(Card.Replace("\"A\"", $"\"{date}\""))).Cards.Single().Ability, Is.EqualTo(date));
         }
 
-        private static string Json(string card = Card, string token = Token, string hero = Hero, string deck = Deck)
+        private static string Json(string card = Card, string token = Token, string hero = Hero, string deck = Deck, string quest = "")
         {
-            return "{\"format\":\"mythical-wars-card-data\",\"version\":1,\"cards\":[" + card + "],\"tokens\":[" + token +
-                "],\"heroes\":[" + hero + "],\"decks\":[" + deck + "]}";
+            return "{\"format\":\"mythical-wars-card-data\",\"version\":2,\"cards\":[" + card + "],\"tokens\":[" + token +
+                "],\"heroes\":[" + hero + "],\"decks\":[" + deck + "],\"quests\":[" + quest + "]}";
         }
 
         private static void Fails(string json, string from, string to, params string[] expected)

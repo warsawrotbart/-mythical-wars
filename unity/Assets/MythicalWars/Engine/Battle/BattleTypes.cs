@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Linq;
+using MythicalWars.Engine.Cards;
 
 namespace MythicalWars.Engine.Battle
 {
@@ -62,6 +64,19 @@ namespace MythicalWars.Engine.Battle
         public TimeMode TimeMode { get; set; }
         public string[] HeroProfiles { get; set; } = { BattleEngine.CampaignProfile, BattleEngine.CampaignProfile };
         public string[] HeroNames { get; set; } = { null, null };
+
+        // Start options of a quest battle as deckgame.js builds them: the fixed hour, the "floor" time mode of the
+        // battle screen, the quest hero profiles and the opponent name from its deck. Seed and first player stay random.
+        public static BattleOptions ForQuest(QuestDefinition quest)
+        {
+            return new BattleOptions
+            {
+                Hour = quest.Hour,
+                TimeMode = TimeMode.Floor,
+                HeroProfiles = quest.HeroProfiles.ToArray(),
+                HeroNames = new[] { null, quest.EnemyDeck.HeroName }
+            };
+        }
     }
 
     public sealed class ChoiceOption

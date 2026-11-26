@@ -52,6 +52,35 @@ namespace MythicalWars.Engine.Tests
         {
             Assert.That(_data.Heroes.Select(Source), Is.EqualTo(SourceLines("heroes")));
             Assert.That(_data.Decks.Select(Source), Is.EqualTo(SourceLines("decks")));
+            Assert.That(_data.Quests.Select(Source), Is.EqualTo(SourceLines("quests")));
+        }
+
+        [Test]
+        public void Q010IsRead()
+        {
+            var quest = _data.Quests.Single();
+            Assert.That(quest.QuestId, Is.EqualTo("Q010"));
+            Assert.That(quest.Hour, Is.EqualTo(8));
+            Assert.That(quest.TimerMs, Is.EqualTo(0));
+            Assert.That(quest.OpponentProfile, Is.EqualTo("PROFILE-TRAINING-DEMO"));
+            Assert.That(quest.HeroProfiles, Is.EqualTo(new[] { "campaign", "campaign" }));
+            Assert.That(quest.PlayerDeck, Is.SameAs(_data.Decks.Single(deck => deck.DeckId == "D_START_MILITIA")));
+            Assert.That(quest.EnemyDeck, Is.SameAs(_data.Decks.Single(deck => deck.DeckId == "D_TRAINING_WARRIOR")));
+            Assert.That(quest.EnemyHeroName, Is.EqualTo("Міраслаў, настаўнік дружыны"));
+            Assert.That(quest.EnemyClassId, Is.EqualTo("Воин"));
+            Assert.That(quest.EnemyClass, Is.EqualTo(CardClass.Warrior));
+            Assert.That(quest.EnemyHealth, Is.EqualTo(30));
+            Assert.That(quest.EnemyArmor, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void OnlyQuestDecksHaveHeroNameAndQuest()
+        {
+            Assert.That(_data.Decks.Select(deck => deck.HeroName), Is.EqualTo(new[]
+            {
+                null, null, null, "Свой персонаж", "Міраслаў, настаўнік дружыны"
+            }));
+            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, null, null, "Q010", "Q010" }));
         }
 
         [Test]
@@ -154,6 +183,7 @@ namespace MythicalWars.Engine.Tests
             Assert.That(data.Tokens.Select(Source), Is.EqualTo(_data.Tokens.Select(Source)));
             Assert.That(data.Heroes.Select(Source), Is.EqualTo(_data.Heroes.Select(Source)));
             Assert.That(data.Decks.Select(Source), Is.EqualTo(_data.Decks.Select(Source)));
+            Assert.That(data.Quests.Select(Source), Is.EqualTo(_data.Quests.Select(Source)));
         }
 
         // Raw lines of the file, not a parsed tree: the reader must not be checked by its own library.
@@ -184,10 +214,26 @@ namespace MythicalWars.Engine.Tests
 
         private static string Source(DeckDefinition deck)
         {
+            var members = new List<(string, string)> { ("deckId", Quote(deck.DeckId)), ("name", Quote(deck.Name)), ("classId", Quote(deck.ClassId)) };
+            if (deck.HeroName != null)
+                members.Add(("heroName", Quote(deck.HeroName)));
+            if (deck.QuestId != null)
+                members.Add(("questId", Quote(deck.QuestId)));
+            members.Add(("source", Quote(deck.Source)));
+            members.Add(("counts", Object(deck.Cards.Select(entry => (entry.CardId, entry.Count.ToString())))));
+            return Object(members);
+        }
+
+        private static string Source(QuestDefinition quest)
+        {
             return Object(new[]
             {
-                ("deckId", Quote(deck.DeckId)), ("name", Quote(deck.Name)), ("classId", Quote(deck.ClassId)), ("source", Quote(deck.Source)),
-                ("counts", Object(deck.Cards.Select(entry => (entry.CardId, entry.Count.ToString()))))
+                ("questId", Quote(quest.QuestId)), ("hour", quest.Hour.ToString()), ("timerMs", quest.TimerMs.ToString()),
+                ("opponentProfile", Quote(quest.OpponentProfile)),
+                ("heroProfiles", "[" + string.Join(",", quest.HeroProfiles.Select(Quote)) + "]"),
+                ("playerDeckId", Quote(quest.PlayerDeck.DeckId)), ("enemyDeckId", Quote(quest.EnemyDeck.DeckId)),
+                ("enemyHeroName", Quote(quest.EnemyHeroName)), ("enemyClass", Quote(quest.EnemyClassId)),
+                ("enemyHealth", quest.EnemyHealth.ToString()), ("enemyArmor", quest.EnemyArmor.ToString())
             });
         }
 

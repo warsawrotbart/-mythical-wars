@@ -183,6 +183,13 @@ function buildTraces(){
   ['NEU-001','NEU-045','NEU-046','CHR-021','CHR-014','CHR-005','CHR-023','CHR-016'],['NEU-020','NEU-021','NEU-024','NEU-026','NEU-027','NEU-043','KNZ-015','KNZ-031']];
  for(const ids of themes)for(let n=0;n<14;n++)battles.push(playBattle(r,pick(ids)('theme-a'),pick(ids)('theme-b'),{...options(i++),timeMode:'floor'},n<4));
  for(let n=0;n<110;n++)battles.push(playBattle(r,randomDeck(r,'mixed-a'+n),randomDeck(r,'mixed-b'+n),options(i++),false));
+ // Q010 as deckgame.js starts it (default "floor" time mode), with a recorded seed and first player.
+ const q010=require('../mw-q010-training.js');
+ for(const botOnly of [true,false])for(const firstPlayer of [0,1]){
+  const questOptions={seed:r.int(4294967296),firstPlayer,timeMode:'floor',hour:q010.hour,
+   heroNames:[undefined,q010.opponent.heroName],heroProfiles:[...q010.heroProfiles]};
+  battles.push(Object.assign(playBattle(r,{...q010.player},{...q010.opponent},questOptions,botOnly),{quest:q010.id}));
+ }
  return '[\n'+battles.map(b=>JSON.stringify(b)).join(',\n')+'\n]\n';
 }
 if(require.main===module){

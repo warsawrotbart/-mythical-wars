@@ -23,6 +23,8 @@ namespace MythicalWars.Game
         private readonly TextMeshProUGUI _endTurnLabel;
         private readonly Button _endTurn;
         private readonly Image[][] _mana = new Image[2][];
+        private readonly Image[][] _manaLight = new Image[2][];
+        private readonly Ambience _ambience;
         private readonly TextMeshProUGUI[] _manaText = new TextMeshProUGUI[2];
         private readonly TextMeshProUGUI[] _deckText = new TextMeshProUGUI[2];
         private readonly TextMeshProUGUI[] _zones = new TextMeshProUGUI[2];
@@ -37,6 +39,7 @@ namespace MythicalWars.Game
             var field = Ui.Image("FieldDay", stage, art["Board/field_day"], 0, 0, Ui.Width, Ui.Height, true);
             field.gameObject.AddComponent<PointerRelay>().Clicked = onEmptyClick;
             _night = Ui.Image("FieldNight", stage, art["Board/field_night"], 0, 0, Ui.Width, Ui.Height);
+            _ambience = Ambience.Create(stage);
             Ui.Image("Divider", stage, art["Board/divider"], 350, 462, 1220, 102);
             for (var owner = 0; owner < 2; owner++)
                 CreateSide(stage, owner);
@@ -50,7 +53,7 @@ namespace MythicalWars.Game
             Ui.Panel("ClockPanel", clock, art["Board/panel"], Ui.Dark, 98, 222, 140, 42).type = Image.Type.Sliced;
             _clock = Ui.Text("ClockText", clock, "", 24, 98, 222, 140, 42, Ui.Gold);
 
-            _endTurnGlow = Glow.Create("EndTurnGlow", stage, EffectSprites.Dot, 1544, 315, 400, 400);
+            _endTurnGlow = Glow.Create("EndTurnGlow", stage, EffectSprites.Dot, 1504, 275, 480, 480);
             var endTurn = Ui.Image("EndTurn", stage, art["Board/end_turn"], 1600, 371, 288, 288, true);
             _endTurn = endTurn.gameObject.AddComponent<Button>();
             _endTurn.navigation = new Navigation { mode = Navigation.Mode.None };
@@ -66,8 +69,8 @@ namespace MythicalWars.Game
             _endTurnLabel = Ui.Title("Label", endTurn.transform, "", 34, 66, 84, 156, 120);
             _endTurnLabel.characterSpacing = 0;
 
-            Ui.Panel("LogPanel", stage, EffectSprites.Shade, new Color(0, 0, 0, .75f), 0, 716, 520, 240);
-            _log = Ui.Text("Log", stage, "", 19, 22, 724, 372, 222, new Color(.8f, .77f, .7f), TextAlignmentOptions.BottomLeft, false);
+            Ui.Panel("LogPanel", stage, EffectSprites.Shade, new Color(0, 0, 0, .88f), 0, 706, 560, 254);
+            _log = Ui.Text("Log", stage, "", 20, 22, 716, 380, 232, new Color(.9f, .87f, .8f), TextAlignmentOptions.BottomLeft);
             _log.fontStyle = FontStyles.Normal;
             _log.overflowMode = TextOverflowModes.Truncate;
             Ui.Button("Menu", stage, art["Board/panel"], Ui.Dark, "Меню", 28, 20, 18, 150, 58, onMenu);
@@ -82,20 +85,27 @@ namespace MythicalWars.Game
 
         private void CreateSide(RectTransform stage, int owner)
         {
-            Ui.Panel("ManaPanel", stage, _art["Board/panel"], new Color(0, 0, 0, .5f), 1244, ManaY[owner] - 4, 400, 60).type = Image.Type.Sliced;
+            Ui.Panel("ManaPanel", stage, _art["Board/panel"], new Color(0, 0, 0, .62f), 1236, ManaY[owner] - 6, 424, 64).type = Image.Type.Sliced;
             _mana[owner] = new Image[BattleEngine.MaxMana];
+            _manaLight[owner] = new Image[BattleEngine.MaxMana];
             for (var i = 0; i < BattleEngine.MaxMana; i++)
-                _mana[owner][i] = Ui.Image("Mana", stage, _art["Board/mana_empty"], 1246 + i * 31, ManaY[owner], 50, 50);
-            _manaText[owner] = Ui.Text("ManaText", stage, "", 28, 1566, ManaY[owner], 80, 52);
+            {
+                _mana[owner][i] = Ui.Image("Mana", stage, _art["Board/mana_empty"], 1236 + i * 30, ManaY[owner] - 6, 62, 62);
+                _manaLight[owner][i] = Ui.Light("ManaLight", stage, EffectSprites.Dot, Color.clear, 1222 + i * 30, ManaY[owner] - 20, 90, 90, true);
+            }
+            _manaText[owner] = Ui.Number("ManaText", stage, "", 42, 1548, ManaY[owner] - 3, 112, 56, new Color(.86f, .94f, 1));
             Ui.Image("Deck", stage, _art["Board/deck"], 1670, DeckY[owner], 148, 208);
             Ui.Image("DeckBack", stage, _art["Board/card_back"], 1692, DeckY[owner] + 22, 104, 150);
-            _deckText[owner] = Ui.Text("DeckText", stage, "", 40, 1830, DeckY[owner] + 60, 80, 64);
-            _zones[owner] = Ui.Text("Zones", stage, "", 22, 1250, ManaY[owner] + 58, 400, 34, Ui.Gold, TextAlignmentOptions.Left);
+            Ui.Plate("DeckPlate", stage, 1744, DeckY[owner] + 97, 76, Ui.Gold);
+            _deckText[owner] = Ui.Number("DeckText", stage, "", 46, 1694, DeckY[owner] + 64, 100, 66, Ui.Pale);
+            Ui.Panel("ZonesPanel", stage, EffectSprites.Line, new Color(0, 0, 0, .7f), 1180, ManaY[owner] + 60, 540, 40);
+            _zones[owner] = Ui.Text("Zones", stage, "", 26, 1240, ManaY[owner] + 60, 420, 40, Ui.Gold);
         }
 
         public void Show(BattleSnapshot state, bool canAct, bool hasMoves)
         {
             var bright = BattleEngine.IsBright(state.Time);
+            _ambience.Night = !bright;
             if (Mathf.Approximately(_night.color.a, bright ? 1 : 0))
                 Tween.Alpha(_night, bright ? 0 : 1, .8f);
             _dial.sprite = _art[bright ? "Board/clock_day" : "Board/clock_night"];
@@ -111,7 +121,7 @@ namespace MythicalWars.Game
             _endTurn.interactable = canAct;
             _endTurnLabel.text = state.Phase == BattlePhase.Ended ? "Бой окончен" : state.Turn == 0 ? "Завершить ход" : "Ход соперника";
             _endTurnLabel.color = canAct && !hasMoves ? Ui.Green : Ui.Gold;
-            _endTurnGlow.Set(canAct && !hasMoves ? new Color(.85f, .7f, .4f, .55f) : (Color?)null);
+            _endTurnGlow.Set(canAct ? hasMoves ? new Color(1, .7f, .3f, .35f) : new Color(.45f, 1, .35f, .8f) : (Color?)null);
             _log.text = string.Join("\n", state.Journal);
         }
 
@@ -119,10 +129,19 @@ namespace MythicalWars.Game
         {
             for (var i = 0; i < BattleEngine.MaxMana; i++)
             {
+                var delay = Math.Abs(i - _shownMana[owner]) * .04f;
                 if (i >= _shownMana[owner] && i < player.Mana && !GameSettings.ReducedMotion)
-                    Tween.Scale(_mana[owner][i].rectTransform, 1.4f, 1, .35f, Ease.OutCubic, startDelay: (i - _shownMana[owner]) * .04f);
+                    Tween.Scale(_mana[owner][i].rectTransform, 1.5f, 1, .4f, Ease.OutCubic, startDelay: delay);
+                // A crystal lights up when it fills and flickers out when it is spent.
+                if (i >= _shownMana[owner] != i >= player.Mana)
+                {
+                    var light = _manaLight[owner][i];
+                    Tween.StopAll(light);
+                    light.color = i < player.Mana ? new Color(.45f, .75f, 1, .9f) : new Color(.7f, .85f, 1, .5f);
+                    Tween.Alpha(light, 0, .5f, Ease.OutQuad, startDelay: delay);
+                }
                 _mana[owner][i].sprite = _art[i < player.Mana ? "Board/mana_full" : "Board/mana_empty"];
-                _mana[owner][i].color = i < Math.Max(player.MaxMana, player.Mana) ? Color.white : new Color(1, 1, 1, .25f);
+                _mana[owner][i].color = i < Math.Max(player.MaxMana, player.Mana) ? Color.white : new Color(1, 1, 1, .3f);
             }
             _shownMana[owner] = player.Mana;
             _manaText[owner].text = player.Mana + "/" + player.MaxMana;

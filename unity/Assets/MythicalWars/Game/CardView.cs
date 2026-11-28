@@ -18,6 +18,7 @@ namespace MythicalWars.Game
         private Image _burn;
         private Image _costGem;
         private TextMeshProUGUI _cost;
+        private Material _burning;
         private Vector2? _place;
         private float _angle;
 
@@ -39,8 +40,8 @@ namespace MythicalWars.Game
             view._burn = Ui.Panel("Burn", rect, art["Board/panel"], new Color(1, .35f, .1f, .28f), 8 * scale, 8 * scale, width - 16 * scale, (Height - 16) * scale);
             view._burn.type = Image.Type.Sliced;
             view._burn.enabled = false;
-            view._costGem = Ui.Image("Cost", rect, art["Board/cost"], 2 * scale, 4 * scale, 40 * scale, 42 * scale);
-            view._cost = Ui.Text("CostValue", rect, "", 30 * scale, -8 * scale, 4 * scale, 60 * scale, 42 * scale);
+            view._costGem = Ui.Image("Cost", rect, art["Board/cost"], -7 * scale, -6 * scale, 58 * scale, 60 * scale);
+            view._cost = Ui.Number("CostValue", rect, "", 40 * scale, -18 * scale, -4 * scale, 80 * scale, 56 * scale);
             view._costGem.enabled = false;
             view._back = Ui.Image("Back", rect, art["Board/card_back"], 0, 0, width, Height * scale);
             view._back.enabled = false;
@@ -48,13 +49,12 @@ namespace MythicalWars.Game
             return view;
         }
 
-        // Null clears everything that is over the face.
+        // The price of a card in the hand is drawn large over the face. Null clears everything that is over the face.
         public void Show(CardSnapshot card)
         {
-            var changed = card != null && card.Cost != card.BaseCost;
-            _costGem.enabled = changed;
-            _cost.text = changed ? card.Cost.ToString() : "";
-            _cost.color = changed && card.Cost < card.BaseCost ? Ui.Green : Ui.Red;
+            _costGem.enabled = card != null;
+            _cost.text = card != null ? card.Cost.ToString() : "";
+            _cost.color = card == null || card.Cost == card.BaseCost ? Color.white : card.Cost < card.BaseCost ? Ui.Green : Ui.Red;
             _burn.enabled = card != null && card.Burns;
             if (card == null)
                 Glow(null);
@@ -97,6 +97,21 @@ namespace MythicalWars.Game
             Rect.anchoredPosition = position;
             if (!GameSettings.ReducedMotion)
                 Rect.localRotation = Quaternion.Slerp(Rect.localRotation, Quaternion.Euler(0, 0, lean), Mathf.Clamp01(12 * Time.deltaTime));
+        }
+
+        // The card burns away from below and is destroyed.
+        public void Burn(Color edge, float duration)
+        {
+            Show(null);
+            _burning = Fx.Burning(edge);
+            _face.material = _back.material = _burning;
+            Tween.Custom(this, 0f, 1f, duration, (view, share) => Fx.Burn(view._burning, share)).OnComplete(gameObject, Destroy);
+        }
+
+        private void OnDestroy()
+        {
+            if (_burning != null)
+                Destroy(_burning);
         }
 
         public static Sprite Face(BattleArt art, string cardId)

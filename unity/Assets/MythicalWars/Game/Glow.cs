@@ -11,7 +11,7 @@ namespace MythicalWars.Game
 
         public static Glow Create(string name, Transform parent, Sprite sprite, float x, float y, float width, float height)
         {
-            var image = Ui.Image(name, parent, sprite, x, y, width, height);
+            var image = Ui.Image(name, parent, sprite, x, y, width, height).Lit();
             var glow = image.gameObject.AddComponent<Glow>();
             glow._image = image;
             glow.Set(null);
@@ -32,7 +32,7 @@ namespace MythicalWars.Game
             if (GameSettings.ReducedMotion)
                 return;
             var color = _color;
-            color.a *= .8f + .2f * Mathf.Sin(Time.time * 4.5f);
+            color.a *= .72f + .28f * Mathf.Sin(Time.unscaledTime * 4.5f);
             _image.color = color;
         }
     }

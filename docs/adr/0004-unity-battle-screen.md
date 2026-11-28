@@ -26,3 +26,4 @@
 ## История
 
 - 2026-11-25, ADR 0005: шрифты — Cormorant SC и Alegreya Sans (LiberationSans — запасной), меню — `MainMenu` и `DeckScreen`, арты поля приглушены.
+- 2026-11-26, ADR 0006: холст — Screen Space Camera с постобработкой, цифры и эффекты — свои материалы.

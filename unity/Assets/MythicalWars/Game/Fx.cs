@@ -1,0 +1,56 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MythicalWars.Game
+{
+    // Materials of light and fire; the shaders come from the scene so that a build keeps them.
+    internal static class Fx
+    {
+        private static readonly int DissolveId = Shader.PropertyToID("_Dissolve");
+        private static readonly int EdgeColorId = Shader.PropertyToID("_EdgeColor");
+        private static readonly int SeedId = Shader.PropertyToID("_Seed");
+        private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
+
+        private static Shader _dissolve;
+
+        // Soft light: adds to the picture without blooming much.
+        public static Material Glow { get; private set; }
+
+        // Bright light: the bloom spreads it around.
+        public static Material Blaze { get; private set; }
+
+        public static void Use(Shader glow, Shader dissolve)
+        {
+            _dissolve = dissolve;
+            Glow = Light(glow, 1.15f);
+            Blaze = Light(glow, 2.4f);
+        }
+
+        private static Material Light(Shader shader, float intensity)
+        {
+            var material = new Material(shader) { hideFlags = HideFlags.DontSave };
+            material.SetFloat(IntensityId, intensity);
+            return material;
+        }
+
+        public static T Lit<T>(this T graphic, bool blaze = false) where T : Graphic
+        {
+            graphic.material = blaze ? Blaze : Glow;
+            return graphic;
+        }
+
+        // One material for each burning picture: its progress is its own.
+        public static Material Burning(Color edge)
+        {
+            var material = new Material(_dissolve) { hideFlags = HideFlags.DontSave };
+            material.SetColor(EdgeColorId, edge);
+            material.SetFloat(SeedId, Random.Range(0f, 50f));
+            return material;
+        }
+
+        public static void Burn(Material material, float share)
+        {
+            material.SetFloat(DissolveId, share);
+        }
+    }
+}

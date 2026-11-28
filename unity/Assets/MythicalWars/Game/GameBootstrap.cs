@@ -17,6 +17,8 @@ namespace MythicalWars.Game
         [SerializeField] private Font _titleFont;
         [SerializeField] private Font _textFont;
         [SerializeField] private Font _fallbackFont;
+        [SerializeField] private Shader _glowShader;
+        [SerializeField] private Shader _dissolveShader;
 
         private CardData _data;
         private RectTransform _stage;
@@ -29,6 +31,7 @@ namespace MythicalWars.Game
             Application.targetFrameRate = 60;
             PrimeTweenConfig.warnEndValueEqualsCurrent = false;
             PrimeTweenConfig.SetTweensCapacity(800);
+            Fx.Use(_glowShader, _dissolveShader);
             Ui.UseFonts(_titleFont, _textFont, _fallbackFont);
             Ui.FrameSprite = _art["Board/frame"];
             _data = CardData.Parse(_cardData.text);
@@ -121,7 +124,11 @@ namespace MythicalWars.Game
         private static RectTransform CreateStage()
         {
             var canvas = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            // The camera of the scene draws the canvas: its post-processing spreads the light of the effects.
+            var view = canvas.GetComponent<Canvas>();
+            view.renderMode = RenderMode.ScreenSpaceCamera;
+            view.worldCamera = Camera.main;
+            view.planeDistance = 10;
             var scaler = canvas.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(Ui.Width, Ui.Height);

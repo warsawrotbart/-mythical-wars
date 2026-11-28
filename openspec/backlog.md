@@ -47,3 +47,6 @@
 - [→ plan] `tools/check_static_site.py`: пропускать `.claude/worktrees` и `graphify-out`, иначе файл `.git` рабочего дерева агента — ложный FAIL — 2026-11-25, port-card-data R8
 - [→ plan] `AGENTS.md`, «Проверка»: `node_deck_battle_tests.cjs` в CI не запускается, хотя написано «те же шаги»; добавить шаг в `ci.yml` — 2026-11-25, port-card-data R9
 - [→ plan] `tools/export_unity_card_data.cjs` проверяет значения слабее, чем `CardData.Parse` (int, `null`, герои, количества): ошибку увидит только Unity — 2026-11-25, port-card-data R7
+- [→ триггер: решение D04] Стиль Unity после polish-battle-visuals (насыщенность и свечение `BattleLook.asset`, размер цифр и плашек, сила эффектов) принят агентом; приглушённые копии артов (`tools/export_unity_battle_art.py`) остались, цвет возвращает постобработка — перевыгружать ли арты, решает человек — 2026-11-26, polish-battle-visuals
+- [→ plan] Подсказка над полем (`BattleField.Toast`) плохо читается поверх карты и светлого поля: нужна подложка — 2026-11-26, polish-battle-visuals
+- [→ plan] Сгорание карты и гибель существа (шейдер `UI Dissolve`) в собранной игре глазами не сняты: шейдер в отчёте сборки есть, кадр — только начало боя — 2026-11-26, polish-battle-visuals

@@ -20,9 +20,9 @@ namespace MythicalWars.Game
         private const float HandLine = -Ui.Height + 330;
         private const float RowTop = -530;
 
-        private static readonly Color Playable = new Color(.85f, .7f, .4f, .8f);
-        private static readonly Color Selected = new Color(1, .95f, .82f, 1);
-        private static readonly Color Targeted = new Color(.8f, .17f, .1f, .95f);
+        private static readonly Color Playable = new Color(1, .74f, .32f, .85f);
+        private static readonly Color Selected = new Color(1, .96f, .8f, 1);
+        private static readonly Color Targeted = new Color(1, .2f, .1f, 1);
 
         private BattleEngine _engine;
         private BattleArt _art;
@@ -32,6 +32,7 @@ namespace MythicalWars.Game
         private BattleEffects _effects;
         private BattlePlayback _playback;
         private RectTransform _arrow;
+        private Camera _camera;
         private PauseMenu _pause;
         private CardView _preview;
         private Action _onAgain;
@@ -56,14 +57,20 @@ namespace MythicalWars.Game
             _onAgain = onAgain;
             _onMenu = onMenu;
             _stage = (RectTransform)transform;
+            _camera = _stage.GetComponentInParent<Canvas>().worldCamera;
             _field = new BattleField(_stage, art, EndTurn, Pause, ClickEmpty);
             _field.SetNight(!BattleEngine.IsBright(engine.State.Time));
             CreateBoardZones();
             var world = Layer("World");
             var board = Layer("Board");
             board.SetParent(world, false);
-            _arrow = Ui.Panel("Arrow", world, null, new Color(.8f, .24f, .14f, .85f), 0, 0, 10, 6).rectTransform;
+            // The line of the aim is bright at the pointer and fades to its start.
+            _arrow = Ui.Light("Arrow", world, EffectSprites.Shade, new Color(1, .3f, .14f, .95f), 0, 0, 10, 18, true).rectTransform;
             _arrow.pivot = new Vector2(0, .5f);
+            var head = Ui.Light("Head", _arrow, EffectSprites.Arrowhead, new Color(1, .4f, .2f), 0, 0, 56, 56, true).rectTransform;
+            head.anchorMin = head.anchorMax = new Vector2(0, .5f);
+            head.anchoredPosition = new Vector2(-6, 0);
+            head.localRotation = Quaternion.Euler(0, 0, 180);
             _arrow.gameObject.SetActive(false);
             var hand = Layer("Hand");
             _effects = new BattleEffects(Layer("Effects"), board);
@@ -169,16 +176,17 @@ namespace MythicalWars.Game
             var from = _selection.Origin.anchoredPosition;
             if (Mouse.current == null)
                 return;
-            var delta = ToStage(Mouse.current.position.ReadValue()) - from;
-            _arrow.anchoredPosition = from;
-            _arrow.sizeDelta = new Vector2(delta.magnitude, 8);
+            var to = ToStage(Mouse.current.position.ReadValue());
+            var delta = from - to;
+            _arrow.anchoredPosition = to;
+            _arrow.sizeDelta = new Vector2(delta.magnitude, GameSettings.ReducedMotion ? 18 : 18 + 4 * Mathf.Sin(Time.unscaledTime * 9));
             _arrow.localRotation = Quaternion.Euler(0, 0, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
         }
 
         // Screen point in the coordinates of anchored positions on the stage.
         private Vector2 ToStage(Vector2 screen)
         {
-            RectTransformUtility.ScreenPointToLocalPointInRectangle(_stage, screen, null, out var local);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_stage, screen, _camera, out var local);
             return local + new Vector2(Ui.Width / 2, -Ui.Height / 2);
         }
 
@@ -596,8 +604,7 @@ namespace MythicalWars.Game
 
         private void Blast(Vector2 at)
         {
-            _effects.Burst(at, BattleEffects.Might, 30, 620, 34);
-            _effects.Ring(at, BattleEffects.Harm, 420);
+            _effects.Blast(at + UnityEngine.Random.insideUnitCircle * 60, BattleEffects.Ember, 1.5f);
             _effects.Shake(16);
         }
 

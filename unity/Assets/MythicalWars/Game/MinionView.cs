@@ -9,8 +9,8 @@ namespace MythicalWars.Game
 {
     internal sealed class MinionView : MonoBehaviour
     {
-        public const float Width = 120;
-        public const float Height = 180;
+        public const float Width = 138;
+        public const float Height = 207;
 
         private Glow _glow;
         private Image _taunt;
@@ -19,8 +19,11 @@ namespace MythicalWars.Game
         private TextMeshProUGUI _attack;
         private TextMeshProUGUI _health;
         private TextMeshProUGUI _state;
+        private Image _stateBand;
         private Image _flash;
         private CanvasGroup _group;
+        private CanvasGroup _marks;
+        private Material _burning;
         private BattleArt _art;
         private Vector2 _home;
         private Vector2? _place;
@@ -45,14 +48,17 @@ namespace MythicalWars.Game
             view.Body = Ui.Rect("Body", rect, 0, 0, Width, Height);
             view._home = view.Body.anchoredPosition;
             view._group = view.Body.gameObject.AddComponent<CanvasGroup>();
-            view._taunt = Ui.Image("Taunt", view.Body, art["Board/armor"], -8, -4, 136, 172);
-            view._glow = MythicalWars.Game.Glow.Create("Glow", view.Body, art["Board/glow_oval"], -24, -14, 168, 194);
-            view._portrait = Ui.Image("Portrait", view.Body, art.Portrait(minion.CardId), 0, 8, 120, 143, true);
-            view._flash = Ui.Panel("Flash", view.Body, EffectSprites.Dot, Color.clear, -40, -20, 200, 200);
-            view._time = Ui.Image("Time", view.Body, null, -6, 0, 34, 34);
-            view._attack = Badge(view.Body, art["Board/attack"], -12, 126);
-            view._health = Badge(view.Body, art["Board/health"], 82, 126);
-            view._state = Ui.Text("State", view.Body, "", 16, -20, 64, 160, 60, Color.white);
+            view._taunt = Ui.Image("Taunt", view.Body, art["Board/armor"], -9, -5, 156, 198);
+            view._glow = MythicalWars.Game.Glow.Create("Glow", view.Body, art["Board/glow_oval"], -30, -18, 198, 228);
+            view._portrait = Ui.Image("Portrait", view.Body, art.Portrait(minion.CardId), 0, 9, 138, 164, true);
+            view._flash = Ui.Light("Flash", view.Body, EffectSprites.Dot, Color.clear, -51, -26, 240, 240);
+            var marks = Ui.Rect("Marks", view.Body, 0, 0, Width, Height);
+            view._marks = marks.gameObject.AddComponent<CanvasGroup>();
+            view._time = Ui.Image("Time", marks, null, -8, -2, 42, 42);
+            view._stateBand = Ui.Panel("StateBand", marks, EffectSprites.Line, new Color(0, 0, 0, .8f), -12, 104, 162, 30);
+            view._state = Ui.Text("State", marks, "", 19, -12, 104, 162, 30, Ui.Pale);
+            view._attack = Badge(marks, art["Board/attack"], 20, 174, Ui.Amber);
+            view._health = Badge(marks, art["Board/health"], 118, 174, Ui.Crimson);
             view.Pointer = rect.gameObject.AddComponent<PointerRelay>();
             return view;
         }
@@ -62,10 +68,10 @@ namespace MythicalWars.Game
             Change(_attack, _shown?.Attack, minion.Attack);
             Change(_health, _shown == null ? (int?)null : Mathf.Max(0, _shown.Health), Mathf.Max(0, minion.Health));
             if (_shown != null && !_shown.Frozen && minion.Frozen)
-                Flash(new Color(.5f, .85f, 1), .6f);
+                Flash(new Color(.4f, .8f, 1), .6f);
             _shown = minion;
             _attack.color = minion.Attack > minion.BaseAttack ? Ui.Green : minion.Attack < minion.BaseAttack ? Ui.Red : Color.white;
-            _health.color = minion.Health < minion.MaxHealth ? Ui.Wounded : minion.MaxHealth > minion.BaseHealth ? Ui.Green : Color.white;
+            _health.color = minion.Health < minion.MaxHealth ? Ui.Red : minion.MaxHealth > minion.BaseHealth ? Ui.Green : Color.white;
             _taunt.enabled = minion.Taunt;
             var tint = minion.Frozen ? new Color(.55f, .8f, 1f) : minion.Infected ? new Color(.74f, .9f, .66f) : Color.white;
             _portrait.color = new Color(tint.r, tint.g, tint.b, minion.Stealth ? .5f : 1f);
@@ -74,6 +80,7 @@ namespace MythicalWars.Game
                 _time.sprite = _art[minion.Affinity == TimeAffinity.Night ? "Board/moon" : "Board/sun"];
             _time.color = minion.Vulnerable ? new Color(1, .45f, .45f) : Color.white;
             _state.text = minion.Frozen ? "скована" : minion.Stealth ? "маскировка" : minion.Reborn ? "перерождение" : "";
+            _stateBand.enabled = _state.text != "";
         }
 
         private static void Change(TextMeshProUGUI label, int? before, int now)
@@ -82,7 +89,7 @@ namespace MythicalWars.Game
             if (before == null || before == now || GameSettings.ReducedMotion)
                 return;
             Tween.StopAll(label.rectTransform);
-            Tween.Scale(label.rectTransform, 1.5f, 1, .35f, Ease.OutCubic);
+            Tween.Scale(label.rectTransform, 1.7f, 1, .4f, Ease.OutCubic);
         }
 
         public void Glow(Color? color)
@@ -115,7 +122,7 @@ namespace MythicalWars.Game
         public void Appear()
         {
             Hide(false);
-            Flash(new Color(1, .9f, .75f), .3f);
+            Flash(new Color(1, .86f, .6f), .35f);
             if (GameSettings.ReducedMotion)
                 return;
             Body.localScale = Vector3.one * 1.3f;
@@ -126,7 +133,7 @@ namespace MythicalWars.Game
 
         public void Hurt()
         {
-            Flash(new Color(.7f, .1f, .06f), .4f);
+            Flash(new Color(1, .16f, .08f), .4f);
             if (!GameSettings.ReducedMotion)
                 Tween.ShakeLocalRotation(Body, new Vector3(0, 0, 7), .35f, 18);
         }
@@ -137,12 +144,25 @@ namespace MythicalWars.Game
                 Tween.PunchLocalPosition(Body, direction * 26, .3f, 2);
         }
 
+        // The marks go out, the picture burns away from below.
         public Sequence Die()
         {
-            Flash(new Color(.3f, .05f, .03f), Motion.Death);
+            Flash(new Color(1, .4f, .12f), Motion.Death * .7f);
             Glow(null);
-            var fade = Sequence.Create(Tween.Alpha(_group, 0, Motion.Death, Ease.InQuad));
-            return GameSettings.ReducedMotion ? fade : fade.Group(Tween.Scale(Body, .86f, Motion.Death, Ease.InQuad));
+            _taunt.enabled = false;
+            var fade = Sequence.Create(Tween.Alpha(_marks, 0, Motion.Death * .4f));
+            if (GameSettings.ReducedMotion)
+                return fade.Group(Tween.Alpha(_group, 0, Motion.Death, Ease.InQuad));
+            _burning = Fx.Burning(new Color(1, .42f, .1f));
+            _portrait.material = _burning;
+            return fade.Group(Tween.Custom(this, 0f, 1f, Motion.Death, (view, share) => Fx.Burn(view._burning, share)))
+                .Group(Tween.Scale(Body, .92f, Motion.Death, Ease.InQuad));
+        }
+
+        private void OnDestroy()
+        {
+            if (_burning != null)
+                Destroy(_burning);
         }
 
         // Moves the body, not the place in the row.
@@ -160,10 +180,12 @@ namespace MythicalWars.Game
             Hide(false);
         }
 
-        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float x, float y)
+        // The sign of the value shows from behind a dark plate, the number is on the plate.
+        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY, Color rim)
         {
-            Ui.Image("Badge", parent, sprite, x, y, 50, 48);
-            return Ui.Text("Value", parent, "", 32, x - 10, y, 70, 48);
+            Ui.Image("Badge", parent, sprite, centerX - 36, centerY - 35, 72, 70);
+            Ui.Plate("Plate", parent, centerX, centerY + 1, 46, rim);
+            return Ui.Number("Value", parent, "", 40, centerX - 45, centerY - 29, 90, 60);
         }
     }
 }

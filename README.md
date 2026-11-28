@@ -23,6 +23,7 @@ py -3 -m http.server 8000 --bind 127.0.0.1
 | Редактор карт v05 | [v05-dynamic.html](v05-dynamic.html) |
 | Документы и проверенные результаты | [docs/README.md](docs/README.md) |
 | Передача следующему чату | [WORK_CONTEXT.md](WORK_CONTEXT.md) |
+| Работа с Claude (правила, цикл фич) | [AGENTS.md](AGENTS.md), [docs/ai-pipeline.md](docs/ai-pipeline.md) |
 | Состояние репозитория и исторические ветки | [docs/REPOSITORY_STATUS.md](docs/REPOSITORY_STATUS.md) |
 
 2D-поле Battlefield v02 и отдельный 3D-прототип имеют разную степень готовности. Motion-прототип — лаборатория оценки анимаций, его настройки не становятся автоматически правилами игры.

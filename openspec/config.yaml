@@ -1,0 +1,11 @@
+schema: mw-cycle
+
+context: |
+  Mythical Wars - collectible card game. The vanilla JS web version (GitHub Pages) is the working game and the reference behavior; a Unity port is in progress (version, platforms and stack are fixed by ADRs in docs/adr when the project is created).
+  The battle engine battle-engine.js is pure and deterministic (seeded xorshift32 in state); card data source of truth is card-catalog.js generated from the card library sheet. Card numbers, texts, rarity, maxCopies and deck lists change only by a human decision.
+  Write artifact bodies in Russian. Keep OpenSpec headings in English (## Why, ### Requirement:, #### Scenario:, WHEN/THEN), every requirement uses SHALL or MUST.
+  Format rules and limits of each file live in the mw-cycle schema instructions; which optional files (specs, design) a change has is decided by the triggers in docs/ai-pipeline.md and listed in the proposal "Состав:" line.
+  Code rules, known traps and verification commands live in AGENTS.md; architectural decisions in docs/adr (index docs/adr/README.md). Reference ADRs instead of restating them.
+  Capability names are kebab-case and describe durable behavior: battle-rules, card-data, decks, collection, battle-saves, battle-replay, battle-presentation, battlefield-layout, battle-hud, card-rendering, card-editor, art-catalog, bot-opponent, unity-port.
+  Do not commit run screenshots except one or two key frames.
+  Work queue: openspec/plan.md. Leftovers and findings outside the current change go to openspec/backlog.md with an addressee marker (format inside). Divergences from the rules documents go to openspec/rules-divergences.md.

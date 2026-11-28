@@ -2,7 +2,7 @@
 
 Коллекционная карточная игра. Сейчас две части:
 - **веб-версия** — vanilla JS/CSS/Canvas без сборщика, публикуется на GitHub Pages; это рабочая игра и эталон поведения;
-- **Unity-порт** — в работе, проект ещё не создан. Версия, платформы, стек и место проекта в репозитории фиксируются ADR при создании (`docs/adr/`). До ADR ничего из этого не считать решённым.
+- **Unity-порт** — `unity/`: Unity 6000.3.26f1, URP, Windows. Играбельный бой против бота: данные карт, движок, меню и экран боя. Решения — `docs/adr/`; чего там нет, то не решено.
 
 ## Где что лежит
 
@@ -10,8 +10,11 @@
 - Данные карт — `card-catalog.js` (`MW_CANONICAL_CARDS`, стартовые колоды `MW_APPROVED_EXAMPLE_DECKS`), источник — таблица «Библиотека карт»; синхронизация — `tools/sync_approved_three_decks.cjs` из `tests/fixtures/approved_three_decks_2026-11-18.json`. `v05-library-seed.js`, `approved-test-content.js` — производные копии.
 - Колоды — `deck-model.js`; бой в UI — `deckgame.js`; повторы — `battle-replay.js`; сохранения партии — `battle-storage.js`; очередь событий для анимаций — `battle-presentation.js`, тайминги — `battle-motion-config.js`.
 - Шаблон карты — `v05/production/editor_manifest.json` (слои, слоты, палитры, правила текста), рендер — `battle-v05-card-bridge.js`. Раскладка поля 1920×1080 — `battlefield-v02/` (упакован, `tools/unpack_battlefield.py`).
-- Арты карт — `test-art/<ID>.webp`; каталог — `mw-test-art-catalog.js` → `mw-ready-art-v05S23.js` → `mw-necromancer-art.js`; реестры `*_ART_*REGISTRY*.json`, `*_MANIFEST_*.json`.
+- Арты карт — `test-art/<ID>.webp`; каталог — `mw-test-art-catalog.js` → `mw-ready-art-v05S23.js` → `mw-necromancer-art.js` → `mw-militia-art.js`; реестры `*_ART_*REGISTRY*.json`, `*_MANIFEST_*.json`.
+- Учебный бой Q010 — `mw-q010-data.js`, `mw-q010-training.js`. 3D-гавань (WebGL 1) — `arena-3d-v2.1H.js`, `arena-3d-harbor.js`, геометрия `arena-art/harbor-draft.mwmesh` (экспорт из Blender — `tools/export_harbor_arena.py`).
+- Замороженные снимки источников (библиотека r165, квестовые колоды r21, кампания r21) — `docs/integration-2026-11-19/sources/`, сверка — `T01`–`T04` там же.
 - Входы: `index.html` (игра, коллекция, колоды, бой), `v05-dynamic.html` (редактор карт). Порядок подключения скриптов — `index.html`.
+- Unity — код в `unity/Assets/MythicalWars/`: `Engine/` (сборка `MythicalWars.Engine`, без UnityEngine; данные карт — `Engine/Cards/`, вход `CardData.Parse`; движок боя — `Engine/Battle/`, вход `BattleEngine.Create`), `Game/` (`MythicalWars.Game`: VContainer, R3, UniTask, PrimeTween, Addressables, uGUI), экран боя — `Game/BattleScreen.cs`, запуск — `GameBootstrap` в сцене; `Tests/Engine/` (EditMode), арты `Art/`, данные `Data/card-data.json` (руками не править), сцена `Scenes/Boot.unity`; настройки URP — `unity/Assets/Settings/`, пакеты — `unity/Packages/manifest.json`.
 - Передача между сессиями — `WORK_CONTEXT.md` (текущее), `TASK_JOURNAL.md` (история). Отчёты — `docs/`, `docs/README.md` — индекс.
 - `docs/adr/` — принятые архитектурные решения, индекс `docs/adr/README.md`.
 - `openspec/` — OpenSpec: `changes/<id>/` — фичи в работе (схема `schemas/mw-cycle`), `changes/archive/` — закрытые, `specs/` — живые требования, `plan.md` — очередь, `backlog.md` — хвосты с адресатом, `rules-divergences.md` — расхождения с ТЗ и правилами. Цикл — `docs/ai-pipeline.md`.
@@ -45,9 +48,12 @@
 - `py -3 tools/unpack_battlefield.py --dest battlefield-v02`, затем `py -3 tools/check_static_site.py`, `py -3 tools/build_pages.py`, `py -3 tools/check_static_site.py --root _site`.
 - Браузер: `.claude/launch.json` → `mw-local` (http://127.0.0.1:8000/index.html; сначала распаковка поля). Только HTTP, не `file://`.
 
-Unity-порт (когда проект создан):
-- Компиляция без запуска Unity: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/claude/compile-check.ps1` (корень Unity-проекта находится сам — корень репозитория или подпапка первого уровня с `ProjectSettings/ProjectVersion.txt`; иначе `-UnityRoot <путь>` или `MW_UNITY_ROOT`). Нужны сгенерированные Unity `*.csproj` (в Editor выбран внешний редактор кода). Отдельные asmdef-сборки он берёт из `Library/ScriptAssemblies` — для них `recompile` в Editor.
-- Unity MCP — официальный, `unity mcp` по stdio (`.mcp.json`, сервер `unity-editor-mcp`); работает, только пока открыт Editor с этим проектом. После правок `recompile`, дождаться `completed` в `recompile_status`, затем `console`. Без MCP — `unity command <имя> --<параметр> <значение> --project-path <путь>`.
+Unity-порт:
+- Компиляция без запуска Unity: `powershell -NoProfile -ExecutionPolicy Bypass -File tools/claude/compile-check.ps1` — все сборки из `unity/Assets` в порядке ссылок; `-Project MythicalWars.Game` — одна сборка и те, на которые она ссылается (корень `unity/` находится сам, иначе `-UnityRoot <путь>` или `MW_UNITY_ROOT`). Нужны сгенерированные Unity `*.csproj` (в Editor выбран внешний редактор кода). Новая сборка или ссылка в asmdef — сначала `recompile` в Editor, иначе `*.csproj` старые.
+- Unity MCP — официальный, `unity mcp` по stdio (`.mcp.json`, сервер `unity-editor-mcp`); работает, только пока открыт Editor с этим проектом. Открыто несколько Editor — всегда `--project-path` на `unity/`, чужой проект не трогать. После правок `recompile`, дождаться `completed` в `recompile_status`, затем `console`. Без MCP — `unity command <имя> --<параметр> <значение> --project-path <путь>`.
+- Данные карт: после правки `card-catalog.js`, `approved-test-content.js`, `mw-q010-data.js`, `mw-q010-training.js` или токенов движка — `node tools/export_unity_card_data.cjs`, `node --test tests/unity_card_data.test.cjs` и EditMode-тесты (CI Unity не запускает); новая строка библиотеки — строка в `CardVocabulary.cs`, `Unknown` не заводить.
+- Движок боя: после правки `battle-engine.js` — `node tools/export_unity_battle_traces.cjs` и EditMode `BattleTraceTests` (каждый шаг 270 партий совпадает с JS); расхождение — `node tools/export_unity_battle_traces.cjs --state <партия> <шаг>` рядом с выводом теста.
+- Арты Unity: лица карт и портреты рисует веб — после правки карт `tools/export_unity_battle_art.py` (порядок в шапке файла), затем меню «Mythical Wars/Rebuild art».
 - Тесты: MCP `run_tests` (синхронно, узкий фильтр). Движок C# — EditMode-тесты, сверка с JS-эталоном (`docs/ai-pipeline.md`, риск «Паритет порта»).
 
 Общее:
@@ -72,11 +78,15 @@ Unity-порт (когда проект создан):
 - Изображения поля (`battlefield-v02/board_assets`, `clock_assets`, `hero`, `battlefield_layout_v02.json`) генерируются распаковкой и не коммитятся; без распаковки поле и статическая проверка ломаются.
 - Применённый CSS поля — стопка из ~10 файлов-переопределений с `!important`; координаты брать из `battlefield_layout_v02.json`, а не из CSS.
 - Проверка колоды в редакторе использует исходный `catalog`, бой — `battleCatalog` с локальными переопределениями: колода может быть валидной в редакторе и молча скрытой в бою (`renderBattleDeckOptions`). Отсутствующая стартовая колода не восстанавливается при `samples-seeded=true`.
-- Сохранение партии отклоняется при несовпадении `contentVersion` движка.
+- Сохранение партии принимается только с `contentVersion` из списка движка (`LEGACY_RULES`, `MILITIA_PREVIEW_RULES`, `CURRENT_RULES`), и старая партия доигрывается по старым правилам: ветки `legacyRules(s)` и сравнения с `CURRENT_RULES` — не мёртвый код.
+- Литерал `TOKENS` в `battle-engine.js` перекрыт по значениям, но задаёт порядок токенов (TKN-006 раньше TKN-005) в состоянии партии и контрольных суммах повторов: не удалять без сохранения порядка.
 - Шрифтов DejaVu Serif в `v05/production/fonts/` нет (только лицензия) — рендер падает на Georgia.
 - Синтетический `visibilitychange` — не проверка скрытой вкладки; частота rAF — не GPU FPS.
 - Номер v05.11/v05.16 в документах и интерфейсе не определяет текущий коммит: точный — `git rev-parse HEAD`.
 - При `core.autocrlf=true` (Windows) текстовые файлы в рабочей копии получают CRLF, и проверки SHA-256 (`editor_manifest.json`, защищённые ассеты) падают: 6 тестов `node --test` и `check_static_site.py` — «manifest modified», хотя в git файл верный (`git show HEAD:<путь> | sha256sum`). Это не регрессия; для зелёного локального прогона нужна копия с `core.autocrlf=false`.
+- Первое открытие `unity/` (без `Library`) показывает окна «URP Material upgrade» и «Importing scoped registries»; пока они открыты, `unity status` отвечает `starting`, а команды MCP — таймаутом. Закрыть окна в Editor.
+- Проект Unity по длинному пути (больше ~100 символов до `unity/`) упирается в предел Windows 260: шейдеры пакета URP не импортируются, `DirectoryNotFoundException` в консоли. Чистый клон для проверки — по короткому пути (`subst`).
+- Unity CLI 1.0 новее пакета `com.unity.pipeline` 0.8.0: каждый `unity status` пишет в консоль Editor ошибку «No command named 'editor status'». Это не ошибка проекта; перед проверкой консоли — `clear_console`, состояние — командой `editor_status`.
 - В PowerShell `bash` может оказаться WSL (`C:\Windows\system32\bash.exe`): скрипты `tools/claude/*.sh` запускать через инструмент Bash (Git Bash) или хуки.
 
 ## Git

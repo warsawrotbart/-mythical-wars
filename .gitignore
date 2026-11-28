@@ -32,6 +32,5 @@ Thumbs.db
 # AI pipeline (docs/ai-pipeline.md)
 graphify-out/
 .design-cache/
-obj/claude-compile-check*/
 .claude/settings.local.json
 .claude/worktrees/

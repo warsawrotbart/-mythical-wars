@@ -46,10 +46,7 @@
 - [→ plan] `battle-engine.js`: CHR-007 ночью без цели (`onMinionPlayed`) и CHR-015 без цели (`onWeaponPlayed`) бросают `TypeError` после оплаты; бот ночью с пустым полем соперника так разыгрывает CHR-007 — 2026-11-25, port-battle-engine
 - [→ plan] `examples/selfplay_24_matches_v2.1A.csv` записан старой версией (текущий JS повторяет 3 партии из 24): обновить или убрать, поправить риск «Паритет порта» в `docs/ai-pipeline.md` — 2026-11-25, port-battle-engine
 - [→ plan] `tools/sync_approved_three_decks.cjs` устарел: снимок 18.11 старше каталога r165 (NCR-027: 6 → 5, 60 текстов), скрипт падает; если снять его защиту, он вернёт старые тексты. Перевести на r165 или убрать; поправить «Где что лежит» в `AGENTS.md` и риск «Данные карт» в `docs/ai-pipeline.md` — 2026-11-25, port-card-data
-- [→ plan] Литерал `TOKENS` (`battle-engine.js:111-117`): значения перекрыты `approved-test-content.js`, но он задаёт порядок токенов (TKN-006 раньше TKN-005) в состоянии и контрольных суммах; удалять только с сохранением этого порядка — 2026-11-25, port-card-data
 - [→ триггер: решение автора правил] Виды существ «Мярцвяк» (CHR-013, NEU-005) рядом с «Нежыць» и «Нячысьцік» (CHR-027) рядом с «Нечысць»: опечатки библиотеки или разные виды; данные перенесены как есть — 2026-11-25, port-card-data
-- [→ plan] Колода Чернокнижника: проверка в редакторе по `catalog`, в бою — по `battleCatalog` с локальными переопределениями; невалидная колода молча скрывается, отсутствующая стартовая не восстанавливается при `samples-seeded=true`. Диагностика есть, исправления нет; данные пользователя не трогать — `deckgame.js` (`renderBattleDeckOptions`), WORK_CONTEXT.md «Диагностика Чернокнижника» — 2026-11-18
-- [→ plan] Шрифты DejaVu Serif отсутствуют (`v05/production/fonts/` — только лицензия), рендер карт падает на Georgia — `battle-v05-card-bridge.js:104` — 2026-11-19, разведка порта
 - [→ триггер: решение человека] Незавершённые правила в движке: частично поддержанные KNZ-037 и NEU-028 (`battle-engine.js:121-122`) — 2026-11-19, разведка порта
 - [→ plan] Этап 9 / T21–T24: финальная регрессия, вертикальный M1 с записью команд и seed, реальные браузеры, DPR, GPU — `docs/MW_Stage78_Report.md` — 2026-11-18
 - [→ триггер: решение D05] Целевые устройства и замеры производительности — `docs/MW_Stage78_Report.md` — 2026-11-18
@@ -57,10 +54,8 @@
 
 ## Харнес
 
-- [→ plan] Правило LF в корневом `.gitattributes` для веб-файлов с проверкой SHA-256 (`v05/production/editor_manifest.json` и файлы из тестов и реестров): при `core.autocrlf=true` в рабочей копии всегда красные 6 тестов и `check_static_site`; сначала `git ls-files --eol`, потом снять ловушку в `AGENTS.md` — 2026-11-25, create-unity-project R19
 - [→ plan] `tools/claude/commit-msg-check.sh`: плохое сообщение проходит хук внутри `if …; then`, цикла, за `sudo` и `env -u` — 2026-11-25, create-unity-project R18
 - [→ plan] `tools/check_static_site.py`: пропускать `.claude/worktrees` и `graphify-out`, иначе файл `.git` рабочего дерева агента — ложный FAIL — 2026-11-25, port-card-data R8
-- [→ plan] `AGENTS.md`, «Проверка»: `node_deck_battle_tests.cjs` в CI не запускается, хотя написано «те же шаги»; добавить шаг в `ci.yml` — 2026-11-25, port-card-data R9
 - [→ plan] `tools/export_unity_card_data.cjs` проверяет значения слабее, чем `CardData.Parse` (int, `null`, герои, количества): ошибку увидит только Unity — 2026-11-25, port-card-data R7
 - [→ триггер: решение D04] Стиль Unity после polish-battle-visuals (насыщенность и свечение `BattleLook.asset`, размер цифр и плашек, сила эффектов) принят агентом; приглушённые копии артов (`tools/export_unity_battle_art.py`) остались, цвет возвращает постобработка — перевыгружать ли арты, решает человек — 2026-11-26, polish-battle-visuals
 - [→ plan] Подсказка над полем (`BattleField.Toast`) плохо читается поверх карты и светлого поля: нужна подложка — 2026-11-26, polish-battle-visuals

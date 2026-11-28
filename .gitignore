@@ -7,11 +7,8 @@
 *service_account*.json
 *credentials*.json
 *secrets*.json
-.mw-v05-sync-audit/
-*.audit-private.json
 
 # Generated content
-_site/
 node_modules/
 __pycache__/
 *.pyc
@@ -19,15 +16,8 @@ __pycache__/
 Thumbs.db
 *.log
 *.zip
-!/template-archives/MW_Card_Templates_v05A_source.zip
 *.xlsx
 *.xls
-
-# Reconstructed from tracked battlefield-v02 source pack
-/battlefield-v02/battlefield_layout_v02.json
-/battlefield-v02/board_assets/
-/battlefield-v02/clock_assets/
-/battlefield-v02/hero/
 
 # AI pipeline (docs/ai-pipeline.md)
 graphify-out/

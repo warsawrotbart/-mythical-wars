@@ -12,8 +12,8 @@ head=$(git rev-parse HEAD 2>/dev/null) || exit 0
 hash_cmd="shasum"
 command -v shasum >/dev/null 2>&1 || hash_cmd="sha1sum"
 dirty=$( {
-  git diff HEAD -- '*.cs' '*.js'
-  git ls-files --others --exclude-standard -z -- '*.cs' '*.js' | xargs -0 cat 2>/dev/null
+  git diff HEAD -- '*.cs'
+  git ls-files --others --exclude-standard -z -- '*.cs' | xargs -0 cat 2>/dev/null
 } | $hash_cmd | cut -c1-40)
 stamp="$head $dirty"
 stamp_file="graphify-out/.stamp"

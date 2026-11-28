@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace MythicalWars.Engine.Tests
 {
-    // DeckRules must repeat deck-model.js word for word: tests/fixtures/unity_deck_rules.json is written by the web.
+    // DeckRules must repeat deck-model.js word for word: unity/TestData/unity_deck_rules.json is written by the web.
     public sealed class DeckRulesTests
     {
         private static readonly string[] Extra = { "Нейтральная", "" };
@@ -21,7 +21,7 @@ namespace MythicalWars.Engine.Tests
         public void Load()
         {
             _data = CardData.Parse(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/MythicalWars/Data/card-data.json").text);
-            _cases = JObject.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../../tests/fixtures/unity_deck_rules.json")));
+            _cases = JObject.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../TestData/unity_deck_rules.json")));
         }
 
         [Test]

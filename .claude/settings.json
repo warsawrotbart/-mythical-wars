@@ -1,16 +1,6 @@
 {
   "permissions": {
     "allow": [
-      "Bash(node --test:*)",
-      "PowerShell(node --test:*)",
-      "Bash(node tests/node_deck_battle_tests.cjs:*)",
-      "PowerShell(node tests/node_deck_battle_tests.cjs:*)",
-      "Bash(py -3 tools/check_static_site.py:*)",
-      "PowerShell(py -3 tools/check_static_site.py:*)",
-      "Bash(python tools/check_static_site.py:*)",
-      "Bash(py -3 tools/unpack_battlefield.py --dest battlefield-v02:*)",
-      "PowerShell(py -3 tools/unpack_battlefield.py --dest battlefield-v02:*)",
-      "Bash(python tools/unpack_battlefield.py --dest battlefield-v02:*)",
       "Bash(powershell -NoProfile -ExecutionPolicy Bypass -File tools/claude/compile-check.ps1:*)",
       "Bash(pwsh -NoProfile -File tools/claude/compile-check.ps1:*)",
       "PowerShell(powershell -NoProfile -ExecutionPolicy Bypass -File tools/claude/compile-check.ps1:*)",
@@ -73,12 +63,6 @@
       "mcp__unity-editor-mcp__wait_status"
     ],
     "deny": [
-      "Read(/_site/**)",
-      "Read(/assets-data.js)",
-      "Read(/warlock-card-art-v2.1I.js)",
-      "Read(/editor-default-assets-v2.1F.js)",
-      "Read(/battle-card-embedded-v2.1C.js)",
-      "Read(/figma-card-assets-v2.1E.js)",
       "Read(/**/Library/**)",
       "Read(/**/Temp/**)",
       "Read(/**/obj/**)",

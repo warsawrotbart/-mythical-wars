@@ -14,7 +14,7 @@ using UnityEngine;
 namespace MythicalWars.Engine.Tests
 {
     // A battle restored from its save must continue exactly as the web engine: every battle of
-    // tests/fixtures/unity_battle_traces.json is saved and restored after the start and after its steps (see Sampled),
+    // unity/TestData/unity_battle_traces.json is saved and restored after the start and after its steps (see Sampled),
     // and the restored engine plays the following steps with the recorded hashes.
     public sealed class BattleSaveTests
     {
@@ -31,7 +31,7 @@ namespace MythicalWars.Engine.Tests
         public void Load()
         {
             _data = CardData.Parse(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/MythicalWars/Data/card-data.json").text);
-            _battles = JArray.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../../tests/fixtures/unity_battle_traces.json")));
+            _battles = JArray.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../TestData/unity_battle_traces.json")));
         }
 
         [Test]

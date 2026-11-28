@@ -10,7 +10,7 @@ using UnityEngine;
 
 namespace MythicalWars.Engine.Tests
 {
-    // Every battle of tests/fixtures/unity_battle_traces.json must end each step in the same state as the web engine.
+    // Every battle of unity/TestData/unity_battle_traces.json must end each step in the same state as the web engine.
     public sealed class BattleTraceTests
     {
         private CardData _data;
@@ -20,7 +20,7 @@ namespace MythicalWars.Engine.Tests
         public void Load()
         {
             _data = CardData.Parse(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/MythicalWars/Data/card-data.json").text);
-            _battles = JArray.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../../tests/fixtures/unity_battle_traces.json")));
+            _battles = JArray.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../TestData/unity_battle_traces.json")));
         }
 
         // Recording steps for the screen must not change a battle.

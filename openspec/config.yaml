@@ -1,8 +1,8 @@
 schema: mw-cycle
 
 context: |
-  Mythical Wars - collectible card game. The vanilla JS web version (GitHub Pages) is the working game and the reference behavior; the Unity port lives in unity/ (Unity 6000.3, URP, Windows; decisions in docs/adr).
-  The battle engine battle-engine.js is pure and deterministic (seeded xorshift32 in state); card data source of truth is card-catalog.js generated from the card library sheet. Card numbers, texts, rarity, maxCopies and deck lists change only by a human decision.
+  Mythical Wars - collectible card game in Unity, unity/ (Unity 6000.3, URP, Windows; decisions in docs/adr). The JS web version it was ported from is removed (last in commit 4a0c664); its behavior is frozen in unity/TestData/.
+  The battle engine (Engine/Battle, no UnityEngine) is pure and deterministic (seeded xorshift32 in state); card data source of truth is unity/Assets/MythicalWars/Data/card-data.json. Card numbers, texts, rarity, maxCopies and deck lists change only by a human decision.
   Write artifact bodies in Russian. Keep OpenSpec headings in English (## Why, ### Requirement:, #### Scenario:, WHEN/THEN), every requirement uses SHALL or MUST.
   Format rules and limits of each file live in the mw-cycle schema instructions; which optional files (specs, design) a change has is decided by the triggers in docs/ai-pipeline.md and listed in the proposal "Состав:" line.
   Code rules, known traps and verification commands live in AGENTS.md; architectural decisions in docs/adr (index docs/adr/README.md). Reference ADRs instead of restating them.

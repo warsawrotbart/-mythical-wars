@@ -23,7 +23,7 @@
 
 ## Impact
 
-<!-- Модули веб-версии и Unity-порта. Файлы с file:line — в recon.md. -->
+<!-- Модули и сборки Unity. Файлы с file:line — в recon.md. -->
 
 ## Вопросы
 

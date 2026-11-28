@@ -66,6 +66,13 @@ namespace MythicalWars.Game
                 disabledSprite = art["Board/end_turn_off"]
             };
             _endTurn.onClick.AddListener(() => onEndTurn());
+            // Only the sound of a button: its look is the sprites and the label colour of the turn.
+            _endTurn.onClick.AddListener(() => Sound.Play(Sfx.Click));
+            endTurn.gameObject.AddComponent<PointerRelay>().Hovered = over =>
+            {
+                if (over && _endTurn.interactable)
+                    Sound.Play(Sfx.Hover);
+            };
             _endTurnLabel = Ui.Title("Label", endTurn.transform, "", 34, 66, 84, 156, 120);
             _endTurnLabel.characterSpacing = 0;
 
@@ -152,6 +159,13 @@ namespace MythicalWars.Game
         public void SetNight(bool night)
         {
             _night.color = new Color(1, 1, 1, night ? 1 : 0);
+        }
+
+        // A refused action: the reason and the sound of a refusal.
+        public void Refuse(string reason)
+        {
+            Toast(reason);
+            Sound.Play(Sfx.Denied);
         }
 
         public void Toast(string message)

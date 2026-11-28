@@ -21,6 +21,7 @@ namespace MythicalWars.Game
             _button = button;
             _label = label;
             _border = border;
+            button.onClick.AddListener(() => Sound.Play(Sfx.Click));
             OnDisable();
         }
 
@@ -36,8 +37,10 @@ namespace MythicalWars.Game
 
         public void OnPointerEnter(PointerEventData data)
         {
-            if (_button.interactable)
-                Paint(true);
+            if (!_button.interactable)
+                return;
+            Paint(true);
+            Sound.Play(Sfx.Hover);
         }
 
         public void OnPointerExit(PointerEventData data)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -11,9 +12,9 @@ namespace MythicalWars.Engine.Cards
     public sealed class CardData
     {
         private const string FormatName = "mythical-wars-card-data";
-        private const int FormatVersion = 1;
+        private const int FormatVersion = 2;
 
-        private static readonly string[] RootFields = { "format", "version", "cards", "tokens", "heroes", "decks" };
+        private static readonly string[] RootFields = { "format", "version", "cards", "tokens", "heroes", "decks", "quests" };
 
         private static readonly string[] CardFields =
         {
@@ -31,15 +32,25 @@ namespace MythicalWars.Engine.Cards
         private static readonly string[] NullableNumbers = { "costValue", "attack", "health", "durability" };
         private static readonly string[] HeroFields = { "classId", "id", "name", "health", "armor" };
         private static readonly string[] DeckFields = { "deckId", "name", "classId", "source", "counts" };
+        private static readonly string[] DeckAllowedFields = { "deckId", "name", "classId", "heroName", "questId", "source", "counts" };
+
+        private static readonly string[] QuestFields =
+        {
+            "questId", "hour", "timerMs", "opponentProfile", "heroProfiles", "playerDeckId", "enemyDeckId", "enemyHeroName",
+            "enemyClass", "enemyHealth", "enemyArmor"
+        };
+
+        private const int HoursPerDay = 24;
 
         private CardData(IReadOnlyList<CardDefinition> cards, IReadOnlyList<CardDefinition> tokens,
             IReadOnlyList<HeroDefinition> heroes, IReadOnlyList<DeckDefinition> decks,
-            IReadOnlyDictionary<string, CardDefinition> cardsById)
+            IReadOnlyList<QuestDefinition> quests, IReadOnlyDictionary<string, CardDefinition> cardsById)
         {
             Cards = cards;
             Tokens = tokens;
             Heroes = heroes;
             Decks = decks;
+            Quests = quests;
             CardsById = cardsById;
         }
 
@@ -47,6 +58,7 @@ namespace MythicalWars.Engine.Cards
         public IReadOnlyList<CardDefinition> Tokens { get; }
         public IReadOnlyList<HeroDefinition> Heroes { get; }
         public IReadOnlyList<DeckDefinition> Decks { get; }
+        public IReadOnlyList<QuestDefinition> Quests { get; }
         public IReadOnlyDictionary<string, CardDefinition> CardsById { get; }
 
         public static CardData Read(TextReader reader)
@@ -74,7 +86,12 @@ namespace MythicalWars.Engine.Cards
             var heroes = ReadSection(root, "heroes", (item, where) => ReadHero(item, where, classes));
             var deckIds = new HashSet<string>(StringComparer.Ordinal);
             var decks = ReadSection(root, "decks", (item, where) => ReadDeck(item, where, cardsById, deckIds));
-            return new CardData(cards, tokens, heroes, decks, new ReadOnlyDictionary<string, CardDefinition>(cardsById));
+            var decksById = new Dictionary<string, DeckDefinition>(StringComparer.Ordinal);
+            foreach (var deck in decks)
+                decksById.Add(deck.DeckId, deck);
+            var questIds = new HashSet<string>(StringComparer.Ordinal);
+            var quests = ReadSection(root, "quests", (item, where) => ReadQuest(item, where, decksById, questIds));
+            return new CardData(cards, tokens, heroes, decks, quests, new ReadOnlyDictionary<string, CardDefinition>(cardsById));
         }
 
         private static CardDefinition ReadCard(JObject item, string where, string[] required, HashSet<string> ids)
@@ -108,7 +125,7 @@ namespace MythicalWars.Engine.Cards
         private static DeckDefinition ReadDeck(JObject item, string where,
             IReadOnlyDictionary<string, CardDefinition> cards, HashSet<string> deckIds)
         {
-            CheckFields(item, where, DeckFields, DeckFields);
+            CheckFields(item, where, DeckFields, DeckAllowedFields);
             var deckId = Id(item, where, "deckId");
             CheckUnique(deckIds, where, "deckId", deckId);
             if (!(item["counts"] is JObject counts))
@@ -125,7 +142,35 @@ namespace MythicalWars.Engine.Cards
             }
             var classId = Text(item, where, "classId");
             return new DeckDefinition(deckId, Text(item, where, "name"), classId, Class(where, classId),
-                Text(item, where, "source"), entries.AsReadOnly());
+                Text(item, where, "source"), entries.AsReadOnly(), OptionalText(item, where, "heroName"),
+                OptionalText(item, where, "questId"));
+        }
+
+        private static QuestDefinition ReadQuest(JObject item, string where,
+            IReadOnlyDictionary<string, DeckDefinition> decks, HashSet<string> questIds)
+        {
+            CheckFields(item, where, QuestFields, QuestFields);
+            var questId = Id(item, where, "questId");
+            CheckUnique(questIds, where, "questId", questId);
+            var hour = Number(item, where, "hour");
+            if (hour >= HoursPerDay)
+                throw Error(where, "hour", $"integer from 0 to {HoursPerDay - 1} expected, found {hour}");
+            if (!(item["heroProfiles"] is JArray profiles) || profiles.Count != 2 ||
+                !profiles.All(profile => profile is JValue { Type: JTokenType.String } text && (string)text.Value != ""))
+                throw Error(where, "heroProfiles", $"two non-empty strings expected, found {Show(item["heroProfiles"])}");
+            var enemyClassId = Text(item, where, "enemyClass");
+            return new QuestDefinition(questId, hour, Number(item, where, "timerMs"), Text(item, where, "opponentProfile"),
+                Array.AsReadOnly(profiles.Select(profile => (string)profile).ToArray()),
+                Deck(item, where, "playerDeckId", decks), Deck(item, where, "enemyDeckId", decks),
+                Text(item, where, "enemyHeroName"), enemyClassId, Class(where, enemyClassId, "enemyClass"),
+                Number(item, where, "enemyHealth"), Number(item, where, "enemyArmor"));
+        }
+
+        private static DeckDefinition Deck(JObject item, string where, string name,
+            IReadOnlyDictionary<string, DeckDefinition> decks)
+        {
+            var deckId = Text(item, where, name);
+            return decks.TryGetValue(deckId, out var deck) ? deck : throw Error(where, name, $"unknown deck \"{deckId}\"");
         }
 
         private static IReadOnlyList<T> ReadSection<T>(JObject root, string section, Func<JObject, string, T> read)
@@ -159,11 +204,11 @@ namespace MythicalWars.Engine.Cards
                 throw Error(where, field, $"duplicate value \"{value}\"");
         }
 
-        private static CardClass Class(string where, string classId)
+        private static CardClass Class(string where, string classId, string field = "classId")
         {
             if (CardVocabulary.Classes.TryGetValue(classId, out var value))
                 return value;
-            throw Error(where, "classId", $"unknown value \"{classId}\"");
+            throw Error(where, field, $"unknown value \"{classId}\"");
         }
 
         private static string Text(JObject item, string where, string name)
@@ -171,6 +216,11 @@ namespace MythicalWars.Engine.Cards
             if (item[name] is JValue { Type: JTokenType.String } value)
                 return (string)value.Value;
             throw Error(where, name, $"string expected, found {Show(item[name])}");
+        }
+
+        private static string OptionalText(JObject item, string where, string name)
+        {
+            return item[name] == null ? null : Text(item, where, name);
         }
 
         private static string Id(JObject item, string where, string name)
@@ -228,12 +278,17 @@ namespace MythicalWars.Engine.Cards
             }
         }
 
+        // Quests are named quests[<questId>]: their IDs are short and may repeat deck or card IDs.
         private static string Label(JObject item, string place)
         {
+            var quest = place.StartsWith("quests", StringComparison.Ordinal);
             var idField = place.StartsWith("decks", StringComparison.Ordinal) ? "deckId"
                 : place.StartsWith("heroes", StringComparison.Ordinal) ? "classId"
+                : quest ? "questId"
                 : "cardId";
-            return item[idField] is JValue { Type: JTokenType.String } id && (string)id.Value != "" ? (string)id.Value : place;
+            if (!(item[idField] is JValue { Type: JTokenType.String } id) || (string)id.Value == "")
+                return place;
+            return quest ? $"quests[{(string)id.Value}]" : (string)id.Value;
         }
 
         private static string Show(JToken token)

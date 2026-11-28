@@ -1,6 +1,6 @@
 {
 "format":"mythical-wars-card-data",
-"version":1,
+"version":2,
 "cards":[
 {"cardId":"KNZ-001","name":"У СТРОЙ!","cardType":"spell","classId":"Воин","rarityId":"common","costType":"mana","costValue":0,"attack":null,"health":null,"durability":null,"timeAffinityId":"","creatureTypeId":"","subtype":"","ability":"Дайце выбранаму свайму Чалавеку +1 да атакі да канца ходу.","keywords":"Усиление атаки; Человек","schoolId":"Парадак","spellForm":"","maxCopies":2,"status":"Прототип","origin":"sheet"},
 {"cardId":"KNZ-002","name":"МАЛАДЫ ДРУЖЫННІК","cardType":"creature","classId":"Воин","rarityId":"common","costType":"mana","costValue":1,"attack":1,"health":2,"durability":null,"timeAffinityId":"Дзень","creatureTypeId":"Чалавек","subtype":"Дружына","ability":"","keywords":"","schoolId":"","spellForm":"","maxCopies":2,"status":"Прототип","origin":"sheet"},
@@ -192,7 +192,10 @@
 {"deckId":"sample-warrior","name":"Воин · пример из библиотеки","classId":"Воин","source":"Библиотека карт.xlsx / Колода — Воин","counts":{"KNZ-002":2,"KNZ-039":2,"KNZ-005":2,"KNZ-007":2,"KNZ-008":2,"KNZ-012":2,"KNZ-014":2,"KNZ-006":2,"KNZ-019":2,"KNZ-020":2,"KNZ-025":2,"KNZ-026":2,"KNZ-030":2,"NEU-033":2,"KNZ-035":1,"NEU-028":1}},
 {"deckId":"sample-warlock","name":"Чернокнижник · пример из библиотеки","classId":"Чернокнижник","source":"Библиотека карт.xlsx / Колода — Чернокнижник","counts":{"CHR-039":2,"NEU-026":2,"NEU-023":2,"CHR-001":2,"CHR-005":2,"CHR-029":2,"CHR-037":2,"CHR-040":2,"CHR-031":2,"CHR-041":2,"CHR-044":2,"CHR-032":2,"NEU-024":2,"CHR-034":2,"NEU-027":1,"CHR-045":1}},
 {"deckId":"sample-necro","name":"Некромант · Трызна","classId":"Некромант","source":"Библиотека карт.xlsx / Колода — Некромант","counts":{"NCR-001":1,"NCR-002":1,"NCR-003":1,"NCR-004":1,"NCR-005":1,"NCR-006":1,"NCR-007":1,"NCR-008":1,"NCR-009":1,"NCR-010":1,"NCR-011":1,"NCR-012":1,"NCR-013":1,"NCR-014":1,"NCR-015":1,"NEU-044":1,"NCR-017":1,"NCR-018":1,"NCR-019":1,"NCR-020":1,"NCR-021":1,"NCR-022":1,"NCR-023":1,"NCR-024":1,"NCR-025":1,"NCR-026":1,"NCR-027":1,"NCR-028":1,"NCR-029":1,"NCR-030":1}},
-{"deckId":"D_START_MILITIA","name":"Ополчение — старт","classId":"Воин","source":"Игровые колоды для квестов / Составы / Q010","counts":{"KNZ-004":2,"NEU-002":2,"NEU-003":2,"NEU-045":2,"KNZ-008":2,"KNZ-011":2,"NEU-011":2,"NEU-046":2,"KNZ-015":2,"KNZ-018":2,"NEU-006":2,"NEU-047":2,"KNZ-022":2,"NEU-048":2,"NEU-049":2}},
-{"deckId":"D_TRAINING_WARRIOR","name":"Воин — тренировочный лагерь","classId":"Воин","source":"Игровые колоды для квестов / Составы / Q010","counts":{"KNZ-001":2,"KNZ-002":2,"KNZ-003":2,"KNZ-004":2,"KNZ-005":1,"KNZ-007":2,"KNZ-008":2,"KNZ-039":2,"KNZ-012":2,"KNZ-013":2,"KNZ-014":2,"KNZ-015":2,"KNZ-016":1,"KNZ-019":2,"KNZ-021":2,"KNZ-025":2}}
+{"deckId":"D_START_MILITIA","name":"Ополчение — старт","classId":"Воин","heroName":"Свой персонаж","questId":"Q010","source":"Игровые колоды для квестов / Составы / Q010","counts":{"KNZ-004":2,"NEU-002":2,"NEU-003":2,"NEU-045":2,"KNZ-008":2,"KNZ-011":2,"NEU-011":2,"NEU-046":2,"KNZ-015":2,"KNZ-018":2,"NEU-006":2,"NEU-047":2,"KNZ-022":2,"NEU-048":2,"NEU-049":2}},
+{"deckId":"D_TRAINING_WARRIOR","name":"Воин — тренировочный лагерь","classId":"Воин","heroName":"Міраслаў, настаўнік дружыны","questId":"Q010","source":"Игровые колоды для квестов / Составы / Q010","counts":{"KNZ-001":2,"KNZ-002":2,"KNZ-003":2,"KNZ-004":2,"KNZ-005":1,"KNZ-007":2,"KNZ-008":2,"KNZ-039":2,"KNZ-012":2,"KNZ-013":2,"KNZ-014":2,"KNZ-015":2,"KNZ-016":1,"KNZ-019":2,"KNZ-021":2,"KNZ-025":2}}
+],
+"quests":[
+{"questId":"Q010","hour":8,"timerMs":0,"opponentProfile":"PROFILE-TRAINING-DEMO","heroProfiles":["campaign","campaign"],"playerDeckId":"D_START_MILITIA","enemyDeckId":"D_TRAINING_WARRIOR","enemyHeroName":"Міраслаў, настаўнік дружыны","enemyClass":"Воин","enemyHealth":30,"enemyArmor":0}
 ]
 }

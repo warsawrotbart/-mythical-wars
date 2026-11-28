@@ -1,0 +1,367 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MythicalWars.Engine.Cards;
+using MythicalWars.Engine.Saves;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MythicalWars.Game
+{
+    // The decks panel of the collection (deckgame.js:415-529): the list, a new deck and the open deck.
+    // A deck of the player is written at once after each change; a ready deck of the data is only looked at and copied.
+    internal sealed class DeckEditor
+    {
+        private const float X = 1370;
+        private const float Width = 490;
+        private const float RowStep = 88;
+        private const float RowHeight = 80;
+        private const float GroupHeight = 40;
+        private const float ListView = 736;
+        private const float LineStep = 46;
+        private const float LineHeight = 44;
+        private const float ContentsView = 450;
+        private const int MaxName = 60;
+        private const int MaxReasons = 4;
+        private const string NewName = "Новая колода";
+        private const string NoName = "Без названия";
+        private const string WriteFailed = "Не удалось сохранить колоду.";
+        private const string DeleteFailed = "Ошибка удаления из хранилища.";
+
+        // A new deck takes a class that has a hero in the data.
+        private static readonly (string ClassId, CardClass Class)[] NewClasses =
+        {
+            ("Воин", CardClass.Warrior),
+            ("Чернокнижник", CardClass.Warlock),
+            ("Некромант", CardClass.Necromancer)
+        };
+
+        private readonly RectTransform _stage;
+        private readonly BattleArt _art;
+        private readonly CardData _data;
+        private readonly SaveStore _store;
+        private readonly Action<string> _tell;
+        private readonly Action _onDeck;
+        private readonly Action _onCards;
+        private readonly RectTransform _panel;
+        private readonly List<Deck> _ready;
+        private readonly List<Deck> _own;
+        private Deck _open;
+        private TextMeshProUGUI _state;
+        private TextMeshProUGUI _verdict;
+        private TextMeshProUGUI _reasons;
+        private RectTransform _contents;
+        private RectTransform _lines;
+        private ListScroll _scroll;
+
+        // onDeck: a deck was opened or closed; onCards: the cards of the open deck changed.
+        public DeckEditor(RectTransform stage, BattleArt art, CardData data, SaveStore store, Action<string> tell, Action onDeck, Action onCards)
+        {
+            _stage = stage;
+            _art = art;
+            _data = data;
+            _store = store;
+            _tell = tell;
+            _onDeck = onDeck;
+            _onCards = onCards;
+            Ui.Window("Decks", stage, art["Board/panel"], 1350, 136, 530, 932);
+            _panel = Ui.Rect("Deck Panel", stage, 0, 0, Ui.Width, Ui.Height);
+            _ready = data.Decks.Select(deck => new Deck(deck, false)).ToList();
+            _own = store.LoadDecks().Select(deck => new Deck(deck, true)).ToList();
+            List();
+        }
+
+        // The class of the open deck of the player; null when none is open or the open one is a ready deck.
+        public string ClassId => _open != null && _open.Own ? _open.ClassId : null;
+
+        public int Copies(CardDefinition card)
+        {
+            if (ClassId == null)
+                return 0;
+            foreach (var entry in _open.Cards)
+                if (entry.CardId == card.CardId)
+                    return entry.Count;
+            return 0;
+        }
+
+        public bool Refused(CardDefinition card)
+        {
+            return ClassId != null && Refusal(card) != "";
+        }
+
+        // A card that cannot be added tells why, in the words of deck-model.js.
+        public void Add(CardDefinition card)
+        {
+            var refusal = Refusal(card);
+            if (refusal != "")
+                _tell(refusal);
+            else
+                Change(DeckRules.WithAdded(_open.Cards, card.CardId));
+        }
+
+        private string Refusal(CardDefinition card)
+        {
+            return DeckRules.AddRefusal(_open.ClassId, _open.Cards, card.CardId, _data);
+        }
+
+        private void ShowList()
+        {
+            List();
+            _onDeck();
+        }
+
+        private void List()
+        {
+            Ui.Clear(_panel);
+            _open = null;
+            Ui.Title("Title", _panel, "Колоды", 48, X, 150, Width, 70).alignment = TextAlignmentOptions.Left;
+            var window = Ui.Panel("Deck List", _panel, null, Color.clear, X, 232, Width, ListView, true);
+            window.gameObject.AddComponent<RectMask2D>();
+            SortOwn();
+            var height = 2 * GroupHeight + (_ready.Count + _own.Count) * RowStep;
+            var rows = Ui.Rect("Rows", window.transform, 0, 0, Width, height);
+            var y = 0f;
+            foreach (var (title, decks) in new[] { ("Готовые колоды", _ready), ("Свои колоды", _own) })
+            {
+                Ui.Text(title, rows, title, 26, 0, y, Width, GroupHeight, Ui.Gold, TextAlignmentOptions.Left);
+                y += GroupHeight;
+                foreach (var deck in decks)
+                {
+                    Row(rows, deck, y);
+                    y += RowStep;
+                }
+            }
+            window.gameObject.AddComponent<ListScroll>().Bind(rows, height - (RowStep - RowHeight), ListView, RowStep, 0);
+            Ui.Button("New", _panel, _art["Board/panel"], Ui.Dark, NewName, 34, X, 984, Width, 70, ChooseClass);
+        }
+
+        // By name, as the web list; equal names keep the order of the files, new decks after them.
+        private void SortOwn()
+        {
+            var sorted = DeckNames.Sorted(_own, deck => deck.Name);
+            _own.Clear();
+            _own.AddRange(sorted);
+        }
+
+        private void Row(RectTransform rows, Deck deck, float y)
+        {
+            var check = DeckRules.Check(deck.ClassId, deck.Cards, _data);
+            var button = Ui.Button(deck.DeckId, rows, _art["Board/panel"], Ui.Dark, "", 28, 0, y, Width, RowHeight, () => Open(deck));
+            Ui.Image("Hero", button.transform, HeroArt.Portrait(_art, deck.Class, false), 12, 10, 60, 60);
+            Plain(Ui.Text("Name", button.transform, deck.Name, 28, 86, 6, Width - 100, 40, Ui.Pale, TextAlignmentOptions.Left));
+            var state = deck.ClassId + " · " + check.Total + "/" + DeckRules.DeckSize;
+            Ui.Text("State", button.transform, check.Ok ? state : state + " · не готова", 22, 86, 46, Width - 100, 28, check.Ok ? Ui.Pale : Ui.Red,
+                TextAlignmentOptions.Left);
+        }
+
+        // A name is shown as typed: tags in it are not markup.
+        private static void Plain(TextMeshProUGUI label)
+        {
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            label.richText = false;
+        }
+
+        private void ChooseClass()
+        {
+            var shade = Ui.Panel("New Deck", _stage, null, new Color(0, 0, 0, .72f), 0, 0, Ui.Width, Ui.Height, true);
+            EscapeClose.Add(shade.gameObject, () => UnityEngine.Object.Destroy(shade.gameObject));
+            var window = Ui.Rect("Window", shade.transform, 0, 0, Ui.Width, Ui.Height);
+            Ui.Window("Panel", window, _art["Board/panel"], 610, 300, 700, 480);
+            Ui.Title("Title", window, "Класс новой колоды", 44, 650, 314, 620, 70);
+            for (var i = 0; i < NewClasses.Length; i++)
+            {
+                var item = NewClasses[i];
+                var button = Ui.Button(item.ClassId, window, _art["Board/panel"], Ui.Dark, item.ClassId, 36, 660, 400 + i * 100, 600, 84, () =>
+                {
+                    UnityEngine.Object.Destroy(shade.gameObject);
+                    Create(item.ClassId, item.Class);
+                });
+                Ui.Image("Hero", button.transform, HeroArt.Portrait(_art, item.Class, false), 12, 10, 64, 64);
+            }
+            Ui.Button("Cancel", window, _art["Board/panel"], Ui.Dark, "Отмена", 32, 810, 700, 300, 64,
+                () => UnityEngine.Object.Destroy(shade.gameObject));
+            Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
+        }
+
+        private void Create(string classId, CardClass cardClass)
+        {
+            var deck = new Deck(SaveStore.NewDeckId(), NewName, classId, cardClass, Array.Empty<DeckEntry>(), true, false);
+            _own.Add(deck);
+            Save(deck);
+            Open(deck);
+        }
+
+        private void Open(Deck deck)
+        {
+            Ui.Clear(_panel);
+            _open = deck;
+            if (deck.Own)
+            {
+                var field = Ui.Input("Name", _panel, X, 150, Width, 60, 28, NoName, MaxName);
+                field.SetTextWithoutNotify(deck.Name);
+                field.onEndEdit.AddListener(text => Rename(field, text));
+            }
+            else
+            {
+                Plain(Ui.Text("Name", _panel, deck.Name, 28, X, 150, Width, 60, Ui.Pale, TextAlignmentOptions.Left));
+            }
+            _state = Ui.Text("State", _panel, "", 26, X, 216, Width, 36, Ui.Pale, TextAlignmentOptions.Left);
+            _verdict = Ui.Text("Verdict", _panel, "", 28, X, 256, Width, 40, Ui.Green, TextAlignmentOptions.Left);
+            _reasons = Ui.Text("Reasons", _panel, "", 22, X, 298, Width, 128, Ui.Pale, TextAlignmentOptions.TopLeft);
+            _contents = Ui.Panel("Contents", _panel, null, Color.clear, X, 436, Width, ContentsView, true).rectTransform;
+            _contents.gameObject.AddComponent<RectMask2D>();
+            _scroll = _contents.gameObject.AddComponent<ListScroll>();
+            _lines = null;
+            if (deck.Own)
+            {
+                Ui.Button("Copy", _panel, _art["Board/panel"], Ui.Dark, "Копировать", 30, X, 900, 240, 64, () => Copy(deck));
+                Ui.Button("Delete", _panel, _art["Board/panel"], Ui.Dark, "Удалить", 30, X + 250, 900, 240, 64, () => Delete(deck));
+            }
+            else
+            {
+                Ui.Button("Copy", _panel, _art["Board/panel"], Ui.Dark, "Копировать в свои", 30, X, 900, Width, 64, () => Copy(deck));
+            }
+            Ui.Button("To List", _panel, _art["Board/panel"], Ui.Dark, "К списку колод", 34, X, 982, Width, 70, ShowList);
+            Refresh();
+            _onDeck();
+        }
+
+        private void Refresh()
+        {
+            var check = DeckRules.Check(_open.ClassId, _open.Cards, _data);
+            _state.text = _open.ClassId + " · " + check.Total + "/" + DeckRules.DeckSize;
+            _verdict.text = check.Ok ? "Колода соответствует проверяемым ограничениям" : "Колода ещё не готова";
+            _verdict.color = check.Ok ? Ui.Green : Ui.Red;
+            var lines = check.Errors.Take(MaxReasons).ToList();
+            if (check.Errors.Count > MaxReasons)
+                lines.Add("…и ещё " + (check.Errors.Count - MaxReasons));
+            // The web shows its warning under a ready deck only.
+            if (!_open.Own)
+                lines.AddRange(check.Warnings.Select(warning =>
+                    "<size=20><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Bronze) + ">" + warning + "</color></size>"));
+            _reasons.text = string.Join("\n", lines);
+            Contents();
+        }
+
+        // The cards of the open deck by cost and name; a card that is not in the data goes last.
+        private void Contents()
+        {
+            if (_lines != null)
+                UnityEngine.Object.Destroy(_lines.gameObject);
+            var entries = _open.Cards
+                .Select(entry => (Entry: entry, Card: _data.CardsById.TryGetValue(entry.CardId, out var card) ? card : null))
+                .OrderBy(item => item.Card == null)
+                .ThenBy(item => item.Card, DeckRules.Order)
+                .ThenBy(item => item.Entry.CardId, StringComparer.Ordinal)
+                .ToList();
+            _lines = Ui.Rect("Lines", _contents, 0, 0, Width, Math.Max(1, entries.Count) * LineStep);
+            if (entries.Count == 0)
+                Ui.Text("Empty", _lines, "Пока нет карт. Нажимайте на карты слева.", 22, 0, 0, Width, 88, Ui.Pale);
+            for (var i = 0; i < entries.Count; i++)
+                Line(entries[i].Entry, entries[i].Card, i * LineStep);
+            _scroll.Bind(_lines, entries.Count * LineStep - (LineStep - LineHeight), ContentsView, LineStep, _scroll.First);
+        }
+
+        private void Line(DeckEntry entry, CardDefinition card, float y)
+        {
+            var line = Ui.Panel(entry.CardId, _lines, _art["Board/panel"], Ui.Dark, 0, y, Width, LineHeight, true);
+            line.type = Image.Type.Sliced;
+            Ui.Number("Cost", line.transform, card?.CostValue?.ToString() ?? "—", 26, 4, 0, 52, LineHeight);
+            Ui.Text("Name", line.transform, card?.Name ?? "Карта отсутствует", 22, 62, 0, Width - 140, LineHeight, Ui.Pale, TextAlignmentOptions.Left)
+                .textWrappingMode = TextWrappingModes.NoWrap;
+            Ui.Text("Count", line.transform, "×" + entry.Count, 24, Width - 74, 0, 62, LineHeight, Ui.Gold, TextAlignmentOptions.Right);
+            var pointer = line.gameObject.AddComponent<PointerRelay>();
+            if (_open.Own)
+                pointer.Clicked = () => Change(DeckRules.WithRemoved(_open.Cards, entry.CardId));
+            else if (card != null)
+                pointer.Clicked = () => CardZoom.Show(_stage, _art, card);
+            if (card != null)
+                pointer.RightClicked = () => CardZoom.Show(_stage, _art, card);
+        }
+
+        private void Change(IReadOnlyList<DeckEntry> cards)
+        {
+            _open.Cards = cards;
+            Save(_open);
+            Refresh();
+            _onCards();
+        }
+
+        private void Rename(TMP_InputField field, string text)
+        {
+            var name = text.Trim();
+            if (name.Length == 0)
+                name = NoName;
+            field.SetTextWithoutNotify(name);
+            if (name == _open.Name)
+                return;
+            _open.Name = name;
+            Save(_open);
+        }
+
+        // A copy is a deck of the player with the same class and cards.
+        private void Copy(Deck deck)
+        {
+            var name = deck.Name + " · копия";
+            if (name.Length > MaxName)
+                name = name.Substring(0, MaxName);
+            var copy = new Deck(SaveStore.NewDeckId(), name, deck.ClassId, deck.Class, deck.Cards, true, false);
+            _own.Add(copy);
+            Save(copy);
+            Open(copy);
+        }
+
+        private void Delete(Deck deck)
+        {
+            MainMenu.Confirm(_stage, _art, $"Удалить колоду «{deck.Name}»? Это не удалит карты из библиотеки.", "Удалить", () =>
+            {
+                // A deck that was never written has no file: it only leaves the list.
+                if (deck.Written && !_store.DeleteDeck(deck.DeckId))
+                {
+                    _tell(DeleteFailed);
+                    return;
+                }
+                _own.Remove(deck);
+                ShowList();
+            });
+        }
+
+        // A failed write keeps the change on the screen; the next change writes the deck again.
+        private void Save(Deck deck)
+        {
+            if (_store.SaveDeck(deck.DeckId, deck.Name, deck.ClassId, deck.Cards) == null)
+                _tell(WriteFailed);
+            else
+                deck.Written = true;
+        }
+
+        private sealed class Deck
+        {
+            public Deck(string deckId, string name, string classId, CardClass cardClass, IReadOnlyList<DeckEntry> cards, bool own, bool written)
+            {
+                Written = written;
+                DeckId = deckId;
+                Name = name;
+                ClassId = classId;
+                Class = cardClass;
+                Cards = cards;
+                Own = own;
+            }
+
+            public Deck(DeckDefinition deck, bool own) : this(deck.DeckId, deck.Name, deck.ClassId, deck.Class, deck.Cards, own, true)
+            {
+            }
+
+            public string DeckId { get; }
+            public string Name { get; set; }
+            public string ClassId { get; }
+            public CardClass Class { get; }
+            public IReadOnlyList<DeckEntry> Cards { get; set; }
+            public bool Own { get; }
+
+            // Read from the disk or written at least once: it has a file to delete.
+            public bool Written { get; set; }
+        }
+    }
+}

@@ -1,0 +1,25 @@
+{
+    "name": "MythicalWars.Game.Tests",
+    "rootNamespace": "MythicalWars.Game.Tests",
+    "references": [
+        "MythicalWars.Game",
+        "MythicalWars.Engine",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

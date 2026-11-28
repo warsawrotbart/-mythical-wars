@@ -23,14 +23,16 @@ namespace MythicalWars.Engine.Tests
             _battles = JArray.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../../tests/fixtures/unity_battle_traces.json")));
         }
 
-        [Test]
-        public void EveryStepRepeatsTheWebEngine()
+        // Recording steps for the screen must not change a battle.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void EveryStepRepeatsTheWebEngine(bool recordsSteps)
         {
             var failures = new List<string>();
             var steps = 0;
             for (var i = 0; i < _battles.Count; i++)
             {
-                var failure = Replay((JObject)_battles[i], i, ref steps);
+                var failure = Replay((JObject)_battles[i], i, recordsSteps, ref steps);
                 if (failure != null)
                     failures.Add(failure);
             }
@@ -39,14 +41,16 @@ namespace MythicalWars.Engine.Tests
             Assert.That(steps, Is.EqualTo(_battles.Sum(battle => ((JArray)battle["steps"]).Count)));
         }
 
-        private string Replay(JObject battle, int index, ref int steps)
+        private string Replay(JObject battle, int index, bool recordsSteps, ref int steps)
         {
             var engine = BattleEngine.Create(_data, Deck(battle["decks"][0]), Deck(battle["decks"][1]), Options(battle["options"]));
             if (Hash(engine) != (string)battle["start"])
                 return $"battle {index}: start differs\n{BattleDescription.Of(engine)}";
+            engine.RecordsSteps = recordsSteps;
             var number = 0;
             foreach (var step in battle["steps"])
             {
+                engine.TakeSteps();
                 var type = (string)step[0];
                 var args = (JArray)step[2];
                 var (ok, reason) = Run(engine, type, (int)step[1], args);

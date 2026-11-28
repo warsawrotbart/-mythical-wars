@@ -11,7 +11,7 @@ Board, clock and hero pictures (needs the unpacked battlefield-v02):
 from __future__ import annotations
 import argparse, http.server, re
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 ART = ROOT / 'unity/Assets/MythicalWars/Art'
@@ -59,22 +59,71 @@ def glow(size, shape, inset: int, blur: int) -> Image.Image:
     return image
 
 
+def grade(image: Image.Image, saturation: float, light: float) -> Image.Image:
+    """The grim palette of the Unity version; the web art stays as it is."""
+    image = image.convert('RGBA')
+    alpha = image.getchannel('A')
+    color = ImageEnhance.Brightness(ImageEnhance.Color(image.convert('RGB')).enhance(saturation)).enhance(light)
+    color.putalpha(alpha)
+    return color
+
+
+def vignette(image: Image.Image, strength: float) -> Image.Image:
+    """Darkens the edges."""
+    size = image.size
+    mask = Image.new('L', (size[0] // 8, size[1] // 8), 0)
+    ImageDraw.Draw(mask).ellipse((mask.width * .02, -mask.height * .05, mask.width * .98, mask.height * 1.05), fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(22)).resize(size, Image.LANCZOS)
+    dark = ImageEnhance.Brightness(image).enhance(1 - strength)
+    return Image.composite(image, dark, mask)
+
+
+BRONZE, SHADE, LEATHER = (150, 118, 72, 255), (70, 54, 34, 255), (24, 20, 18, 255)
+
+
+def rhombus(draw: ImageDraw.ImageDraw, x: float, y: float, w: float, h: float, **kw):
+    draw.polygon([(x, y - h), (x + w, y), (x, y + h), (x - w, y)], **kw)
+
+
 def card_back() -> Image.Image:
+    """Dark leather, bronze lines and the sown-field rhombus."""
     image = Image.new('RGBA', (1024, 1536), (0, 0, 0, 0))
     draw = ImageDraw.Draw(image)
-    draw.rounded_rectangle((24, 24, 1000, 1512), 70, fill=(20, 34, 48, 255), outline=(176, 128, 62, 255), width=22)
-    draw.rounded_rectangle((74, 74, 950, 1462), 48, outline=(92, 70, 40, 255), width=8)
-    for radius in range(60, 460, 80):
-        draw.ellipse((512 - radius, 768 - radius, 512 + radius, 768 + radius), outline=(176, 128, 62, 255), width=10)
-    draw.polygon([(512, 430), (640, 768), (512, 1106), (384, 768)], fill=(120, 30, 40, 255), outline=(214, 170, 96, 255))
-    return image.resize((256, 384), Image.LANCZOS)
+    draw.rounded_rectangle((16, 16, 1008, 1520), 40, fill=LEATHER, outline=BRONZE, width=14)
+    draw.rounded_rectangle((64, 64, 960, 1472), 18, outline=SHADE, width=6)
+    draw.rounded_rectangle((88, 88, 936, 1448), 10, outline=(110, 86, 52, 255), width=5)
+    for y in (170, 1366):
+        for x in range(162, 900, 100):
+            rhombus(draw, x, y, 34, 34, outline=SHADE, width=6)
+    for side, width in ((1, 14), (.84, 5)):
+        rhombus(draw, 512, 768, 300 * side, 440 * side, outline=BRONZE if side == 1 else SHADE, width=width)
+    draw.line((362, 548, 662, 988), fill=(120, 94, 58, 255), width=9)
+    draw.line((662, 548, 362, 988), fill=(120, 94, 58, 255), width=9)
+    for x, y in ((512, 548), (512, 988), (362, 768), (662, 768)):
+        rhombus(draw, x, y, 38, 54, fill=(98, 26, 22, 255), outline=BRONZE, width=6)
+    return vignette(image, .35).resize((256, 384), Image.LANCZOS)
+
+
+def frame() -> Image.Image:
+    """Double line with notched corners, sliced and tinted in Unity."""
+    size, scale = 96, 4
+    image = Image.new('RGBA', (size * scale, size * scale), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    last = size * scale - 1
+    draw.rectangle((4, 4, last - 4, last - 4), outline=(255, 255, 255, 255), width=8)
+    draw.rectangle((24, 24, last - 24, last - 24), outline=(120, 120, 120, 255), width=4)
+    for x in (14, last - 14):
+        for y in (14, last - 14):
+            rhombus(draw, x, y, 26, 26, fill=LEATHER, outline=(255, 255, 255, 255), width=6)
+    return image.resize((size, size), Image.LANCZOS)
 
 
 def board():
     for name, source in {'field_day': 'ART-01_arena_day.webp', 'field_night': 'ART-02_arena_night.webp'}.items():
         path = ART / f'Board/{name}.jpg'
         path.parent.mkdir(parents=True, exist_ok=True)
-        Image.open(FIELD / 'board_assets' / source).convert('RGB').save(path, quality=92)
+        picture = grade(Image.open(FIELD / 'board_assets' / source), .5, .56 if 'day' in name else .72)
+        vignette(picture.convert('RGB'), .55).save(path, quality=92)
     for name, source in {
         'divider': 'board_assets/ART-04_arena_divider.png', 'mana_empty': 'board_assets/ART-13_mana_empty.png',
         'mana_full': 'board_assets/ART-13_mana_full.png', 'end_turn': 'board_assets/ART-18_end_turn_idle.png',
@@ -87,7 +136,8 @@ def board():
         'durability': 'hero/layers/weapon_durability.png', 'cost': 'hero/layers/power_cost.png',
         'weapon_frame': 'hero/layers/weapon_frame.png', 'power_frame': 'hero/layers/power_frame_day.png',
     }.items():
-        save(Image.open(FIELD / source), f'Board/{name}.png', palette=False)
+        saturation, light = (.4, .62) if name.startswith('end_turn') else (.6, .72) if name == 'health' else (.7, .85)
+        save(grade(Image.open(FIELD / source), saturation, light), f'Board/{name}.png', palette=False)
     for name, source, focus in (
         ('warrior_day', HEROES / 'warrior_day_test.webp', .1), ('warrior_night', HEROES / 'warrior_night_test.webp', .1),
         ('warlock', HEROES / 'warlock_keeper_test.webp', .1), ('necromancer', HEROES / 'necro_portrait_test_v01.png', .1),
@@ -108,8 +158,14 @@ def board():
     save(glow((256, 256), 'oval', 24, 10), 'Board/glow_round.png', palette=False)
     save(card_back(), 'Board/card_back.png')
     save(disc(Image.new('RGBA', (256, 256), (255, 255, 255, 255)), 256), 'Board/disc.png', palette=False)
+    for name, source in {'necromancer': HEROES / 'necro_portrait_test_v01.png', 'rider': ROOT / 'test-art/CHR-028.webp',
+                         'prince': ROOT / 'test-art/NCR-014.webp'}.items():
+        path = ART / f'Menu/{name}.jpg'
+        path.parent.mkdir(parents=True, exist_ok=True)
+        grade(ImageOps.fit(Image.open(source), (1080, 1080), Image.LANCZOS, centering=(.5, .15)), .75, .85).convert('RGB').save(path, quality=90)
+    save(frame(), 'Board/frame.png', palette=False)
     panel = Image.new('RGBA', (96, 96), (0, 0, 0, 0))
-    ImageDraw.Draw(panel).rounded_rectangle((2, 2, 93, 93), 20, fill=(255, 255, 255, 255))
+    ImageDraw.Draw(panel).rounded_rectangle((1, 1, 94, 94), 4, fill=(255, 255, 255, 255))
     save(panel, 'Board/panel.png', palette=False)
 
 

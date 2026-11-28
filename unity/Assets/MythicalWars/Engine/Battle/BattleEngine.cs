@@ -244,6 +244,7 @@ namespace MythicalWars.Engine.Battle
             if (player.HandList.Count >= MaxHand)
                 return Discard(owner, card.CardId, "overflow", source);
             player.HandList.Add(card);
+            RecordHidden(BattleStepKind.Draw, owner, card.Uid, card.CardId, source);
             return true;
         }
 
@@ -253,10 +254,11 @@ namespace MythicalWars.Engine.Battle
         }
 
         // A discard is never a death: no graveyard entry, corpse or deathrattle.
-        private bool Discard(int owner, string cardId, string reason, string source)
+        private bool Discard(int owner, string cardId, string reason, string source, string uid = null)
         {
             P(owner).DiscardedList.Add(new DiscardedCard { CardId = cardId, Reason = reason, Source = source });
             Log(reason == "overflow" ? "Переполнение руки: карта сброшена." : "Карта сброшена: " + reason + ".");
+            RecordHidden(BattleStepKind.Discard, owner, uid, cardId, source);
             return false;
         }
 
@@ -266,6 +268,7 @@ namespace MythicalWars.Engine.Battle
             if (player.DeckList.Count == 0)
             {
                 player.Fatigue++;
+                Record(BattleStepKind.Fatigue, owner, amount: player.Fatigue);
                 DamageHero(owner, player.Fatigue);
                 Log("Усталость: " + player.Fatigue + " урона.");
                 return;
@@ -385,6 +388,7 @@ namespace MythicalWars.Engine.Battle
                 minion.Ready = true;
                 minion.Attacked = false;
             }
+            Record(BattleStepKind.Turn, owner);
             // Pending rituals and temporary effects resolve before mana and draw.
             Resolve(() => OnStartTurn(owner));
             if (_s.Phase == BattlePhase.Ended)
@@ -413,6 +417,7 @@ namespace MythicalWars.Engine.Battle
                     SyncAuras();
                     RemoveDead();
                 });
+                Record(BattleStepKind.Clock, owner, amount: _s.Time);
                 if (_s.Phase == BattlePhase.Battle)
                     StartTurn(Other(owner));
             }
@@ -423,13 +428,10 @@ namespace MythicalWars.Engine.Battle
         {
             var player = P(owner);
             var before = player.HandList.Count;
-            var kept = new List<HandCard>();
-            foreach (var card in player.HandList)
-                if (!Burns(owner, card))
-                    kept.Add(card);
-            player.HandList = kept;
-            if (before != kept.Count)
-                Log("Падпал: сброшено " + (before - kept.Count) + " карт.");
+            foreach (var card in player.HandList.ToList())
+                Burn(owner, card);
+            if (before != player.HandList.Count)
+                Log("Падпал: сброшено " + (before - player.HandList.Count) + " карт.");
             foreach (var side in _s.PlayerList)
                 foreach (var minion in side.BoardList)
                 {
@@ -447,16 +449,16 @@ namespace MythicalWars.Engine.Battle
             RemoveDead();
         }
 
-        private bool Burns(int owner, HandCard card)
+        private void Burn(int owner, HandCard card)
         {
             if (card.BurnTurnsLeft == null || card.BurnStartedAt >= _s.Turns)
-                return false;
+                return;
             card.BurnTurnsLeft--;
             if (card.BurnTurnsLeft > 0)
-                return false;
-            Discard(owner, card.CardId, "burn", "hand");
+                return;
+            P(owner).HandList.Remove(card);
+            Discard(owner, card.CardId, "burn", "hand", card.Uid);
             Log("Падпал: " + Side(owner, CardName(card.CardId), "Карта соперника") + " сгорела в руке " + Whose(owner) + ".");
-            return true;
         }
 
         private void IgniteHands()

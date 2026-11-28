@@ -329,10 +329,13 @@ namespace MythicalWars.Engine.Battle
                     ResolveChoices(owner, _s.Card(played.CardId), choices);
                     break;
                 case "NEU-028":
-                    foreach (var (side, minion) in AllMinions(other => other.Uid != played.Uid))
-                        DamageMinion(side, minion.Uid, 5, true);
-                    DamageHero(0, 5);
-                    DamageHero(1, 5);
+                    Together(() =>
+                    {
+                        foreach (var (side, minion) in AllMinions(other => other.Uid != played.Uid))
+                            DamageMinion(side, minion.Uid, 5, true);
+                        DamageHero(0, 5);
+                        DamageHero(1, 5);
+                    });
                     RemoveDead();
                     IgniteHands();
                     RemoveDead();
@@ -481,14 +484,20 @@ namespace MythicalWars.Engine.Battle
                             AddTimed(minion, TimedKind.Attack, 1, owner);
                     break;
                 case "NEU-043":
-                    foreach (var (side, minion) in AllMinions())
-                        DamageMinion(side, minion.Uid, minion.IsHuman ? 10 : 5, true);
+                    Together(() =>
+                    {
+                        foreach (var (side, minion) in AllMinions())
+                            DamageMinion(side, minion.Uid, minion.IsHuman ? 10 : 5, true);
+                    });
                     RemoveDead();
                     break;
                 case "NEU-044":
                     var targets = AllMinions(other => other.Uid != played.Uid);
-                    foreach (var (side, minion) in targets)
-                        DamageMinion(side, minion.Uid, 3, true);
+                    Together(() =>
+                    {
+                        foreach (var (side, minion) in targets)
+                            DamageMinion(side, minion.Uid, 3, true);
+                    });
                     var dead = targets.Count(entry => entry.Minion.Health <= 0);
                     RemoveDead();
                     if (dead > 0)

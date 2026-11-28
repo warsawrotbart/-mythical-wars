@@ -1,0 +1,39 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MythicalWars.Game
+{
+    // A highlight that breathes while it is on.
+    internal sealed class Glow : MonoBehaviour
+    {
+        private Image _image;
+        private Color _color;
+
+        public static Glow Create(string name, Transform parent, Sprite sprite, float x, float y, float width, float height)
+        {
+            var image = Ui.Image(name, parent, sprite, x, y, width, height);
+            var glow = image.gameObject.AddComponent<Glow>();
+            glow._image = image;
+            glow.Set(null);
+            return glow;
+        }
+
+        public void Set(Color? color)
+        {
+            enabled = _image.enabled = color != null;
+            if (color == null)
+                return;
+            _color = color.Value;
+            _image.color = _color;
+        }
+
+        private void Update()
+        {
+            if (GameSettings.ReducedMotion)
+                return;
+            var color = _color;
+            color.a *= .8f + .2f * Mathf.Sin(Time.time * 4.5f);
+            _image.color = color;
+        }
+    }
+}

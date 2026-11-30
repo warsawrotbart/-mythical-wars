@@ -40,6 +40,7 @@ function render(doc,art,crop,sourceRim){
   g.fillStyle=shade;g.fillRect(0,0,WIDTH,HEIGHT);g.restore();
   if(sourceRim){
     g.save();g.globalAlpha=.48;
+    g.beginPath();g.ellipse(cx,cy,rx+9,ry+9,0,0,Math.PI*2);g.clip();
     g.drawImage(sourceRim,144,60,736,690,8,4,240,292);
     g.restore();
   }

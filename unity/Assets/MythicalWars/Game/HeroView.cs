@@ -53,18 +53,16 @@ namespace MythicalWars.Game
         private void CreateHero(RectTransform rect)
         {
             _glow = MythicalWars.Game.Glow.Create("Glow", rect, _art["Board/glow_round"], 172, 0, 232, 232);
-            _portrait = Ui.Image("Portrait", rect, null, 211, 38, 154, 154, true);
+            _portrait = FramedArt("Portrait", rect, 213, 47, 148, out var pointer);
             Ui.Image("Frame", rect, _art["Board/hero_frame"], 182, 10, 211, 211);
             _flash = Ui.Light("Flash", rect, EffectSprites.Dot, Color.clear, 138, -34, 300, 300);
             Ui.Image("Heart", rect, _art["Board/health"], 176, 148, 88, 84);
-            Ui.Plate("HeartPlate", rect, 220, 191, 54, Ui.Crimson);
             _health = Ui.Number("Health", rect, "", 46, 170, 158, 100, 66);
             var armor = Ui.Rect("Armor", rect, 314, 150, 70, 90);
             _armor = armor.gameObject;
             Ui.Image("Shield", armor, _art["Board/armor"], 0, 0, 70, 88);
-            Ui.Plate("ArmorPlate", armor, 35, 42, 48, Ui.Steel);
             _armorValue = Ui.Number("ArmorValue", armor, "", 40, -10, 11, 90, 60);
-            Pointer = _portrait.gameObject.AddComponent<PointerRelay>();
+            Pointer = pointer;
         }
 
         private void CreateWeapon(RectTransform rect)
@@ -77,10 +75,8 @@ namespace MythicalWars.Game
             _weaponArt.raycastTarget = false;
             Ui.Image("Frame", group, _art["Board/weapon_frame"], 0, 0, 125, 125);
             Ui.Image("Attack", group, _art["Board/attack"], -16, 80, 62, 60);
-            Ui.Plate("AttackPlate", group, 15, 111, 40, Ui.Amber);
             _weaponAttack = Ui.Number("AttackValue", group, "", 34, -25, 86, 80, 50);
             Ui.Image("Durability", group, _art["Board/durability"], 84, 78, 50, 64);
-            Ui.Plate("DurabilityPlate", group, 109, 111, 40, Ui.Steel);
             _weaponDurability = Ui.Number("DurabilityValue", group, "", 34, 69, 86, 80, 50);
             WeaponPointer = mask.gameObject.AddComponent<PointerRelay>();
         }
@@ -88,11 +84,19 @@ namespace MythicalWars.Game
         private void CreatePower(RectTransform rect)
         {
             _powerGlow = MythicalWars.Game.Glow.Create("PowerGlow", rect, _art["Board/glow_round"], 380, 51, 152, 152);
-            _powerArt = Ui.Image("PowerArt", rect, null, 408, 79, 96, 96, true);
+            _powerArt = FramedArt("PowerArt", rect, 409, 85, 94, out var pointer);
             Ui.Image("PowerFrame", rect, _art["Board/power_frame"], 389, 60, 134, 134);
             Ui.Image("PowerCost", rect, _art["Board/cost"], 427, 20, 58, 60);
             _powerCost = Ui.Number("PowerCostValue", rect, "", 38, 416, 22, 80, 56);
-            PowerPointer = _powerArt.gameObject.AddComponent<PointerRelay>();
+            PowerPointer = pointer;
+        }
+
+        private Image FramedArt(string name, Transform parent, float x, float y, float size, out PointerRelay pointer)
+        {
+            var aperture = Ui.Image(name + "Mask", parent, _art["Board/disc"], x, y, size, size, true);
+            aperture.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            pointer = aperture.gameObject.AddComponent<PointerRelay>();
+            return Ui.Image(name, aperture.transform, null, 0, 0, size, size);
         }
 
         public Vector2 PowerAt => Rect.anchoredPosition + new Vector2(168, -5);

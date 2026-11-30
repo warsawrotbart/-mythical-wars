@@ -57,8 +57,8 @@ namespace MythicalWars.Game
             view._time = Ui.Image("Time", marks, null, -8, -2, 42, 42);
             view._stateBand = Ui.Panel("StateBand", marks, EffectSprites.Line, new Color(0, 0, 0, .8f), -12, 104, 162, 30);
             view._state = Ui.Text("State", marks, "", 19, -12, 104, 162, 30, Ui.Pale);
-            view._attack = Badge(marks, art["Board/attack"], 20, 174, Ui.Amber);
-            view._health = Badge(marks, art["Board/health"], 118, 174, Ui.Crimson);
+            view._attack = Badge(marks, art["Board/attack"], 20, 174);
+            view._health = Badge(marks, art["Board/health"], 118, 174);
             view.Pointer = rect.gameObject.AddComponent<PointerRelay>();
             return view;
         }
@@ -180,11 +180,10 @@ namespace MythicalWars.Game
             Hide(false);
         }
 
-        // The sign of the value shows from behind a dark plate, the number is on the plate.
-        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY, Color rim)
+        // Draw the current value directly over its icon.
+        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY)
         {
             Ui.Image("Badge", parent, sprite, centerX - 36, centerY - 35, 72, 70);
-            Ui.Plate("Plate", parent, centerX, centerY + 1, 46, rim);
             return Ui.Number("Value", parent, "", 40, centerX - 45, centerY - 29, 90, 60);
         }
     }

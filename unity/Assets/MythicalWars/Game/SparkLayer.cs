@@ -12,14 +12,17 @@ namespace MythicalWars.Game
 
         private readonly List<Spark> _sparks = new List<Spark>();
         private Texture _texture;
+        private bool _unscaled;
 
         public override Texture mainTexture => _texture;
 
-        public static SparkLayer Create(Transform parent, bool smoke = false)
+        // Unscaled sparks belong to the interface: the pace of the battle and the pause do not change them.
+        public static SparkLayer Create(Transform parent, bool smoke = false, bool unscaled = false)
         {
             var layer = Ui.Rect(smoke ? "Smoke" : "Sparks", parent, 0, 0, Ui.Width, Ui.Height).gameObject.AddComponent<SparkLayer>();
             layer.raycastTarget = false;
             layer._texture = (smoke ? EffectSprites.Smoke : EffectSprites.Dot).texture;
+            layer._unscaled = unscaled;
             if (!smoke)
                 layer.Lit(true);
             return layer;
@@ -52,7 +55,7 @@ namespace MythicalWars.Game
         {
             if (_sparks.Count == 0)
                 return;
-            var delta = Time.deltaTime;
+            var delta = _unscaled ? Time.unscaledDeltaTime : Time.deltaTime;
             for (var i = _sparks.Count - 1; i >= 0; i--)
             {
                 var spark = _sparks[i];

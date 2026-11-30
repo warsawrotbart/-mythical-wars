@@ -9,7 +9,7 @@ namespace MythicalWars.Game
         private const float ButtonX = 710;
         private const float ButtonWidth = 500;
 
-        public static PauseMenu Open(RectTransform stage, BattleArt art, Action onRestart, Action onMenu)
+        public static PauseMenu Open(RectTransform stage, BattleArt art, Action onRestart, Action onExit, BattleExit exit)
         {
             var shade = Ui.Panel("Pause", stage, null, new Color(0, 0, 0, .72f), 0, 0, Ui.Width, Ui.Height, true);
             var menu = shade.gameObject.AddComponent<PauseMenu>();
@@ -20,7 +20,7 @@ namespace MythicalWars.Game
             Ui.Button("Resume", window, art["Board/panel"], Ui.Chosen, "Продолжить", 42, ButtonX, 260, ButtonWidth, 96, menu.Close);
             SettingsPanel.Create(window, art, ButtonX, 390, ButtonWidth);
             Ui.Button("Restart", window, art["Board/panel"], Ui.Dark, "Начать заново", 40, ButtonX, 750, ButtonWidth, 96, onRestart);
-            Ui.Button("Menu", window, art["Board/panel"], Ui.Dark, "Выйти в меню", 40, ButtonX, 866, ButtonWidth, 96, onMenu);
+            Ui.Button("Exit", window, art["Board/panel"], Ui.Dark, BattleExits.PauseLabel(exit), 40, ButtonX, 866, ButtonWidth, 96, onExit);
             Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
             GameSettings.Paused = true;
             Sound.Play(Sfx.Open);

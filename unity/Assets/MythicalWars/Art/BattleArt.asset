@@ -449,6 +449,24 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 49c24736f26005045aa59887afc2b787, type: 3}
   - Name: Heroes/warrior_night
     Sprite: {fileID: 21300000, guid: d8ab4ad5a752b144f9ed3c64a1659006, type: 3}
+  - Name: Map/living_map
+    Sprite: {fileID: 21300000, guid: 8004f63f587a03b4d973d46b64992736, type: 3}
+  - Name: Map/living_map_bird
+    Sprite: {fileID: 21300000, guid: 5cbfc98f8b9b1604dad5b935fa9519f8, type: 3}
+  - Name: Map/living_map_camp
+    Sprite: {fileID: 21300000, guid: 01b9de14b4a5e4f41aa806b2dc559686, type: 3}
+  - Name: Map/living_map_frame
+    Sprite: {fileID: 21300000, guid: 98cb452af8272e1408d176685c71357f, type: 3}
+  - Name: Map/living_map_glow
+    Sprite: {fileID: 21300000, guid: 9d8300b72960b4041a253ef55210ec5c, type: 3}
+  - Name: Map/living_map_labels
+    Sprite: {fileID: 21300000, guid: dcd612bc27323f74d8394e72bfbcdabb, type: 3}
+  - Name: Map/living_map_ship
+    Sprite: {fileID: 21300000, guid: b1fd22de01ad03542a4caacd578811fe, type: 3}
+  - Name: Map/living_map_smoke
+    Sprite: {fileID: 21300000, guid: d9517290328c87c4caf98d54112229e1, type: 3}
+  - Name: Map/living_map_wheel
+    Sprite: {fileID: 21300000, guid: 5337c9d6d0ab53247856532f8b2e6efb, type: 3}
   - Name: Menu/necromancer
     Sprite: {fileID: 21300000, guid: 8097c7564f41b8f43bbbcb26af55aec6, type: 3}
   - Name: Menu/prince

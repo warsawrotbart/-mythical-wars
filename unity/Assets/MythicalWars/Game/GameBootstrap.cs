@@ -23,6 +23,12 @@ namespace MythicalWars.Game
         [SerializeField] private Font _fallbackFont;
         [SerializeField] private Shader _glowShader;
         [SerializeField] private Shader _dissolveShader;
+        [SerializeField] private Shader _titleShader;
+        [SerializeField] private Shader _mapShader;
+        [SerializeField] private Shader _mapParticleShader;
+        [SerializeField] private Texture2D _mapMask;
+        [SerializeField] private Texture2D _mapFlow;
+        [SerializeField] private Camera _mapCamera;
         [SerializeField] private SoundBank _sound;
 
         private CardData _data;
@@ -40,12 +46,15 @@ namespace MythicalWars.Game
             PrimeTweenConfig.warnEndValueEqualsCurrent = false;
             PrimeTweenConfig.SetTweensCapacity(800);
             Fx.Use(_glowShader, _dissolveShader);
+            EffectSprites.Warm();
+            WorldMapWorld.Use(_mapShader, _mapParticleShader, _mapMask, _mapFlow);
             Sound.Use(_sound, transform);
             Ui.UseFonts(_titleFont, _textFont, _fallbackFont);
-            Ui.FrameSprite = _art["Board/frame"];
+            Ui.UseTitleShader(_titleShader);
             _data = CardData.Parse(_cardData.text);
             _store = new SaveStore(Application.persistentDataPath);
             GameSettings.Load(_store);
+            UiClock.Create(gameObject);
             _stage = CreateStage();
             _curtain = CreateCurtain();
             OpenMenu();
@@ -64,32 +73,47 @@ namespace MythicalWars.Game
                 _lastMoveLost = true;
         }
 
+        private void ShowMap()
+        {
+            Flush();
+            StartCoroutine(Switch(OpenMap));
+        }
+
+        // The map asks before a new battle only while an unfinished one is saved.
+        private void OpenMap()
+        {
+            Flush();
+            var unfinished = _store.LoadBattle(_data) != null;
+            WorldMapScreen.Show(_stage, _art, _mapCamera, unfinished, StartTraining, () => ShowCollection(ShowMap), ShowMenu);
+        }
+
         private void ShowDecks()
         {
             StartCoroutine(Switch(() =>
                 DeckScreen.Show(_stage, _art, _data, _store.LoadDecks(), StartBattle, ShowMenu)));
         }
 
-        private void ShowCollection()
+        // "Back" leads where the collection was opened from: the menu or the map.
+        private void ShowCollection(Action onBack)
         {
             StartCoroutine(Switch(() =>
-                CollectionScreen.Show(_stage, _art, _data, _store, ShowMenu)));
+                CollectionScreen.Show(_stage, _art, _data, _store, onBack)));
         }
 
         private void StartBattle(DeckDefinition deck, DeckDefinition enemyDeck)
         {
-            StartCoroutine(Switch(() => NewBattle(deck, enemyDeck, null)));
+            StartCoroutine(Switch(() => NewBattle(deck, enemyDeck, null, BattleExit.Menu)));
         }
 
         private void StartTraining()
         {
             var quest = Quest("Q010");
-            StartCoroutine(Switch(() => NewBattle(quest.PlayerDeck, quest.EnemyDeck, quest.QuestId)));
+            StartCoroutine(Switch(() => NewBattle(quest.PlayerDeck, quest.EnemyDeck, quest.QuestId, BattleExit.Map)));
         }
 
         private void ContinueBattle(BattleSave save)
         {
-            StartCoroutine(Switch(() => OpenBattle(save)));
+            StartCoroutine(Switch(() => OpenBattle(save, BattleExit.Menu)));
         }
 
         private QuestDefinition Quest(string questId)
@@ -103,7 +127,7 @@ namespace MythicalWars.Game
             Flush();
             var save = _store.LoadBattle(_data);
             var onContinue = save == null ? (Action)null : () => ContinueBattle(save);
-            MainMenu.Show(_stage, _art, onContinue, ShowDecks, StartTraining, ShowCollection, Quit, TakeNotice());
+            MainMenu.Show(_stage, _art, onContinue, ShowMap, ShowDecks, () => ShowCollection(ShowMenu), Quit, TakeNotice());
         }
 
         // Problems of reading and a lost write are shown once, in the next menu.
@@ -136,7 +160,7 @@ namespace MythicalWars.Game
             return lines.Count == 0 ? null : string.Join("\n", lines);
         }
 
-        private void NewBattle(DeckDefinition deck, DeckDefinition enemyDeck, string questId)
+        private void NewBattle(DeckDefinition deck, DeckDefinition enemyDeck, string questId, BattleExit exit)
         {
             var options = questId == null
                 ? new BattleOptions
@@ -147,11 +171,12 @@ namespace MythicalWars.Game
                 : BattleOptions.ForQuest(Quest(questId));
             var save = new BattleSave(BattleEngine.Create(_data, deck, enemyDeck, options), deck, enemyDeck, questId);
             Commit(save);
-            OpenBattle(save);
+            OpenBattle(save, exit);
         }
 
-        // A new battle, "again" and "continue" all open a save.
-        private void OpenBattle(BattleSave save)
+        // A new battle, "again" and "continue" all open a save. Where the battle leads is known only in this session:
+        // the training from the map goes back to it, "again" keeps the way of its battle.
+        private void OpenBattle(BattleSave save, BattleExit exit)
         {
             string notice = null;
             if (save.QuestId != null)
@@ -164,10 +189,10 @@ namespace MythicalWars.Game
             Action again = () =>
             {
                 _store.FlushBattle();
-                StartCoroutine(Switch(() => NewBattle(save.PlayerDeck, save.EnemyDeck, save.QuestId)));
+                StartCoroutine(Switch(() => NewBattle(save.PlayerDeck, save.EnemyDeck, save.QuestId, exit)));
             };
             _battle = _stage.gameObject.AddComponent<BattleScreen>();
-            _battle.Show(save.Engine, _art, again, ShowMenu, notice, () => Commit(save));
+            _battle.Show(save.Engine, _art, again, exit == BattleExit.Map ? ShowMap : ShowMenu, notice, () => Commit(save), exit);
         }
 
         // The state is taken at once and written in the background; a finished battle is not continued.

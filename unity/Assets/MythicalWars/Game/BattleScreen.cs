@@ -36,7 +36,8 @@ namespace MythicalWars.Game
         private PauseMenu _pause;
         private CardView _preview;
         private Action _onAgain;
-        private Action _onMenu;
+        private Action _onExit;
+        private BattleExit _exit;
         private Func<bool> _onCommit;
         private bool _commitFailed;
         private bool _busy = true;
@@ -52,12 +53,14 @@ namespace MythicalWars.Game
             HeroPower
         }
 
-        public void Show(BattleEngine engine, BattleArt art, Action onAgain, Action onMenu, string notice = null, Func<bool> onCommit = null)
+        internal void Show(BattleEngine engine, BattleArt art, Action onAgain, Action onExit, string notice = null, Func<bool> onCommit = null,
+            BattleExit exit = BattleExit.Menu)
         {
             _engine = engine;
             _art = art;
             _onAgain = onAgain;
-            _onMenu = onMenu;
+            _onExit = onExit;
+            _exit = exit;
             _onCommit = onCommit;
             _stage = (RectTransform)transform;
             _camera = _stage.GetComponentInParent<Canvas>().worldCamera;
@@ -637,7 +640,7 @@ namespace MythicalWars.Game
                     Tween.Delay(this, .15f + i * .25f, screen => screen.Blast(at));
             }
             yield return new WaitForSeconds(1.3f);
-            BattleDialogs.Result(_stage, _art, _engine.State.Winner, _onAgain, _onMenu);
+            BattleDialogs.Result(_stage, _art, _engine.State.Winner, _onAgain, _onExit, _exit);
         }
 
         private void Blast(Vector2 at)
@@ -653,7 +656,7 @@ namespace MythicalWars.Game
                 return;
             Cancel();
             EventSystem.current.SetSelectedGameObject(null);
-            _pause = PauseMenu.Open(_stage, _art, _onAgain, _onMenu);
+            _pause = PauseMenu.Open(_stage, _art, _onAgain, _onExit, _exit);
         }
 
         // View.

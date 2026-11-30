@@ -233,7 +233,10 @@ namespace MythicalWars.Game
         {
             var rect = Ui.Rect("Banner", Layer, 0, 430, Ui.Width, 190);
             var group = rect.gameObject.AddComponent<CanvasGroup>();
-            Ui.Panel("Band", rect, EffectSprites.Line, new Color(.03f, .025f, .02f, .97f), -300, 0, Ui.Width + 600, 190);
+            // A cloth banner across the field; its ends keep their shape at its height.
+            var band = Ui.Panel("Band", rect, EffectSprites.Ribbon, new Color(.10f, .07f, .05f, .97f), 210, 20, 1500, 150);
+            band.type = Image.Type.Sliced;
+            band.pixelsPerUnitMultiplier = EffectSprites.Ribbon.rect.height / 150;
             Ui.Light("Halo", rect, EffectSprites.Dot, new Color(color.r, color.g, color.b, .22f), 360, -150, 1200, 490);
             var top = Ui.Line(rect, 260, 6, 1400, color);
             var bottom = Ui.Line(rect, 260, 181, 1400, color);

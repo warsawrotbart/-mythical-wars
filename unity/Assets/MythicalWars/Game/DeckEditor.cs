@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using MythicalWars.Engine.Cards;
 using MythicalWars.Engine.Saves;
+using PrimeTween;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,6 +25,9 @@ namespace MythicalWars.Game
         private const float ContentsView = 450;
         private const int MaxName = 60;
         private const int MaxReasons = 4;
+        // The fill of the open deck: a groove right of its state line.
+        private const float FillX = 1680, FillY = 230, FillWidth = 180, FillHeight = 8;
+        private const float CostSize = 36;
         private const string NewName = "Новая колода";
         private const string NoName = "Без названия";
         private const string WriteFailed = "Не удалось сохранить колоду.";
@@ -49,6 +53,7 @@ namespace MythicalWars.Game
         private readonly List<Deck> _own;
         private Deck _open;
         private TextMeshProUGUI _state;
+        private Image _fill;
         private TextMeshProUGUI _verdict;
         private TextMeshProUGUI _reasons;
         private RectTransform _contents;
@@ -115,7 +120,7 @@ namespace MythicalWars.Game
         {
             Ui.Clear(_panel);
             _open = null;
-            Ui.Title("Title", _panel, "Колоды", 48, X, 150, Width, 70).alignment = TextAlignmentOptions.Left;
+            Ui.Heading("Title", _panel, "Колоды", 48, X, 150, Width, 70).alignment = TextAlignmentOptions.Left;
             var window = Ui.Panel("Deck List", _panel, null, Color.clear, X, 232, Width, ListView, true);
             window.gameObject.AddComponent<RectMask2D>();
             SortOwn();
@@ -207,6 +212,12 @@ namespace MythicalWars.Game
                 Plain(Ui.Text("Name", _panel, deck.Name, 28, X, 150, Width, 60, Ui.Pale, TextAlignmentOptions.Left));
             }
             _state = Ui.Text("State", _panel, "", 26, X, 216, Width, 36, Ui.Pale, TextAlignmentOptions.Left);
+            Ui.Trough(_panel, FillX, FillY, FillWidth, FillHeight);
+            _fill = Ui.Panel("Fill", _panel, null, Ui.Gold, FillX, FillY, FillWidth, FillHeight);
+            _fill.type = Image.Type.Filled;
+            _fill.fillMethod = Image.FillMethod.Horizontal;
+            _fill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            _fill.fillAmount = 0;
             _verdict = Ui.Text("Verdict", _panel, "", 28, X, 256, Width, 40, Ui.Green, TextAlignmentOptions.Left);
             _reasons = Ui.Text("Reasons", _panel, "", 22, X, 298, Width, 128, Ui.Pale, TextAlignmentOptions.TopLeft);
             _contents = Ui.Panel("Contents", _panel, null, Color.clear, X, 436, Width, ContentsView, true).rectTransform;
@@ -231,6 +242,7 @@ namespace MythicalWars.Game
         {
             var check = DeckRules.Check(_open.ClassId, _open.Cards, _data);
             _state.text = _open.ClassId + " · " + check.Total + "/" + DeckRules.DeckSize;
+            Fill(check.Total);
             _verdict.text = check.Ok ? "Колода соответствует проверяемым ограничениям" : "Колода ещё не готова";
             _verdict.color = check.Ok ? Ui.Green : Ui.Red;
             var lines = check.Errors.Take(MaxReasons).ToList();
@@ -242,6 +254,24 @@ namespace MythicalWars.Game
                     "<size=20><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Bronze) + ">" + warning + "</color></size>"));
             _reasons.text = string.Join("\n", lines);
             Contents();
+        }
+
+        // The share of the deck that is filled; over the size it is full.
+        internal static float FillShare(int total, int size)
+        {
+            return Mathf.Clamp01((float)total / size);
+        }
+
+        // More cards than the deck takes turn the bar red. Less motion sets it at once.
+        private void Fill(int total)
+        {
+            _fill.color = total > DeckRules.DeckSize ? Ui.Red : Ui.Gold;
+            var share = FillShare(total, DeckRules.DeckSize);
+            Tween.StopAll(_fill);
+            if (GameSettings.ReducedMotion)
+                _fill.fillAmount = share;
+            else
+                Tween.Custom(_fill, _fill.fillAmount, share, Motion.Lift, (fill, value) => fill.fillAmount = value, Ease.OutCubic, useUnscaledTime: true);
         }
 
         // The cards of the open deck by cost and name; a card that is not in the data goes last.
@@ -267,7 +297,8 @@ namespace MythicalWars.Game
         {
             var line = Ui.Panel(entry.CardId, _lines, _art["Board/panel"], Ui.Dark, 0, y, Width, LineHeight, true);
             line.type = Image.Type.Sliced;
-            Ui.Number("Cost", line.transform, card?.CostValue?.ToString() ?? "—", 26, 4, 0, 52, LineHeight);
+            var cost = Ui.Plate("Cost", line.transform, 30, LineHeight / 2, CostSize, Ui.Steel);
+            Ui.Number("Value", cost, card?.CostValue?.ToString() ?? "—", 22, 0, -1, CostSize, CostSize);
             Ui.Text("Name", line.transform, card?.Name ?? "Карта отсутствует", 22, 62, 0, Width - 140, LineHeight, Ui.Pale, TextAlignmentOptions.Left)
                 .textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Text("Count", line.transform, "×" + entry.Count, 24, Width - 74, 0, 62, LineHeight, Ui.Gold, TextAlignmentOptions.Right);

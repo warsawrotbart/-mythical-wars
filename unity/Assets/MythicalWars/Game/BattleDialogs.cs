@@ -113,7 +113,7 @@ namespace MythicalWars.Game
                 view.Value.Glow(chosen.Contains(view.Key) ? Ui.Green : (Color?)null);
         }
 
-        public static void Result(RectTransform stage, BattleArt art, BattleWinner winner, Action onAgain, Action onMenu)
+        public static void Result(RectTransform stage, BattleArt art, BattleWinner winner, Action onAgain, Action onExit, BattleExit exit)
         {
             var title = winner == BattleWinner.Player ? "Победа" : winner == BattleWinner.Opponent ? "Поражение" : "Ничья";
             var dialog = Window(stage, "", "");
@@ -129,13 +129,13 @@ namespace MythicalWars.Game
             if (!GameSettings.ReducedMotion)
                 Tween.Custom(40f, 12f, 1.4f, value => label.characterSpacing = value, Ease.OutCubic);
             Ui.Button("Again", dialog, art["Board/panel"], Ui.Chosen, "Ещё раз", 44, 560, 640, 380, 100, onAgain);
-            Ui.Button("Menu", dialog, art["Board/panel"], Ui.Dark, "В меню", 44, 980, 640, 380, 100, onMenu);
+            Ui.Button("Exit", dialog, art["Board/panel"], Ui.Dark, BattleExits.ResultLabel(exit), 44, 980, 640, 380, 100, onExit);
         }
 
         private static RectTransform Window(RectTransform stage, string title, string hint)
         {
             var shade = Ui.Panel("Dialog", stage, null, new Color(.02f, .018f, .015f, .86f), 0, 0, Ui.Width, Ui.Height, true);
-            Ui.Title("Title", shade.transform, title, 64, 160, 80, 1600, 100);
+            Ui.Heading("Title", shade.transform, title, 64, 160, 80, 1600, 100);
             var group = shade.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0;
             Tween.Alpha(group, 1, Motion.Window, useUnscaledTime: true);

@@ -4,7 +4,7 @@ using UnityEngine.UI;
 
 namespace MythicalWars.Game
 {
-    // The background of the menus: pictures slowly replace each other, ash drifts by.
+    // The background of the menus: pictures slowly replace each other in a warm light from behind, embers drift by.
     internal sealed class Backdrop : MonoBehaviour
     {
         private const float Hold = 9;
@@ -14,8 +14,6 @@ namespace MythicalWars.Game
         private static int _first;
 
         private readonly Image[] _images = new Image[Pictures.Length];
-        private SparkLayer _sparks;
-        private float _nextSpark;
         private float _nextPicture = Hold;
         private int _shown;
 
@@ -34,7 +32,22 @@ namespace MythicalWars.Game
             }
             Ui.Panel("Left", stage, null, new Color32(10, 9, 9, 255), 0, 0, 770, Ui.Height);
             Ui.Panel("Shade", stage, EffectSprites.Shade, new Color32(10, 9, 9, 255), 760, 0, 620, Ui.Height);
-            backdrop._sparks = SparkLayer.Create(stage);
+            // The embers keep the numbers of the old ash; their green varied .5–.66, one colour takes the middle.
+            ScreenLight.Create(stage, new ScreenLightStyle
+            {
+                Vignette = .5f,
+                Backlight = new Rect(700, 100, 800, 800),
+                BacklightColor = new Color(1, .67f, .31f, .15f),
+                EmberEvery = .16f,
+                EmberArea = new Rect(500, Ui.Height + 10, Ui.Width - 500, 0),
+                EmberSpeedMin = new Vector2(-70, 90),
+                EmberSpeedMax = new Vector2(20, 220),
+                EmberSize = new Vector2(4, 10),
+                EmberLife = new Vector2(5, 9),
+                EmberColor = new Color(.75f, .58f, .45f, .5f),
+                EmberGravity = -40,
+                Haze = 2
+            });
         }
 
         private void Update()
@@ -48,12 +61,6 @@ namespace MythicalWars.Game
                 Tween.Alpha(_images[next], 1, Fade, useUnscaledTime: true);
                 _shown = next;
             }
-            _nextSpark -= Time.unscaledDeltaTime;
-            if (_nextSpark > 0)
-                return;
-            _nextSpark = .16f;
-            _sparks.Add(new Vector2(Random.Range(500, Ui.Width), -Ui.Height - 10), new Vector2(Random.Range(-70, 20), Random.Range(90, 220)),
-                Random.Range(4f, 10f), Random.Range(5f, 9f), new Color(.75f, Random.Range(.5f, .66f), .45f, .5f), -40);
         }
     }
 }

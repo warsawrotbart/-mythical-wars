@@ -47,8 +47,8 @@ namespace MythicalWars.Game
         {
             Backdrop.Create(stage, art);
             Ui.Panel("Shade", stage, null, new Color32(10, 9, 9, 230), 0, 0, Ui.Width, Ui.Height);
-            Ui.Title("Title", stage, "Коллекция", 72, 60, 20, 800, 96).alignment = TextAlignmentOptions.Left;
-            Ui.Line(stage, 20, 118, 1300);
+            Ui.Heading("Title", stage, "Коллекция", 72, 60, 20, 800, 96).alignment = TextAlignmentOptions.Left;
+            Ui.Divider(stage, 20, 118, 1300);
             var cards = data.Cards.OrderBy(card => card, DeckRules.Order).ToList();
             // What the search looks in, as the web: name, ID and keywords.
             var texts = cards.Select(card => (card.Name + " " + card.CardId + " " + (card.Keywords ?? "")).ToLowerInvariant()).ToList();
@@ -83,17 +83,24 @@ namespace MythicalWars.Game
                 grid.Show(shown);
                 count.text = CardsText(shown.Count);
             }
-            var classButtons = Choice(stage, art, 136, ClassFilters.Select(item => (item.Text, item.X, item.Width)).ToList(), index =>
+            var classItems = ClassFilters.Select(item => (item.Text, item.X, item.Width)).ToList();
+            var typeItems = TypeFilters.Select(item => (item.Text, item.X, item.Width)).ToList();
+            var costItems = CostFilters.Select(item => (item.Text, item.X, item.Width)).ToList();
+            // The grooves go before all the segments: the rows are drawn in fewer batches.
+            Groove(stage, 136, classItems);
+            Groove(stage, 202, typeItems);
+            Groove(stage, 202, costItems);
+            var classButtons = Choice(stage, 136, classItems, index =>
             {
                 cardClass = ClassFilters[index].Class;
                 Apply();
             });
-            Choice(stage, art, 202, TypeFilters.Select(item => (item.Text, item.X, item.Width)).ToList(), index =>
+            Choice(stage, 202, typeItems, index =>
             {
                 type = TypeFilters[index].Type;
                 Apply();
             });
-            Choice(stage, art, 202, CostFilters.Select(item => (item.Text, item.X, item.Width)).ToList(), index =>
+            Choice(stage, 202, costItems, index =>
             {
                 cost = CostFilters[index];
                 Apply();
@@ -112,10 +119,6 @@ namespace MythicalWars.Game
                 {
                     var closed = editor.ClassId != null && Foreign(ClassFilters[i].Class, ClassFilters[i].Text, editor.ClassId);
                     classButtons[i].interactable = !closed;
-                    // A closed button fades: the tint of a disabled button is lost on the dark plate.
-                    if (!classButtons[i].TryGetComponent<CanvasGroup>(out var group))
-                        group = classButtons[i].gameObject.AddComponent<CanvasGroup>();
-                    group.alpha = closed ? .35f : 1;
                     foreign |= closed && cardClass == ClassFilters[i].Class;
                 }
                 if (foreign)
@@ -137,27 +140,28 @@ namespace MythicalWars.Game
             Apply();
         }
 
-        // A row of filter buttons; the first is chosen.
-        private static List<Button> Choice(Transform parent, BattleArt art, float y, IReadOnlyList<(string Text, float X, float Width)> items,
-            Action<int> onChoose)
+        // The groove under a row of filter segments.
+        private static void Groove(Transform parent, float y, IReadOnlyList<(string Text, float X, float Width)> items)
+        {
+            var last = items[items.Count - 1];
+            Ui.Trough(parent, items[0].X, y, last.X + last.Width - items[0].X, FilterHeight);
+        }
+
+        // A row of filter segments; the first is chosen.
+        private static List<Button> Choice(Transform parent, float y, IReadOnlyList<(string Text, float X, float Width)> items, Action<int> onChoose)
         {
             var buttons = new List<Button>();
-            var frames = new List<Image>();
             for (var i = 0; i < items.Count; i++)
             {
                 var index = i;
                 var item = items[i];
-                var button = Ui.Button(item.Text, parent, art["Board/panel"], Ui.Dark, item.Text, FilterSize, item.X, y, item.Width, FilterHeight, () =>
+                buttons.Add(Ui.Chip(item.Text, parent, item.Text, FilterSize, item.X, y, item.Width, FilterHeight, () =>
                 {
-                    Mark(frames, index);
+                    Choose(buttons, index);
                     onChoose(index);
-                });
-                // A long word gets smaller instead of breaking the line.
-                button.GetComponentInChildren<TextMeshProUGUI>().textWrappingMode = TextWrappingModes.NoWrap;
-                buttons.Add(button);
-                frames.Add(button.GetComponent<Image>());
+                }));
             }
-            Mark(frames, 0);
+            Choose(buttons, 0);
             return buttons;
         }
 
@@ -176,10 +180,10 @@ namespace MythicalWars.Game
             return count + " " + word;
         }
 
-        private static void Mark(List<Image> frames, int chosen)
+        private static void Choose(List<Button> buttons, int chosen)
         {
-            for (var i = 0; i < frames.Count; i++)
-                frames[i].color = i == chosen ? Ui.Chosen : Ui.Dark;
+            for (var i = 0; i < buttons.Count; i++)
+                Ui.SetChosen(buttons[i], i == chosen);
         }
 
         // A line at the bottom that fades out by itself.

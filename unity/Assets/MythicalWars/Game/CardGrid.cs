@@ -27,12 +27,20 @@ namespace MythicalWars.Game
         private const float BarWidth = 10;
         private const float ThumbMin = 40;
         private const float Glide = .18f;
+        // A card under the pointer rises and grows a little in its slot, in a gold light; the mask leaves room for them.
+        private const float Rise = 10;
+        private const float Grow = .03f;
+        private const float CopiesSize = 56;
+        private static readonly Color Lit = new Color(Ui.Gold.r, Ui.Gold.g, Ui.Gold.b, .6f);
+        private static readonly Vector4 Room = new Vector4(-28, -12, -28, -16);
+        private static readonly Vector2Int Softness = new Vector2Int(0, 8);
 
         private static readonly Color Dimmed = new Color(.45f, .45f, .45f);
 
         private readonly CardView[] _views = new CardView[Columns * PoolRows];
         private readonly Image[] _faces = new Image[Columns * PoolRows];
-        private readonly Image[] _plates = new Image[Columns * PoolRows];
+        private readonly GameObject[] _plates = new GameObject[Columns * PoolRows];
+        private readonly float[] _lifts = new float[Columns * PoolRows];
         private readonly TextMeshProUGUI[] _counts = new TextMeshProUGUI[Columns * PoolRows];
         private readonly int[] _rows = new int[PoolRows];
         private IReadOnlyList<CardDefinition> _cards = Array.Empty<CardDefinition>();
@@ -56,7 +64,9 @@ namespace MythicalWars.Game
         public static CardGrid Create(Transform parent, BattleArt art)
         {
             var window = Ui.Panel("Grid", parent, null, Color.clear, X, Y, Width, Height, true);
-            window.gameObject.AddComponent<RectMask2D>();
+            var mask = window.gameObject.AddComponent<RectMask2D>();
+            mask.padding = Room;
+            mask.softness = Softness;
             var grid = window.gameObject.AddComponent<CardGrid>();
             for (var i = 0; i < grid._views.Length; i++)
             {
@@ -64,18 +74,27 @@ namespace MythicalWars.Game
                 var view = CardView.Create(window.transform, art, null, null, CardWidth);
                 view.Pointer.Clicked = () => grid.Click(slot, grid.Clicked);
                 view.Pointer.RightClicked = () => grid.Click(slot, grid.RightClicked);
+                view.Pointer.Hovered = over => grid.Hover(slot, over);
                 view.gameObject.SetActive(false);
                 grid._views[i] = view;
                 grid._faces[i] = view.transform.Find("Face").GetComponent<Image>();
-                // The copies sit on a dark plate in the lower right corner, over the small print and clear of the rules text.
-                grid._plates[i] = Ui.Panel("Copies", view.transform, art["Board/panel"], Ui.Ink, CardWidth - 112, 292, 64, 48);
-                grid._plates[i].type = Image.Type.Sliced;
-                grid._counts[i] = Ui.Number("Count", grid._plates[i].transform, "", 34, 0, -1, 64, 48);
+                // The copies sit on a medallion in the lower right corner, over the small print and clear of the rules text.
+                var plate = Ui.Plate("Copies", view.transform, CardWidth - 80, 316, CopiesSize, Ui.Gold);
+                grid._plates[i] = plate.gameObject;
+                grid._counts[i] = Ui.Number("Count", plate, "", 28, 0, -1, CopiesSize, CopiesSize);
             }
             grid._empty = Ui.Text("Empty", window.transform, "Нет карт по выбранным фильтрам.", 30, 0, 0, Width, Height).gameObject;
             grid._empty.SetActive(false);
             grid._bar = Ui.Panel("Bar", parent, null, new Color(0, 0, 0, .45f), BarX, Y, BarWidth, Height, true).rectTransform;
             grid._thumb = Ui.Panel("Thumb", grid._bar, null, Ui.Bronze, 0, 0, BarWidth, ThumbMin, true).rectTransform;
+            // The facet of the thumb, its borders made narrow enough for the thin bar.
+            var facet = Ui.Panel("Bevel", grid._thumb, EffectSprites.Bevel, Color.white, 0, 0, BarWidth, ThumbMin);
+            facet.type = Image.Type.Sliced;
+            facet.pixelsPerUnitMultiplier = EffectSprites.Bevel.border.x * 2 / (BarWidth - 2);
+            facet.rectTransform.anchorMin = Vector2.zero;
+            facet.rectTransform.anchorMax = Vector2.one;
+            facet.rectTransform.sizeDelta = Vector2.zero;
+            facet.rectTransform.anchoredPosition = Vector2.zero;
             var drag = grid._thumb.gameObject.AddComponent<PointerRelay>();
             drag.DragStarted = grid.Grab;
             drag.Dragging = grid.Drag;
@@ -135,6 +154,8 @@ namespace MythicalWars.Game
                     var index = row * Columns + column;
                     if (bind)
                     {
+                        // A view that takes another card is not under the pointer any more.
+                        Settle(slot * Columns + column);
                         var shown = index < _cards.Count;
                         if (shown)
                         {
@@ -143,7 +164,7 @@ namespace MythicalWars.Game
                         }
                         view.gameObject.SetActive(shown);
                     }
-                    Ui.Place(view.Rect, column * ColumnStep, y);
+                    Ui.Place(view.Rect, column * ColumnStep, y - Rise * _lifts[slot * Columns + column]);
                 }
             }
             var room = Height - _thumb.sizeDelta.y;
@@ -165,8 +186,44 @@ namespace MythicalWars.Game
         {
             var copies = Copies?.Invoke(card) ?? 0;
             _counts[view].text = copies > 0 ? "×" + copies : "";
-            _plates[view].enabled = copies > 0;
+            if (_plates[view].activeSelf != copies > 0)
+                _plates[view].SetActive(copies > 0);
             _faces[view].color = Refused != null && Refused(card) ? Dimmed : Color.white;
+        }
+
+        // Less motion keeps only the light.
+        private void Hover(int view, bool over)
+        {
+            var card = _views[view];
+            card.Glow(over ? Lit : (Color?)null);
+            Tween.StopAll(card);
+            if (over)
+                card.transform.SetAsLastSibling();
+            var to = over && !GameSettings.ReducedMotion ? 1 : 0;
+            if (GameSettings.ReducedMotion)
+                Lift(view, to);
+            else
+                Tween.Custom(card, _lifts[view], to, Motion.Lift, (_, value) => Lift(view, value), Ease.OutCubic, useUnscaledTime: true);
+        }
+
+        private void Settle(int view)
+        {
+            var card = _views[view];
+            Tween.StopAll(card);
+            card.Glow(null);
+            _lifts[view] = 0;
+            card.Rect.localScale = Vector3.one;
+        }
+
+        // The slot is moved, not the card: the layout places it again on every scroll.
+        private void Lift(int view, float share)
+        {
+            _lifts[view] = share;
+            var card = _views[view];
+            card.Rect.localScale = Vector3.one * (1 + Grow * share);
+            var row = _rows[view / Columns];
+            if (row >= 0)
+                Ui.Place(card.Rect, view % Columns * ColumnStep, (row - _position) * RowStep - Rise * share);
         }
 
         private void Click(int view, Action<CardDefinition> action)

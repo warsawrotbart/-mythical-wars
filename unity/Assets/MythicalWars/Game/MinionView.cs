@@ -18,6 +18,8 @@ namespace MythicalWars.Game
         private Image _time;
         private TextMeshProUGUI _attack;
         private TextMeshProUGUI _health;
+        private Image _attackGlow;
+        private Image _healthGlow;
         private TextMeshProUGUI _state;
         private Image _stateBand;
         private Image _flash;
@@ -57,8 +59,8 @@ namespace MythicalWars.Game
             view._time = Ui.Image("Time", marks, null, -8, -2, 42, 42);
             view._stateBand = Ui.Panel("StateBand", marks, EffectSprites.Line, new Color(0, 0, 0, .8f), -12, 104, 162, 30);
             view._state = Ui.Text("State", marks, "", 19, -12, 104, 162, 30, Ui.Pale);
-            view._attack = Badge(marks, art["Board/attack"], 20, 174, Ui.Amber);
-            view._health = Badge(marks, art["Board/health"], 118, 174, Ui.Crimson);
+            view._attack = Badge(marks, art["Board/attack"], 20, 174, Ui.Amber, out view._attackGlow);
+            view._health = Badge(marks, art["Board/health"], 118, 174, Ui.Crimson, out view._healthGlow);
             view.Pointer = rect.gameObject.AddComponent<PointerRelay>();
             return view;
         }
@@ -72,6 +74,8 @@ namespace MythicalWars.Game
             _shown = minion;
             _attack.color = minion.Attack > minion.BaseAttack ? Ui.Green : minion.Attack < minion.BaseAttack ? Ui.Red : Color.white;
             _health.color = minion.Health < minion.MaxHealth ? Ui.Red : minion.MaxHealth > minion.BaseHealth ? Ui.Green : Color.white;
+            Light(_attackGlow, _attack.color);
+            Light(_healthGlow, _health.color);
             _taunt.enabled = minion.Taunt;
             var tint = minion.Frozen ? new Color(.55f, .8f, 1f) : minion.Infected ? new Color(.74f, .9f, .66f) : Color.white;
             _portrait.color = new Color(tint.r, tint.g, tint.b, minion.Stealth ? .5f : 1f);
@@ -81,6 +85,14 @@ namespace MythicalWars.Game
             _time.color = minion.Vulnerable ? new Color(1, .45f, .45f) : Color.white;
             _state.text = minion.Frozen ? "скована" : minion.Stealth ? "маскировка" : minion.Reborn ? "перерождение" : "";
             _stateBand.enabled = _state.text != "";
+        }
+
+        // A buff lights the medallion green, a wound or a loss red, as the number is coloured.
+        private static void Light(Image glow, Color number)
+        {
+            glow.enabled = number != Color.white;
+            if (glow.enabled)
+                glow.color = number == Ui.Green ? new Color(Ui.Green.r, Ui.Green.g, Ui.Green.b, .8f) : new Color(Ui.Red.r, Ui.Red.g, Ui.Red.b, .85f);
         }
 
         private static void Change(TextMeshProUGUI label, int? before, int now)
@@ -181,10 +193,10 @@ namespace MythicalWars.Game
         }
 
         // The sign of the value shows from behind a dark plate, the number is on the plate.
-        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY, Color rim)
+        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY, Color rim, out Image glow)
         {
             Ui.Image("Badge", parent, sprite, centerX - 36, centerY - 35, 72, 70);
-            Ui.Plate("Plate", parent, centerX, centerY + 1, 46, rim);
+            glow = Ui.PlateGlow(Ui.Plate("Plate", parent, centerX, centerY + 1, 46, rim));
             return Ui.Number("Value", parent, "", 40, centerX - 45, centerY - 29, 90, 60);
         }
     }

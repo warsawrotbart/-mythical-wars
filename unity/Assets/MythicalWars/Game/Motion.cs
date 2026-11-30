@@ -25,5 +25,21 @@ namespace MythicalWars.Game
         public const float BotPause = .3f;
         public const float Window = .35f;
         public const float Layout = .25f;
+
+        // The world map, not in the web version.
+        public const float DayNightToggle = 1.5f;
+        public const float MapPulse = 1.6f;
+
+        // The interface, not in the web version. Unscaled time: the pace of the battle and the pause do not change it.
+        public const float Hover = .16f;
+        public const float Press = .08f;
+        public const float Release = .12f;
+        public const float Spark = .45f;
+        public const float Lift = .2f;
+        public const float Seal = .5f;
+        public const float Unfurl = .7f;
+        // The sheen of the titles passes in 55–85 % of the period.
+        public const float SheenPeriod = 5.5f;
+        public const float RaysTurn = 60;
     }
 }

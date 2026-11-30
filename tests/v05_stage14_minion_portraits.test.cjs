@@ -28,7 +28,7 @@ test("only 2D battlefield uses new face; existing 3D and full cards retained",()
  assert.match(renderer,/mw3d-active/);assert.match(renderer,/boardPortrait2d/);
  assert.match(bridge,/view==="boardPortrait"/);
  assert.match(bridge,/MW14_BOARD_PORTRAIT/);
- assert.match(bridge,/drawLabels\(ctx,c,manifest,core\)/);
+ assert.match(bridge,/drawLabels\(ctx,c,manifest,core,opt\.textless===true\)/);
 });
 test("live battle values and taunt affinity come from engine model",()=>{
  const deck=read("deckgame.js"),css=read("battle-minion-v05S14.css");

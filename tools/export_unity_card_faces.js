@@ -5,8 +5,8 @@
  for(const card of cards)if((await MW_V05_ART_STORE.read(card.cardId).catch(()=>null))?.blob)own.push(card.cardId);
  if(own.length)throw Error('The browser has its own arts, use a clean profile: '+own.join(', '));
  // request() hides a failed drawing behind a placeholder, so the failure counter is checked.
- const draw=async(card,view)=>{
-  const before=MW_V05_BATTLE_CARD.stats().failed,face=await MW_V05_BATTLE_CARD.request(card,view,{});
+ const draw=async(card,view,options={})=>{
+  const before=MW_V05_BATTLE_CARD.stats().failed,face=await MW_V05_BATTLE_CARD.request(card,view,options);
   if(MW_V05_BATTLE_CARD.stats().failed!==before){MW_V05_BATTLE_CARD.clear();throw Error(card.cardId+' '+view+': not drawn');}
   return face;
  };
@@ -23,6 +23,7 @@
  for(const card of [...cards,coin])
   for(let attempt=0;;attempt++)try{
    await send('full/'+card.cardId+'.png',await draw(card,'full'));
+   await send('textless/'+card.cardId+'.png',await draw(card,'full',{textless:true}));
    if(card.cardType==='creature')await send('board/'+card.cardId+'.png',await draw(card,'boardPortrait'));
    break;
   }catch(error){if(attempt===2)throw error;}

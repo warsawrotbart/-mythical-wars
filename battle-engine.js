@@ -442,7 +442,7 @@ function times(s,m){
  if(m.timed.some(t=>t.kind==="night"))return "Ноч";
  if(m.creatureType==="Чалавек"){
   if(p.weapon?.cardId==="KNZ-032"&&s.turn===owner)return "Дзень";
-  if(p.board.some((src,i)=>src.cardId==="KNZ-019"&&Math.abs(i-index)===1))return "Дзень";
+  if(legacyRules(s)&&p.board.some((src,i)=>src.cardId==="KNZ-019"&&Math.abs(i-index)===1))return "Дзень";
  }
  return m.affinity||"";
 }
@@ -485,6 +485,7 @@ function localBright(s,m){
  if((m.timed||[]).some(t=>t.kind==="night"))return false;
  const o=boardOwner(s,m);if(o<0)return isBright(s.time);
  const p=player(s,o),pos=p.board.indexOf(m);
+ if(!legacyRules(s)&&isHuman(m)&&p.board.some((source,index)=>!source.silenced&&source.cardId==="KNZ-019"&&Math.abs(index-pos)===1))return true;
  return p.board.some((source,index)=>!source.silenced&&(source.heroPowerToken==="idol"||source.cardId==="TKN-010")&&Math.abs(index-pos)===1)
     ?false:isBright(s.time);
 }

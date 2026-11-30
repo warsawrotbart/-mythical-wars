@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
@@ -13,18 +14,35 @@ namespace MythicalWars.Game
 
         private const float Top = 480;
         private const float Step = 84;
-        private const string Abandon = "Незаконченная партия будет брошена.";
+        private static string Abandon() => CardLocalization.Text(
+            "Незаконченная партия будет брошена.", "Няскончаная партыя будзе пакінутая.",
+            "Niedokończona partia zostanie porzucona.", "Your unfinished game will be abandoned.");
+
+        private static string StartNew() => CardLocalization.Text("Начать новую", "Пачаць новую", "Rozpocznij nową", "Start a new game");
+        private static string GameTitle() => CardLocalization.Text("Мифические\nвойны", "Міфічныя\nвойны", "Mityczne\nwojny", "Mythical\nWars");
 
         // With an unfinished battle "continue" comes first, and a new battle asks to abandon it; the collection keeps it.
         public static void Show(RectTransform stage, BattleArt art, Action onContinue, Action onPlay, Action onTraining, Action onCollection,
             Action onQuit, string notice)
         {
             Backdrop.Create(stage, art);
-            Title(stage);
+            var title = Title(stage);
+            var labels = new List<(TextMeshProUGUI Label, Func<string> Text)>();
+            void AddItem(RectTransform parent, Func<string> text, float y, int order, Action click)
+            {
+                labels.Add((Item(parent, text(), y, order, click), text));
+            }
+
+            void RefreshLanguage()
+            {
+                title.text = GameTitle();
+                foreach (var (label, text) in labels)
+                    label.text = text();
+            }
             var main = Ui.Rect("Main", stage, 0, 0, Ui.Width, Ui.Height);
             var settings = Ui.Rect("Settings", stage, 0, 0, Ui.Width, Ui.Height);
-            SettingsPanel.Create(settings, art, X, 520, Width);
-            Item(settings, "Назад", 520 + SettingsPanel.Height, 0, () =>
+            SettingsPanel.Create(settings, art, X, 410, Width, RefreshLanguage);
+            AddItem(settings, () => CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 410 + SettingsPanel.Height, 0, () =>
             {
                 settings.gameObject.SetActive(false);
                 main.gameObject.SetActive(true);
@@ -33,21 +51,21 @@ namespace MythicalWars.Game
             var index = 0;
             if (onContinue != null)
             {
-                Item(main, "Продолжить", Top, index++, onContinue);
+                AddItem(main, () => CardLocalization.Text("Продолжить", "Працягнуць", "Kontynuuj", "Continue"), Top, index++, onContinue);
                 var play = onPlay;
                 var training = onTraining;
-                onPlay = () => Confirm(stage, art, Abandon, "Начать новую", play);
-                onTraining = () => Confirm(stage, art, Abandon, "Начать новую", training);
+                onPlay = () => Confirm(stage, art, Abandon(), StartNew(), play);
+                onTraining = () => Confirm(stage, art, Abandon(), StartNew(), training);
             }
-            Item(main, "Играть", Top + index * Step, index++, onPlay);
-            Item(main, "Тренировочный бой", Top + index * Step, index++, onTraining);
-            Item(main, "Коллекция", Top + index * Step, index++, onCollection);
-            Item(main, "Настройки", Top + index * Step, index++, () =>
+            AddItem(main, () => CardLocalization.Text("Играть", "Гуляць", "Graj", "Play"), Top + index * Step, index++, onPlay);
+            AddItem(main, () => CardLocalization.Text("Тренировочный бой", "Трэніровачны бой", "Walka treningowa", "Training battle"), Top + index * Step, index++, onTraining);
+            AddItem(main, () => CardLocalization.Text("Коллекция", "Калекцыя", "Kolekcja", "Collection"), Top + index * Step, index++, onCollection);
+            AddItem(main, () => CardLocalization.Text("Настройки", "Налады", "Ustawienia", "Settings"), Top + index * Step, index++, () =>
             {
                 main.gameObject.SetActive(false);
                 settings.gameObject.SetActive(true);
             });
-            Item(main, "Выход", Top + index * Step, index, onQuit);
+            AddItem(main, () => CardLocalization.Text("Выход", "Выхад", "Wyjdź", "Quit"), Top + index * Step, index, onQuit);
             if (notice != null)
                 Ui.Text("Notice", stage, notice, 26, X, 1000, 1620, 72, Ui.Gold, TextAlignmentOptions.Left);
         }
@@ -67,25 +85,27 @@ namespace MythicalWars.Game
                 UnityEngine.Object.Destroy(shade.gameObject);
                 onConfirm();
             });
-            Ui.Button("Cancel", window, art["Board/panel"], Ui.Dark, "Отмена", 40, 970, 570, 340, 96,
+            Ui.Button("Cancel", window, art["Board/panel"], Ui.Dark, CardLocalization.Text("Отмена", "Скасаваць", "Anuluj", "Cancel"), 40, 970, 570, 340, 96,
                 () => UnityEngine.Object.Destroy(shade.gameObject));
             Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
         }
 
-        private static void Title(RectTransform stage)
+        private static TextMeshProUGUI Title(RectTransform stage)
         {
             var title = Ui.Rect("Title", stage, 0, 0, Ui.Width, Ui.Height);
-            Ui.Title("Name", title, "Мифические\nвойны", 128, X, 130, 800, 270).alignment = TextAlignmentOptions.Left;
+            var label = Ui.Title("Name", title, GameTitle(), 128, X, 130, 800, 270);
+            label.alignment = TextAlignmentOptions.Left;
             var line = Ui.Line(title, X - 110, 424, 760);
             Ui.PopIn(title, title.gameObject.AddComponent<CanvasGroup>());
             if (GameSettings.ReducedMotion)
-                return;
+                return label;
             line.rectTransform.localScale = new Vector3(0, 1, 1);
             Tween.ScaleX(line.rectTransform, 1, 1.2f, Ease.OutCubic);
+            return label;
         }
 
         // Only words: the line lights up under the pointer.
-        private static void Item(RectTransform parent, string text, float y, int index, Action onClick)
+        private static TextMeshProUGUI Item(RectTransform parent, string text, float y, int index, Action onClick)
         {
             var zone = Ui.Panel(text, parent, null, Color.clear, X, y, Width, 80, true);
             var button = zone.gameObject.AddComponent<Button>();
@@ -97,6 +117,7 @@ namespace MythicalWars.Game
             var line = Ui.Line(zone.transform, -120, 76, Width, new Color(.35f, .27f, .17f));
             zone.gameObject.AddComponent<ButtonMotion>().Bind(button, label, line);
             Ui.PopIn(zone.transform, zone.gameObject.AddComponent<CanvasGroup>(), .35f + index * .12f);
+            return label;
         }
     }
 }

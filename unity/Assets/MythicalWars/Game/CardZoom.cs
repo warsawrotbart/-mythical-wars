@@ -35,14 +35,17 @@ namespace MythicalWars.Game
             close.RightClicked = zoom.Close;
             EscapeClose.Add(shade.gameObject, zoom.Close);
             var window = Ui.Rect("Window", shade.transform, 0, 0, Ui.Width, Ui.Height);
-            Ui.Image("Face", window, CardView.Face(art, card.CardId), 300, 90, 600, 900);
+            var face = CardView.Create(window, art, card.CardId, null, 600);
+            Ui.Place(face.Rect, 300, 90);
+            face.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
             // A solid plate under the text: nothing of the screen behind shows through the words.
             Ui.Window("Plate", window, art["Board/panel"], 930, 110, 820, 800);
-            Ui.Title("Name", window, card.Name, 56, 960, 140, 760, 90).alignment = TextAlignmentOptions.Left;
+            Ui.Title("Name", window, CardLocalization.Title(card), 56, 960, 140, 760, 90).alignment = TextAlignmentOptions.Left;
             Ui.Text("Meta", window, Meta(card), 26, 960, 240, 760, 50, Ui.Gold, TextAlignmentOptions.Left);
-            Ui.Text("Ability", window, card.Ability ?? "", 30, 960, 300, 760, 500, Ui.Pale, TextAlignmentOptions.TopLeft);
+            Ui.Text("Ability", window, CardLocalization.Effect(card), 30, 960, 300, 760, 350, Ui.Pale, TextAlignmentOptions.TopLeft);
+            Ui.Text("Flavor", window, CardLocalization.Flavor(card), 26, 960, 665, 760, 140, Ui.Pale, TextAlignmentOptions.TopLeft);
             var limit = DeckRules.CopyLimit(card);
-            Ui.Text("Copies", window, limit > 0 ? "Копий в колоде: до " + limit : "В колоду не берётся", 28, 960, 820, 760, 50, Ui.Pale,
+            Ui.Text("Copies", window, limit > 0 ? CardLocalization.Text("Копий в колоде: до ", "Копій у калодзе: да ", "Kopii w talii: maks. ", "Copies per deck: up to ") + limit : CardLocalization.Text("В колоду не берётся", "У калоду не бярэцца", "Nie można dodać do talii", "Cannot be added to a deck"), 28, 960, 820, 760, 50, Ui.Pale,
                 TextAlignmentOptions.Left);
             Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
             return zoom;
@@ -56,7 +59,7 @@ namespace MythicalWars.Game
             foreach (var field in card.Fields)
                 if (field.Name == "classId")
                     cls = field.Text ?? "";
-            return $"{card.CardId} · {Types[card.Type]} · {rarity} · {(cls == "" ? "Класс не указан" : cls)}";
+            return $"{card.CardId} · {CardLocalization.Label(Types[card.Type])} · {CardLocalization.Label(rarity)} · {CardLocalization.Label(cls == "" ? "Класс не указан" : cls)}";
         }
 
         public void Close()

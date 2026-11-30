@@ -31,6 +31,8 @@ def save(image: Image.Image, name: str, palette: bool = True):
 
 
 def faces(folder: Path):
+    for path in sorted((folder / 'textless').glob('*.png')):
+        save(Image.open(path).convert('RGBA').resize((400, 600), Image.LANCZOS), f'CardTemplates/{path.stem}.png')
     for path in sorted((folder / 'full').glob('*.png')):
         save(Image.open(path).convert('RGBA').resize((400, 600), Image.LANCZOS), f'Cards/{path.stem}.png')
     for path in sorted((folder / 'board').glob('*.png')):
@@ -183,7 +185,7 @@ class Receiver(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self):
         name = self.path.strip('/')
-        if not re.fullmatch(r'(full|board)/[A-Z]{3}-\d{3}\.png', name):
+        if not re.fullmatch(r'(full|board|textless)/[A-Z]{3}-\d{3}\.png', name):
             return self.headers_out(400)
         path = self.folder / name
         path.parent.mkdir(parents=True, exist_ok=True)

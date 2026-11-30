@@ -687,3 +687,361 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 41443641f2242c640b1f25457b61c9e2, type: 3}
   - Name: Portraits/ZAV-005
     Sprite: {fileID: 21300000, guid: b54fae2b60803d54c88c3f7a4d1251b5, type: 3}
+  - Name: CardTemplates/CHR-001
+    Sprite: {fileID: 21300000, guid: 12ca482a78164173a73e233f6bac83a9, type: 3}
+  - Name: CardTemplates/CHR-002
+    Sprite: {fileID: 21300000, guid: 71ac1c4f47a5428d92359939afd97606, type: 3}
+  - Name: CardTemplates/CHR-003
+    Sprite: {fileID: 21300000, guid: b54018840860460592cee421cdc53727, type: 3}
+  - Name: CardTemplates/CHR-004
+    Sprite: {fileID: 21300000, guid: 9ca9500c69294a2b959fbba513b5b0f0, type: 3}
+  - Name: CardTemplates/CHR-005
+    Sprite: {fileID: 21300000, guid: 8558bc1ed20c4278b3d50536c72e1639, type: 3}
+  - Name: CardTemplates/CHR-006
+    Sprite: {fileID: 21300000, guid: b31a91b3e1fe49349fceae7518955049, type: 3}
+  - Name: CardTemplates/CHR-007
+    Sprite: {fileID: 21300000, guid: fcbf2c522c3e4ca9bdd8c38c1ad39179, type: 3}
+  - Name: CardTemplates/CHR-008
+    Sprite: {fileID: 21300000, guid: cd422c84ce324e57ab5169931e928a70, type: 3}
+  - Name: CardTemplates/CHR-009
+    Sprite: {fileID: 21300000, guid: 5fe255660b9044b280affb29eb309292, type: 3}
+  - Name: CardTemplates/CHR-010
+    Sprite: {fileID: 21300000, guid: 9624c774888c4095995c4329c3bc586a, type: 3}
+  - Name: CardTemplates/CHR-011
+    Sprite: {fileID: 21300000, guid: 107b498e455648a7adf0a5e1265c724f, type: 3}
+  - Name: CardTemplates/CHR-012
+    Sprite: {fileID: 21300000, guid: 20f502e157114150ab2db13b82ca495f, type: 3}
+  - Name: CardTemplates/CHR-013
+    Sprite: {fileID: 21300000, guid: a2648b24191441cf80106f9653b599df, type: 3}
+  - Name: CardTemplates/CHR-014
+    Sprite: {fileID: 21300000, guid: 488a650085cf4e94881d79a3a7e30c80, type: 3}
+  - Name: CardTemplates/CHR-015
+    Sprite: {fileID: 21300000, guid: f9f8a2c69c53415497fbe0ca0bf45dc4, type: 3}
+  - Name: CardTemplates/CHR-016
+    Sprite: {fileID: 21300000, guid: ca5611c58c46439190cfb923c83e3070, type: 3}
+  - Name: CardTemplates/CHR-017
+    Sprite: {fileID: 21300000, guid: f4a869e526aa4d3fb9906851ad2a61b8, type: 3}
+  - Name: CardTemplates/CHR-018
+    Sprite: {fileID: 21300000, guid: 4ed0ceef23f848899d08fe9f424da5c6, type: 3}
+  - Name: CardTemplates/CHR-019
+    Sprite: {fileID: 21300000, guid: 0734e0046e744975b3b88a22bf82fa04, type: 3}
+  - Name: CardTemplates/CHR-020
+    Sprite: {fileID: 21300000, guid: dfba3fe56e044badb3c7dc5e0b3dcf49, type: 3}
+  - Name: CardTemplates/CHR-021
+    Sprite: {fileID: 21300000, guid: 49c1ecdae87e4559bbbef3a45364fa92, type: 3}
+  - Name: CardTemplates/CHR-022
+    Sprite: {fileID: 21300000, guid: 3c3e9cd29d7b489a8c8d37969d10277d, type: 3}
+  - Name: CardTemplates/CHR-023
+    Sprite: {fileID: 21300000, guid: 43b4c25faf4a427c829a0f656fe36ec4, type: 3}
+  - Name: CardTemplates/CHR-024
+    Sprite: {fileID: 21300000, guid: e8a8d938d0d4411e833a7ee2304ca603, type: 3}
+  - Name: CardTemplates/CHR-025
+    Sprite: {fileID: 21300000, guid: 92b40859b28c4f748b3dbddc874203b4, type: 3}
+  - Name: CardTemplates/CHR-026
+    Sprite: {fileID: 21300000, guid: 832a48038c8a41dcb96c0ceb418a1189, type: 3}
+  - Name: CardTemplates/CHR-027
+    Sprite: {fileID: 21300000, guid: 87c667e2c8884a5c8faf9aabeb60f28b, type: 3}
+  - Name: CardTemplates/CHR-028
+    Sprite: {fileID: 21300000, guid: e0f61c2ce9aa4b04a6606b53e596037e, type: 3}
+  - Name: CardTemplates/CHR-029
+    Sprite: {fileID: 21300000, guid: 17dc983785a14b69ab1ddfc0857b8729, type: 3}
+  - Name: CardTemplates/CHR-030
+    Sprite: {fileID: 21300000, guid: 12deff17e26c4ef1b709454a9543589d, type: 3}
+  - Name: CardTemplates/CHR-031
+    Sprite: {fileID: 21300000, guid: d2ec688f98134545b45bd44091981638, type: 3}
+  - Name: CardTemplates/CHR-032
+    Sprite: {fileID: 21300000, guid: c879bdcf10b948539d7089be27c381cd, type: 3}
+  - Name: CardTemplates/CHR-033
+    Sprite: {fileID: 21300000, guid: e2ed7c35983b415dab0970eb298c415c, type: 3}
+  - Name: CardTemplates/CHR-034
+    Sprite: {fileID: 21300000, guid: 8a57e35baaa74aa092385a072f626311, type: 3}
+  - Name: CardTemplates/CHR-035
+    Sprite: {fileID: 21300000, guid: 5e7c80e99f834e7082fc32c43700e026, type: 3}
+  - Name: CardTemplates/CHR-036
+    Sprite: {fileID: 21300000, guid: 763e87f5714f4e3697a81d1884cd4ed3, type: 3}
+  - Name: CardTemplates/CHR-037
+    Sprite: {fileID: 21300000, guid: b3fd35860839460d9266641e8c5f7925, type: 3}
+  - Name: CardTemplates/CHR-038
+    Sprite: {fileID: 21300000, guid: 7d154814a78845ebbfb042bc35207a37, type: 3}
+  - Name: CardTemplates/CHR-039
+    Sprite: {fileID: 21300000, guid: 9a683cfa8f4d4b2a9b015d5a15d0e672, type: 3}
+  - Name: CardTemplates/CHR-040
+    Sprite: {fileID: 21300000, guid: 677d50b9acee4b718399c54dc8dad559, type: 3}
+  - Name: CardTemplates/CHR-041
+    Sprite: {fileID: 21300000, guid: 37e9a62fc847496d8bc1d7c56bff07d4, type: 3}
+  - Name: CardTemplates/CHR-042
+    Sprite: {fileID: 21300000, guid: fe740c6fcb6240eb86065859e867b1df, type: 3}
+  - Name: CardTemplates/CHR-043
+    Sprite: {fileID: 21300000, guid: 99356fc206ab43d29efc2657882cb571, type: 3}
+  - Name: CardTemplates/CHR-044
+    Sprite: {fileID: 21300000, guid: f3b24338f75d4252929f7de561c764cb, type: 3}
+  - Name: CardTemplates/CHR-045
+    Sprite: {fileID: 21300000, guid: bc0012f1c797475380da824ff1a18f36, type: 3}
+  - Name: CardTemplates/KNZ-001
+    Sprite: {fileID: 21300000, guid: eefc2cf8b5fa476f98f16284f0a314e4, type: 3}
+  - Name: CardTemplates/KNZ-002
+    Sprite: {fileID: 21300000, guid: 46fd15f7d4d94520b49c9d7dc4d7bdd3, type: 3}
+  - Name: CardTemplates/KNZ-003
+    Sprite: {fileID: 21300000, guid: 16af7759fd674fe6aa38e19821d18875, type: 3}
+  - Name: CardTemplates/KNZ-004
+    Sprite: {fileID: 21300000, guid: 9c67274efc634dc1a9e7052f07caabff, type: 3}
+  - Name: CardTemplates/KNZ-005
+    Sprite: {fileID: 21300000, guid: e242a77acc2c4309aca09cc60c31c91f, type: 3}
+  - Name: CardTemplates/KNZ-006
+    Sprite: {fileID: 21300000, guid: 042c8f8a75cd4f94bdfd20b175341943, type: 3}
+  - Name: CardTemplates/KNZ-007
+    Sprite: {fileID: 21300000, guid: 1f888aa5be2c49559ea7b0e1156551c6, type: 3}
+  - Name: CardTemplates/KNZ-008
+    Sprite: {fileID: 21300000, guid: 66453145a6cc4622ac39815e0b4c7665, type: 3}
+  - Name: CardTemplates/KNZ-009
+    Sprite: {fileID: 21300000, guid: e61b1a1599444e4ebb19c0a95581c827, type: 3}
+  - Name: CardTemplates/KNZ-010
+    Sprite: {fileID: 21300000, guid: 23e0ae712f7d41b6a5fe744c897d5b9f, type: 3}
+  - Name: CardTemplates/KNZ-011
+    Sprite: {fileID: 21300000, guid: 5428a4f177224be086f576607cf2233f, type: 3}
+  - Name: CardTemplates/KNZ-012
+    Sprite: {fileID: 21300000, guid: 6b171aff934c4ec7a64c4cc65ab73405, type: 3}
+  - Name: CardTemplates/KNZ-013
+    Sprite: {fileID: 21300000, guid: dd3572af1a45490bb74141dd43a123e6, type: 3}
+  - Name: CardTemplates/KNZ-014
+    Sprite: {fileID: 21300000, guid: 57c5f506d5c04416a4ea2ef09784bb31, type: 3}
+  - Name: CardTemplates/KNZ-015
+    Sprite: {fileID: 21300000, guid: 98225564881a4d45ba139d395bb193ec, type: 3}
+  - Name: CardTemplates/KNZ-016
+    Sprite: {fileID: 21300000, guid: 036bb829b88e45bea2fda735db8a2028, type: 3}
+  - Name: CardTemplates/KNZ-017
+    Sprite: {fileID: 21300000, guid: 9cec8982554a4d0397e1824860caa1af, type: 3}
+  - Name: CardTemplates/KNZ-018
+    Sprite: {fileID: 21300000, guid: dbdbaffe19d148fdab57427feab9f88d, type: 3}
+  - Name: CardTemplates/KNZ-019
+    Sprite: {fileID: 21300000, guid: d457d7e1668a4e8f828d7f418dfb8943, type: 3}
+  - Name: CardTemplates/KNZ-020
+    Sprite: {fileID: 21300000, guid: f413f5e3a351433b810e9e2b9da9aa5a, type: 3}
+  - Name: CardTemplates/KNZ-021
+    Sprite: {fileID: 21300000, guid: 80e4f87663d84e799c84fef841246bb3, type: 3}
+  - Name: CardTemplates/KNZ-022
+    Sprite: {fileID: 21300000, guid: 92bac225565b43dab7fb8e7a7d28e150, type: 3}
+  - Name: CardTemplates/KNZ-023
+    Sprite: {fileID: 21300000, guid: 1a898811f79a4a3dae7b8bd390efa7f7, type: 3}
+  - Name: CardTemplates/KNZ-024
+    Sprite: {fileID: 21300000, guid: 5d91803a184e46e38c7a82b701849731, type: 3}
+  - Name: CardTemplates/KNZ-025
+    Sprite: {fileID: 21300000, guid: 4a410e531e444e93ac50d3358f78b41a, type: 3}
+  - Name: CardTemplates/KNZ-026
+    Sprite: {fileID: 21300000, guid: 354045ceb83c4db3b81ee94210b24002, type: 3}
+  - Name: CardTemplates/KNZ-027
+    Sprite: {fileID: 21300000, guid: c20e87a3df85436a84325b40470f71a1, type: 3}
+  - Name: CardTemplates/KNZ-028
+    Sprite: {fileID: 21300000, guid: fb949d9f87a0490aa20751ffad71c7bf, type: 3}
+  - Name: CardTemplates/KNZ-029
+    Sprite: {fileID: 21300000, guid: 5feae02354294ca9b4abc0afa3e6df0b, type: 3}
+  - Name: CardTemplates/KNZ-030
+    Sprite: {fileID: 21300000, guid: 071e94253e664046b091df3a659ec796, type: 3}
+  - Name: CardTemplates/KNZ-031
+    Sprite: {fileID: 21300000, guid: f8d593ebb07b4eadb3d4056b4220947b, type: 3}
+  - Name: CardTemplates/KNZ-032
+    Sprite: {fileID: 21300000, guid: 2ef72c8e8c984e9187429699a89b3f47, type: 3}
+  - Name: CardTemplates/KNZ-033
+    Sprite: {fileID: 21300000, guid: b9638dfb63884c49ab74baaa79053efa, type: 3}
+  - Name: CardTemplates/KNZ-034
+    Sprite: {fileID: 21300000, guid: ef01717e163349f1aadbed2240d0eaac, type: 3}
+  - Name: CardTemplates/KNZ-035
+    Sprite: {fileID: 21300000, guid: 2e9e12386c3345f693d23b938a596ed5, type: 3}
+  - Name: CardTemplates/KNZ-036
+    Sprite: {fileID: 21300000, guid: 81cb2bc21c7c49938e23adff9a80e7d3, type: 3}
+  - Name: CardTemplates/KNZ-037
+    Sprite: {fileID: 21300000, guid: 9720f274e3c3492aa0e2d52948701a22, type: 3}
+  - Name: CardTemplates/KNZ-038
+    Sprite: {fileID: 21300000, guid: 5c4f58da364340369e3691da96102f21, type: 3}
+  - Name: CardTemplates/KNZ-039
+    Sprite: {fileID: 21300000, guid: a5aa85340e504f65a3c4131b6e3eba84, type: 3}
+  - Name: CardTemplates/NCR-001
+    Sprite: {fileID: 21300000, guid: d5bd81b32363476aa816c9b8747a09fc, type: 3}
+  - Name: CardTemplates/NCR-002
+    Sprite: {fileID: 21300000, guid: 4e8991d332004edb9d963beaa3eb15c8, type: 3}
+  - Name: CardTemplates/NCR-003
+    Sprite: {fileID: 21300000, guid: 0da8e45f9b9f42a395645e069a978607, type: 3}
+  - Name: CardTemplates/NCR-004
+    Sprite: {fileID: 21300000, guid: d93d8d3aa08f4f60a7b6c4fe038245f6, type: 3}
+  - Name: CardTemplates/NCR-005
+    Sprite: {fileID: 21300000, guid: d04aaee51ebe4679939c726f30ec0d61, type: 3}
+  - Name: CardTemplates/NCR-006
+    Sprite: {fileID: 21300000, guid: 9f29230a3c9445f7927cb121a5929571, type: 3}
+  - Name: CardTemplates/NCR-007
+    Sprite: {fileID: 21300000, guid: 3797931d8ae149698dbf7990dd86766d, type: 3}
+  - Name: CardTemplates/NCR-008
+    Sprite: {fileID: 21300000, guid: 54ba490a5243479f99acfc3d70c176ee, type: 3}
+  - Name: CardTemplates/NCR-009
+    Sprite: {fileID: 21300000, guid: 88ba9c5bcac94ec9a38af846868176c5, type: 3}
+  - Name: CardTemplates/NCR-010
+    Sprite: {fileID: 21300000, guid: 980744c67f384342a4b1073e426c2ae8, type: 3}
+  - Name: CardTemplates/NCR-011
+    Sprite: {fileID: 21300000, guid: 88047e3509234efcaa3bce85aea8ea0b, type: 3}
+  - Name: CardTemplates/NCR-012
+    Sprite: {fileID: 21300000, guid: b9659cfa84d4478f87f365ed737b60ee, type: 3}
+  - Name: CardTemplates/NCR-013
+    Sprite: {fileID: 21300000, guid: 40fac27051db438292d46fc92b90493f, type: 3}
+  - Name: CardTemplates/NCR-014
+    Sprite: {fileID: 21300000, guid: 456ae9806f7348ae92c8026a96fc4939, type: 3}
+  - Name: CardTemplates/NCR-015
+    Sprite: {fileID: 21300000, guid: a29e7aeef1d5418eb4a6478b27233b30, type: 3}
+  - Name: CardTemplates/NCR-017
+    Sprite: {fileID: 21300000, guid: 06f76f6b787c4faca7010bba6372f9b2, type: 3}
+  - Name: CardTemplates/NCR-018
+    Sprite: {fileID: 21300000, guid: f9083c2a754d4a6b9ed3c70ac2cdb2e6, type: 3}
+  - Name: CardTemplates/NCR-019
+    Sprite: {fileID: 21300000, guid: 4f7da47869504828b2e3551835d7cd01, type: 3}
+  - Name: CardTemplates/NCR-020
+    Sprite: {fileID: 21300000, guid: 22dde7ba1a0842fe947ec82acb5d49ce, type: 3}
+  - Name: CardTemplates/NCR-021
+    Sprite: {fileID: 21300000, guid: d94f98fefac04c568799034ee87d731d, type: 3}
+  - Name: CardTemplates/NCR-022
+    Sprite: {fileID: 21300000, guid: e70b52fa3cd34e19984ad5273b87492a, type: 3}
+  - Name: CardTemplates/NCR-023
+    Sprite: {fileID: 21300000, guid: 1f4602252f3d402bbf2f65393b07f3fd, type: 3}
+  - Name: CardTemplates/NCR-024
+    Sprite: {fileID: 21300000, guid: b0ef269c2bd443ee89e7369ce2733061, type: 3}
+  - Name: CardTemplates/NCR-025
+    Sprite: {fileID: 21300000, guid: 38bde6d3123b43e9816a10ae2fb8fcd2, type: 3}
+  - Name: CardTemplates/NCR-026
+    Sprite: {fileID: 21300000, guid: 1e42f88844e64f6eaef1f4fa3eb8263c, type: 3}
+  - Name: CardTemplates/NCR-027
+    Sprite: {fileID: 21300000, guid: 998eb383c9cc45a49bfac8f12f489431, type: 3}
+  - Name: CardTemplates/NCR-028
+    Sprite: {fileID: 21300000, guid: 126b4813f6384b089046aa994f195ff1, type: 3}
+  - Name: CardTemplates/NCR-029
+    Sprite: {fileID: 21300000, guid: 0babe67dd0f341968f12212626e038e5, type: 3}
+  - Name: CardTemplates/NCR-030
+    Sprite: {fileID: 21300000, guid: 84ed27c9928447aba1cde76befa00def, type: 3}
+  - Name: CardTemplates/NEU-001
+    Sprite: {fileID: 21300000, guid: 0789b55419964ed0a8f0cee186d400ef, type: 3}
+  - Name: CardTemplates/NEU-002
+    Sprite: {fileID: 21300000, guid: 43d4db45367c49aa94b280a080a70d6b, type: 3}
+  - Name: CardTemplates/NEU-003
+    Sprite: {fileID: 21300000, guid: 33bf3c1c77cf4145bf846e63f8d8e479, type: 3}
+  - Name: CardTemplates/NEU-004
+    Sprite: {fileID: 21300000, guid: cdde5ad4c06d41b1aad49a1a7c4c2dbd, type: 3}
+  - Name: CardTemplates/NEU-005
+    Sprite: {fileID: 21300000, guid: 68d520f8adcc44338b4c586493651091, type: 3}
+  - Name: CardTemplates/NEU-006
+    Sprite: {fileID: 21300000, guid: 009a4488f72843b18e30f3b6e3dc050b, type: 3}
+  - Name: CardTemplates/NEU-007
+    Sprite: {fileID: 21300000, guid: 55978dfb289c43f4a04b934962b00905, type: 3}
+  - Name: CardTemplates/NEU-008
+    Sprite: {fileID: 21300000, guid: f2f3787313574808a8b5aae579449408, type: 3}
+  - Name: CardTemplates/NEU-009
+    Sprite: {fileID: 21300000, guid: 9360da87972f4fa5850a13855491950c, type: 3}
+  - Name: CardTemplates/NEU-010
+    Sprite: {fileID: 21300000, guid: 58b3ddf5c6df4e098caa2e1e67d103d1, type: 3}
+  - Name: CardTemplates/NEU-011
+    Sprite: {fileID: 21300000, guid: 19b21d72964e4c2fb29b8d168a976fec, type: 3}
+  - Name: CardTemplates/NEU-012
+    Sprite: {fileID: 21300000, guid: e12f3dd04246430caaa1254abac8245e, type: 3}
+  - Name: CardTemplates/NEU-013
+    Sprite: {fileID: 21300000, guid: d83fa921f4214dfe9960ded48fe3997e, type: 3}
+  - Name: CardTemplates/NEU-014
+    Sprite: {fileID: 21300000, guid: 414e633cbb49469ebf03f25ff87586a7, type: 3}
+  - Name: CardTemplates/NEU-015
+    Sprite: {fileID: 21300000, guid: 5ba8deb5633b46b08b7dbeb2ef81e140, type: 3}
+  - Name: CardTemplates/NEU-016
+    Sprite: {fileID: 21300000, guid: 2c012eda09724223a1612bc4a26ccc19, type: 3}
+  - Name: CardTemplates/NEU-017
+    Sprite: {fileID: 21300000, guid: 7f17bace020f402482ad1a68436757b1, type: 3}
+  - Name: CardTemplates/NEU-018
+    Sprite: {fileID: 21300000, guid: 064a2c463a6b4c14adae2966baec2765, type: 3}
+  - Name: CardTemplates/NEU-019
+    Sprite: {fileID: 21300000, guid: 0b36fb0fa90d418299ba16ade4369196, type: 3}
+  - Name: CardTemplates/NEU-020
+    Sprite: {fileID: 21300000, guid: caccf3f4cb9e47fd9039c63acb617577, type: 3}
+  - Name: CardTemplates/NEU-021
+    Sprite: {fileID: 21300000, guid: 74e66e363efd48d9ac2055baaea3e792, type: 3}
+  - Name: CardTemplates/NEU-022
+    Sprite: {fileID: 21300000, guid: fb9d97c85508427d833d75eeb4804f29, type: 3}
+  - Name: CardTemplates/NEU-023
+    Sprite: {fileID: 21300000, guid: c01ffb215f6e4ed89d5696f8cc0f30b6, type: 3}
+  - Name: CardTemplates/NEU-024
+    Sprite: {fileID: 21300000, guid: bd50cee4d6f44afb9939dbe7c58ce826, type: 3}
+  - Name: CardTemplates/NEU-025
+    Sprite: {fileID: 21300000, guid: 2f80e8b9fd854d9c9e787cd9f65c0677, type: 3}
+  - Name: CardTemplates/NEU-026
+    Sprite: {fileID: 21300000, guid: 14fe554308834c83a9edf8bb66f1794e, type: 3}
+  - Name: CardTemplates/NEU-027
+    Sprite: {fileID: 21300000, guid: c36b5bd9d8f049e09529fd0a66105f0c, type: 3}
+  - Name: CardTemplates/NEU-028
+    Sprite: {fileID: 21300000, guid: a7a8e9d41e4043469426a60b23e7ccd4, type: 3}
+  - Name: CardTemplates/NEU-029
+    Sprite: {fileID: 21300000, guid: dba4abd8491942b6936b6465d1b72d70, type: 3}
+  - Name: CardTemplates/NEU-030
+    Sprite: {fileID: 21300000, guid: b8364525b87b48a6980318e1cba2748c, type: 3}
+  - Name: CardTemplates/NEU-031
+    Sprite: {fileID: 21300000, guid: 22e61ba30e5349f08cd3b17a3f65edb0, type: 3}
+  - Name: CardTemplates/NEU-032
+    Sprite: {fileID: 21300000, guid: feea0bcd8ffa4af79c1309e05c7dd3da, type: 3}
+  - Name: CardTemplates/NEU-033
+    Sprite: {fileID: 21300000, guid: 6f1ebd6161fa4e73b53ca60649bbbecc, type: 3}
+  - Name: CardTemplates/NEU-034
+    Sprite: {fileID: 21300000, guid: b4840c4b424548df98f28e4a17f2a458, type: 3}
+  - Name: CardTemplates/NEU-035
+    Sprite: {fileID: 21300000, guid: 22460bbb8a7b4e70ac0078e7f983a6b1, type: 3}
+  - Name: CardTemplates/NEU-036
+    Sprite: {fileID: 21300000, guid: 554abda14bbf4f1788b5db92f4105d61, type: 3}
+  - Name: CardTemplates/NEU-037
+    Sprite: {fileID: 21300000, guid: f2d7c049403e47919b79194c9991243e, type: 3}
+  - Name: CardTemplates/NEU-038
+    Sprite: {fileID: 21300000, guid: 3a7e2a2efa0949bc9d27c4bc3630bb71, type: 3}
+  - Name: CardTemplates/NEU-039
+    Sprite: {fileID: 21300000, guid: 60732bee0e3b4d9f8cb37e038bb2c3c2, type: 3}
+  - Name: CardTemplates/NEU-040
+    Sprite: {fileID: 21300000, guid: 426bdbe3e72c40aaa3c931c61c72e1b9, type: 3}
+  - Name: CardTemplates/NEU-041
+    Sprite: {fileID: 21300000, guid: fe0d1991772040148aeece1b64b68424, type: 3}
+  - Name: CardTemplates/NEU-042
+    Sprite: {fileID: 21300000, guid: cf4b2d1bda65473aa52445dcf3081b1d, type: 3}
+  - Name: CardTemplates/NEU-043
+    Sprite: {fileID: 21300000, guid: 8f13b4c268bf4a40b22ffacbd961961f, type: 3}
+  - Name: CardTemplates/NEU-044
+    Sprite: {fileID: 21300000, guid: 1cad80d9b42a4402ae89569f34bcb343, type: 3}
+  - Name: CardTemplates/NEU-045
+    Sprite: {fileID: 21300000, guid: 00f71bf5c5824910aedce3800e7ff49c, type: 3}
+  - Name: CardTemplates/NEU-046
+    Sprite: {fileID: 21300000, guid: ac4da460bb1d4ef2a3cf4a4c75eb9557, type: 3}
+  - Name: CardTemplates/NEU-047
+    Sprite: {fileID: 21300000, guid: 126de6919974493887cdccc45beff7ea, type: 3}
+  - Name: CardTemplates/NEU-048
+    Sprite: {fileID: 21300000, guid: 678026c6ced74071ab1ad8be78a39f35, type: 3}
+  - Name: CardTemplates/NEU-049
+    Sprite: {fileID: 21300000, guid: 89b26cbbe0574a5580ec3b0185815e46, type: 3}
+  - Name: CardTemplates/SYS-001
+    Sprite: {fileID: 21300000, guid: f4d485bb784548d48ff365f680b981fd, type: 3}
+  - Name: CardTemplates/TKN-001
+    Sprite: {fileID: 21300000, guid: d90750fcfdae4157b77a44ea642b2202, type: 3}
+  - Name: CardTemplates/TKN-002
+    Sprite: {fileID: 21300000, guid: d024c911a2de4bf9ba89d4e65a1bf30c, type: 3}
+  - Name: CardTemplates/TKN-003
+    Sprite: {fileID: 21300000, guid: 323ff14312f24050b9642201f37e8d98, type: 3}
+  - Name: CardTemplates/TKN-004
+    Sprite: {fileID: 21300000, guid: 0e9ef28f855d49f99777a89fd53ba172, type: 3}
+  - Name: CardTemplates/TKN-005
+    Sprite: {fileID: 21300000, guid: e4cf99394bf144d1a905c251a8226d35, type: 3}
+  - Name: CardTemplates/TKN-006
+    Sprite: {fileID: 21300000, guid: 591de0dc219d4cab8d5cb253b254d85d, type: 3}
+  - Name: CardTemplates/TKN-007
+    Sprite: {fileID: 21300000, guid: 8892f50d686b42d5ab8873977412c06f, type: 3}
+  - Name: CardTemplates/TKN-008
+    Sprite: {fileID: 21300000, guid: 54dc9dc9ebea4c38843d76e69dc4d983, type: 3}
+  - Name: CardTemplates/TKN-009
+    Sprite: {fileID: 21300000, guid: 044542cd371443fca75814f2c38b46bf, type: 3}
+  - Name: CardTemplates/TKN-010
+    Sprite: {fileID: 21300000, guid: 677e4ec9266f46f1b2882012fdc6e198, type: 3}
+  - Name: CardTemplates/TKN-011
+    Sprite: {fileID: 21300000, guid: d941b4182ef6419a8ea55088bd6605ed, type: 3}
+  - Name: CardTemplates/ZAV-001
+    Sprite: {fileID: 21300000, guid: 744c6849a169438b9488239954a3e1bd, type: 3}
+  - Name: CardTemplates/ZAV-002
+    Sprite: {fileID: 21300000, guid: 14ff47d151dc492389160e44ea1cbf10, type: 3}
+  - Name: CardTemplates/ZAV-003
+    Sprite: {fileID: 21300000, guid: adb0f6edd9f34f8ca15bbd8374350e65, type: 3}
+  - Name: CardTemplates/ZAV-004
+    Sprite: {fileID: 21300000, guid: 821a0e0d529242b6b4030a886a792ead, type: 3}
+  - Name: CardTemplates/ZAV-005
+    Sprite: {fileID: 21300000, guid: 5e782c544c584c079e44b2496dee9faa, type: 3}

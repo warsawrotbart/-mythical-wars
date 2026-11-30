@@ -72,7 +72,7 @@ namespace MythicalWars.Game
                 grid._plates[i].type = Image.Type.Sliced;
                 grid._counts[i] = Ui.Number("Count", grid._plates[i].transform, "", 34, 0, -1, 64, 48);
             }
-            grid._empty = Ui.Text("Empty", window.transform, "Нет карт по выбранным фильтрам.", 30, 0, 0, Width, Height).gameObject;
+            grid._empty = Ui.Text("Empty", window.transform, CardLocalization.Text("Нет карт по выбранным фильтрам.", "Няма карт паводле выбраных фільтраў.", "Brak kart pasujących do filtrów.", "No cards match the selected filters."), 30, 0, 0, Width, Height).gameObject;
             grid._empty.SetActive(false);
             grid._bar = Ui.Panel("Bar", parent, null, new Color(0, 0, 0, .45f), BarX, Y, BarWidth, Height, true).rectTransform;
             grid._thumb = Ui.Panel("Thumb", grid._bar, null, Ui.Bronze, 0, 0, BarWidth, ThumbMin, true).rectTransform;

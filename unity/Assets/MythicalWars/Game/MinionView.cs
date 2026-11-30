@@ -79,7 +79,7 @@ namespace MythicalWars.Game
             if (_time.enabled)
                 _time.sprite = _art[minion.Affinity == TimeAffinity.Night ? "Board/moon" : "Board/sun"];
             _time.color = minion.Vulnerable ? new Color(1, .45f, .45f) : Color.white;
-            _state.text = minion.Frozen ? "скована" : minion.Stealth ? "маскировка" : minion.Reborn ? "перерождение" : "";
+            _state.text = minion.Frozen ? CardLocalization.Text("скована", "скаваная", "zamrożenie", "frozen") : minion.Stealth ? CardLocalization.Text("маскировка", "маскіроўка", "ukrycie", "stealth") : minion.Reborn ? CardLocalization.Text("перерождение", "перараджэнне", "odrodzenie", "reborn") : "";
             _stateBand.enabled = _state.text != "";
         }
 

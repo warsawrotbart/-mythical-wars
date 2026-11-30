@@ -25,22 +25,22 @@ namespace MythicalWars.Game
             Action<DeckDefinition, DeckDefinition> onStart, Action onBack)
         {
             var decks = data.Decks.Concat(DeckNames.Sorted(userDecks, deck => deck.Name)).ToList();
-            var reasons = decks.Select(deck => DeckRules.Check(deck, data).Errors.FirstOrDefault()).ToList();
+            var reasons = decks.Select(deck => CardLocalization.Label(DeckRules.Check(deck, data).Errors.FirstOrDefault())).ToList();
             var valid = decks.Where((deck, i) => reasons[i] == null).ToList();
             _deckId = Pick(valid, _deckId, 0);
             _enemyDeckId = Pick(valid, _enemyDeckId, 1);
             Backdrop.Create(stage, art);
-            Ui.Title("Title", stage, "Выбор колоды", 96, 150, 70, 1200, 130).alignment = TextAlignmentOptions.Left;
+            Ui.Title("Title", stage, CardLocalization.Text("Выбор колоды", "Выбар калоды", "Wybór talii", "Choose a deck"), 96, 150, 70, 1200, 130).alignment = TextAlignmentOptions.Left;
             Ui.Line(stage, 40, 206, 1300);
             var hint = Ui.Text("Hint", stage, "", 26, 150, 1016, 1300, 50, Ui.Amber, TextAlignmentOptions.Left);
             // Deck names are shown as typed: tags in them are not markup.
             hint.richText = false;
-            Column(stage, art, decks, reasons, hint, "Ваша колода", 150, _deckId, id => _deckId = id);
-            Column(stage, art, decks, reasons, hint, "Колода соперника", 840, _enemyDeckId, id => _enemyDeckId = id);
-            var start = Ui.Button("Start", stage, art["Board/panel"], Ui.Chosen, "В бой", 52, 840, 900, 620, 104,
+            Column(stage, art, decks, reasons, hint, CardLocalization.Text("Ваша колода", "Ваша калода", "Twoja talia", "Your deck"), 150, _deckId, id => _deckId = id);
+            Column(stage, art, decks, reasons, hint, CardLocalization.Text("Колода соперника", "Калода суперніка", "Talia przeciwnika", "Opponent’s deck"), 840, _enemyDeckId, id => _enemyDeckId = id);
+            var start = Ui.Button("Start", stage, art["Board/panel"], Ui.Chosen, CardLocalization.Text("В бой", "У бой", "Do walki", "To battle"), 52, 840, 900, 620, 104,
                 () => onStart(Find(valid, _deckId), Find(valid, _enemyDeckId)));
             start.interactable = Find(valid, _deckId) != null && Find(valid, _enemyDeckId) != null;
-            Ui.Button("Back", stage, art["Board/panel"], Ui.Dark, "Назад", 42, 150, 900, 300, 104, onBack);
+            Ui.Button("Back", stage, art["Board/panel"], Ui.Dark, CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 42, 150, 900, 300, 104, onBack);
         }
 
         // A choice that is gone falls to the valid deck at the given place, or to the first one.

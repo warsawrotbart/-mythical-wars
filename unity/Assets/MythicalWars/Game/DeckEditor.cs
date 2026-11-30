@@ -24,10 +24,10 @@ namespace MythicalWars.Game
         private const float ContentsView = 450;
         private const int MaxName = 60;
         private const int MaxReasons = 4;
-        private const string NewName = "Новая колода";
-        private const string NoName = "Без названия";
-        private const string WriteFailed = "Не удалось сохранить колоду.";
-        private const string DeleteFailed = "Ошибка удаления из хранилища.";
+        private static string NewName => CardLocalization.Label("Новая колода");
+        private static string NoName => CardLocalization.Label("Без названия");
+        private static string WriteFailed => CardLocalization.Label("Не удалось сохранить колоду.");
+        private static string DeleteFailed => CardLocalization.Label("Ошибка удаления из хранилища.");
 
         // A new deck takes a class that has a hero in the data.
         private static readonly (string ClassId, CardClass Class)[] NewClasses =
@@ -115,14 +115,14 @@ namespace MythicalWars.Game
         {
             Ui.Clear(_panel);
             _open = null;
-            Ui.Title("Title", _panel, "Колоды", 48, X, 150, Width, 70).alignment = TextAlignmentOptions.Left;
+            Ui.Title("Title", _panel, CardLocalization.Text("Колоды", "Калоды", "Talie", "Decks"), 48, X, 150, Width, 70).alignment = TextAlignmentOptions.Left;
             var window = Ui.Panel("Deck List", _panel, null, Color.clear, X, 232, Width, ListView, true);
             window.gameObject.AddComponent<RectMask2D>();
             SortOwn();
             var height = 2 * GroupHeight + (_ready.Count + _own.Count) * RowStep;
             var rows = Ui.Rect("Rows", window.transform, 0, 0, Width, height);
             var y = 0f;
-            foreach (var (title, decks) in new[] { ("Готовые колоды", _ready), ("Свои колоды", _own) })
+            foreach (var (title, decks) in new[] { (CardLocalization.Text("Готовые колоды", "Гатовыя калоды", "Gotowe talie", "Preset decks"), _ready), (CardLocalization.Text("Свои колоды", "Свае калоды", "Własne talie", "My decks"), _own) })
             {
                 Ui.Text(title, rows, title, 26, 0, y, Width, GroupHeight, Ui.Gold, TextAlignmentOptions.Left);
                 y += GroupHeight;
@@ -151,7 +151,7 @@ namespace MythicalWars.Game
             Ui.Image("Hero", button.transform, HeroArt.Portrait(_art, deck.Class, false), 12, 10, 60, 60);
             Plain(Ui.Text("Name", button.transform, deck.Name, 28, 86, 6, Width - 100, 40, Ui.Pale, TextAlignmentOptions.Left));
             var state = deck.ClassId + " · " + check.Total + "/" + DeckRules.DeckSize;
-            Ui.Text("State", button.transform, check.Ok ? state : state + " · не готова", 22, 86, 46, Width - 100, 28, check.Ok ? Ui.Pale : Ui.Red,
+            Ui.Text("State", button.transform, check.Ok ? state : state + CardLocalization.Label(" · не готова"), 22, 86, 46, Width - 100, 28, check.Ok ? Ui.Pale : Ui.Red,
                 TextAlignmentOptions.Left);
         }
 
@@ -168,18 +168,18 @@ namespace MythicalWars.Game
             EscapeClose.Add(shade.gameObject, () => UnityEngine.Object.Destroy(shade.gameObject));
             var window = Ui.Rect("Window", shade.transform, 0, 0, Ui.Width, Ui.Height);
             Ui.Window("Panel", window, _art["Board/panel"], 610, 300, 700, 480);
-            Ui.Title("Title", window, "Класс новой колоды", 44, 650, 314, 620, 70);
+            Ui.Title("Title", window, CardLocalization.Text("Класс новой колоды", "Клас новай калоды", "Klasa nowej talii", "New deck class"), 44, 650, 314, 620, 70);
             for (var i = 0; i < NewClasses.Length; i++)
             {
                 var item = NewClasses[i];
-                var button = Ui.Button(item.ClassId, window, _art["Board/panel"], Ui.Dark, item.ClassId, 36, 660, 400 + i * 100, 600, 84, () =>
+                var button = Ui.Button(item.ClassId, window, _art["Board/panel"], Ui.Dark, CardLocalization.Label(item.ClassId), 36, 660, 400 + i * 100, 600, 84, () =>
                 {
                     UnityEngine.Object.Destroy(shade.gameObject);
                     Create(item.ClassId, item.Class);
                 });
                 Ui.Image("Hero", button.transform, HeroArt.Portrait(_art, item.Class, false), 12, 10, 64, 64);
             }
-            Ui.Button("Cancel", window, _art["Board/panel"], Ui.Dark, "Отмена", 32, 810, 700, 300, 64,
+            Ui.Button("Cancel", window, _art["Board/panel"], Ui.Dark, CardLocalization.Text("Отмена", "Скасаваць", "Anuluj", "Cancel"), 32, 810, 700, 300, 64,
                 () => UnityEngine.Object.Destroy(shade.gameObject));
             Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
         }
@@ -215,14 +215,14 @@ namespace MythicalWars.Game
             _lines = null;
             if (deck.Own)
             {
-                Ui.Button("Copy", _panel, _art["Board/panel"], Ui.Dark, "Копировать", 30, X, 900, 240, 64, () => Copy(deck));
-                Ui.Button("Delete", _panel, _art["Board/panel"], Ui.Dark, "Удалить", 30, X + 250, 900, 240, 64, () => Delete(deck));
+                Ui.Button("Copy", _panel, _art["Board/panel"], Ui.Dark, CardLocalization.Text("Копировать", "Капіяваць", "Kopiuj", "Copy"), 30, X, 900, 240, 64, () => Copy(deck));
+                Ui.Button("Delete", _panel, _art["Board/panel"], Ui.Dark, CardLocalization.Text("Удалить", "Выдаліць", "Usuń", "Delete"), 30, X + 250, 900, 240, 64, () => Delete(deck));
             }
             else
             {
-                Ui.Button("Copy", _panel, _art["Board/panel"], Ui.Dark, "Копировать в свои", 30, X, 900, Width, 64, () => Copy(deck));
+                Ui.Button("Copy", _panel, _art["Board/panel"], Ui.Dark, CardLocalization.Text("Копировать в свои", "Капіяваць у свае", "Kopiuj do własnych", "Copy to my decks"), 30, X, 900, Width, 64, () => Copy(deck));
             }
-            Ui.Button("To List", _panel, _art["Board/panel"], Ui.Dark, "К списку колод", 34, X, 982, Width, 70, ShowList);
+            Ui.Button("To List", _panel, _art["Board/panel"], Ui.Dark, CardLocalization.Text("К списку колод", "Да спіса калод", "Wróć do talii", "Back to decks"), 34, X, 982, Width, 70, ShowList);
             Refresh();
             _onDeck();
         }
@@ -231,11 +231,11 @@ namespace MythicalWars.Game
         {
             var check = DeckRules.Check(_open.ClassId, _open.Cards, _data);
             _state.text = _open.ClassId + " · " + check.Total + "/" + DeckRules.DeckSize;
-            _verdict.text = check.Ok ? "Колода соответствует проверяемым ограничениям" : "Колода ещё не готова";
+            _verdict.text = check.Ok ? CardLocalization.Text("Колода соответствует проверяемым ограничениям", "Калода адпавядае абмежаванням", "Talia spełnia wymagania", "Deck meets the requirements") : CardLocalization.Text("Колода ещё не готова", "Калода яшчэ не гатовая", "Talia nie jest jeszcze gotowa", "Deck is not ready");
             _verdict.color = check.Ok ? Ui.Green : Ui.Red;
-            var lines = check.Errors.Take(MaxReasons).ToList();
+            var lines = check.Errors.Take(MaxReasons).Select(CardLocalization.Label).ToList();
             if (check.Errors.Count > MaxReasons)
-                lines.Add("…и ещё " + (check.Errors.Count - MaxReasons));
+                lines.Add(CardLocalization.Label("…и ещё ") + (check.Errors.Count - MaxReasons));
             // The web shows its warning under a ready deck only.
             if (!_open.Own)
                 lines.AddRange(check.Warnings.Select(warning =>
@@ -257,7 +257,7 @@ namespace MythicalWars.Game
                 .ToList();
             _lines = Ui.Rect("Lines", _contents, 0, 0, Width, Math.Max(1, entries.Count) * LineStep);
             if (entries.Count == 0)
-                Ui.Text("Empty", _lines, "Пока нет карт. Нажимайте на карты слева.", 22, 0, 0, Width, 88, Ui.Pale);
+                Ui.Text("Empty", _lines, CardLocalization.Text("Пока нет карт. Нажимайте на карты слева.", "Пакуль няма карт. Націскайце на карты злева.", "Brak kart. Kliknij karty po lewej.", "No cards yet. Click cards on the left."), 22, 0, 0, Width, 88, Ui.Pale);
             for (var i = 0; i < entries.Count; i++)
                 Line(entries[i].Entry, entries[i].Card, i * LineStep);
             _scroll.Bind(_lines, entries.Count * LineStep - (LineStep - LineHeight), ContentsView, LineStep, _scroll.First);
@@ -268,7 +268,7 @@ namespace MythicalWars.Game
             var line = Ui.Panel(entry.CardId, _lines, _art["Board/panel"], Ui.Dark, 0, y, Width, LineHeight, true);
             line.type = Image.Type.Sliced;
             Ui.Number("Cost", line.transform, card?.CostValue?.ToString() ?? "—", 26, 4, 0, 52, LineHeight);
-            Ui.Text("Name", line.transform, card?.Name ?? "Карта отсутствует", 22, 62, 0, Width - 140, LineHeight, Ui.Pale, TextAlignmentOptions.Left)
+            Ui.Text("Name", line.transform, card == null ? CardLocalization.Text("Карта отсутствует", "Карта адсутнічае", "Brak karty", "Card missing") : CardLocalization.Title(card), 22, 62, 0, Width - 140, LineHeight, Ui.Pale, TextAlignmentOptions.Left)
                 .textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Text("Count", line.transform, "×" + entry.Count, 24, Width - 74, 0, 62, LineHeight, Ui.Gold, TextAlignmentOptions.Right);
             var pointer = line.gameObject.AddComponent<PointerRelay>();
@@ -303,7 +303,7 @@ namespace MythicalWars.Game
         // A copy is a deck of the player with the same class and cards.
         private void Copy(Deck deck)
         {
-            var name = deck.Name + " · копия";
+            var name = deck.Name + CardLocalization.Text(" · копия", " · копія", " · kopia", " · copy");
             if (name.Length > MaxName)
                 name = name.Substring(0, MaxName);
             var copy = new Deck(SaveStore.NewDeckId(), name, deck.ClassId, deck.Class, deck.Cards, true, false);
@@ -314,7 +314,11 @@ namespace MythicalWars.Game
 
         private void Delete(Deck deck)
         {
-            MainMenu.Confirm(_stage, _art, $"Удалить колоду «{deck.Name}»? Это не удалит карты из библиотеки.", "Удалить", () =>
+            MainMenu.Confirm(_stage, _art, CardLocalization.Text(
+                $"Удалить колоду «{deck.Name}»? Карты останутся в библиотеке.",
+                $"Выдаліць калоду «{deck.Name}»? Карты застануцца ў бібліятэцы.",
+                $"Usunąć talię „{deck.Name}”? Karty pozostaną w bibliotece.",
+                $"Delete the deck “{deck.Name}”? Its cards will stay in the library."), CardLocalization.Text("Удалить", "Выдаліць", "Usuń", "Delete"), () =>
             {
                 // A deck that was never written has no file: it only leaves the list.
                 if (deck.Written && !_store.DeleteDeck(deck.DeckId))

@@ -15,6 +15,9 @@ namespace MythicalWars.Game
         private BattleArt _art;
         private Glow _glow;
         private Image _face;
+        private TextMeshProUGUI _title;
+        private TextMeshProUGUI _effect;
+        private TextMeshProUGUI _flavor;
         private Image _back;
         private Image _burn;
         private Image _costGem;
@@ -38,7 +41,13 @@ namespace MythicalWars.Game
             view.Uid = uid;
             view.CardId = cardId;
             view._glow = MythicalWars.Game.Glow.Create("Glow", rect, art["Board/glow_card"], -18 * scale, -18 * scale, 212 * scale, 300 * scale);
-            view._face = Ui.Image("Face", rect, cardId == null ? null : Face(art, cardId), 0, 0, width, Height * scale, true);
+            view._face = Ui.Image("Face", rect, null, 0, 0, width, Height * scale, true);
+            view._title = FaceText("Title", rect, 174, 752, 676, 97, 60, scale, Ui.Gold);
+            view._effect = FaceText("Effect", rect, 162, 1096, 700, 206, 54, scale, new Color(.17f, .13f, .10f));
+            view._flavor = FaceText("Flavor", rect, 284, 1338, 456, 60, 28, scale, new Color(.17f, .13f, .10f));
+            view._flavor.fontStyle = FontStyles.Italic;
+            view.RefreshFace();
+            CardLocalization.LanguageChanged += view.RefreshFace;
             view._burn = Ui.Panel("Burn", rect, art["Board/panel"], new Color(1, .35f, .1f, .28f), 8 * scale, 8 * scale, width - 16 * scale, (Height - 16) * scale);
             view._burn.type = Image.Type.Sliced;
             view._burn.enabled = false;
@@ -58,7 +67,30 @@ namespace MythicalWars.Game
                 return;
             CardId = cardId;
             name = "Card " + cardId;
-            _face.sprite = cardId == null ? null : Face(_art, cardId);
+            RefreshFace();
+        }
+
+        private static TextMeshProUGUI FaceText(string name, Transform parent, float x, float y, float width, float height,
+            float size, float scale, Color color)
+        {
+            var unit = Width * scale / 1024;
+            var label = Ui.Text(name, parent, "", size * unit, x * unit, y * unit, width * unit, height * unit, color, outlined: false);
+            label.fontSizeMin = size * unit * .3f;
+            label.overflowMode = TextOverflowModes.Truncate;
+            label.richText = false;
+            return label;
+        }
+
+        private void RefreshFace()
+        {
+            var id = CardId == BattleEngine.CoinId ? "SYS-001" : CardId;
+            var template = id == null ? null : _art.Find("CardTemplates/" + id);
+            var text = (Title: "", Effect: "", Flavor: "");
+            var localized = template != null && CardLocalization.TryReadFace(id, out text);
+            _face.sprite = localized ? template : id == null ? null : Face(_art, id);
+            _title.text = localized ? text.Title : "";
+            _effect.text = localized ? text.Effect : "";
+            _flavor.text = localized ? text.Flavor : "";
         }
 
         // The price of a card in the hand is drawn large over the face. Null clears everything that is over the face.
@@ -81,6 +113,7 @@ namespace MythicalWars.Game
         {
             _back.enabled = down;
             _face.enabled = !down;
+            _title.enabled = _effect.enabled = _flavor.enabled = !down;
         }
 
         // Does nothing when the card already goes there.
@@ -115,6 +148,7 @@ namespace MythicalWars.Game
         public void Burn(Color edge, float duration)
         {
             Show(null);
+            _title.enabled = _effect.enabled = _flavor.enabled = false;
             _burning = Fx.Burning(edge);
             _face.material = _back.material = _burning;
             Tween.Custom(this, 0f, 1f, duration, (view, share) => Fx.Burn(view._burning, share)).OnComplete(gameObject, Destroy);
@@ -122,6 +156,7 @@ namespace MythicalWars.Game
 
         private void OnDestroy()
         {
+            CardLocalization.LanguageChanged -= RefreshFace;
             if (_burning != null)
                 Destroy(_burning);
         }

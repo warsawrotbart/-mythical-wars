@@ -118,20 +118,29 @@ namespace MythicalWars.Game
                 var kinds = problem.MovedTo == null ? kept : moved;
                 var kind = Path.GetFileName(problem.File) == "settings.json" ? "настройки"
                     : Path.GetFileName(problem.File) == "battle.json" ? "партия" : "колода";
+                kind = CardLocalization.Label(kind);
                 if (!kinds.Contains(kind))
                     kinds.Add(kind);
             }
             var lines = new List<string>();
-            if (moved.Count == 1)
-                lines.Add($"Не удалось прочитать сохранение ({moved[0]}); файл отложен рядом с расширением .bak.");
-            else if (moved.Count > 1)
-                lines.Add($"Не удалось прочитать сохранения ({string.Join(", ", moved)}); файлы отложены рядом с расширением .bak.");
-            if (kept.Count == 1)
-                lines.Add($"Не удалось прочитать сохранение ({kept[0]}); файл оставлен на месте и до перезапуска не изменяется.");
-            else if (kept.Count > 1)
-                lines.Add($"Не удалось прочитать сохранения ({string.Join(", ", kept)}); файлы оставлены на месте и до перезапуска не изменяются.");
+            if (moved.Count > 0)
+            {
+                var files = string.Join(", ", moved);
+                lines.Add(CardLocalization.Text($"Не удалось прочитать сохранения ({files}). Резервные файлы сохранены с расширением .bak.",
+                    $"Не ўдалося прачытаць захаванні ({files}). Рэзервовыя файлы захаваныя з пашырэннем .bak.",
+                    $"Nie udało się odczytać zapisów ({files}). Kopie zapisano z rozszerzeniem .bak.",
+                    $"Could not read saves ({files}). Backups were saved with the .bak extension."));
+            }
+            if (kept.Count > 0)
+            {
+                var files = string.Join(", ", kept);
+                lines.Add(CardLocalization.Text($"Не удалось прочитать сохранения ({files}). Файлы не изменятся до перезапуска.",
+                    $"Не ўдалося прачытаць захаванні ({files}). Файлы не зменяцца да перазапуску.",
+                    $"Nie udało się odczytać zapisów ({files}). Pliki nie zmienią się do ponownego uruchomienia.",
+                    $"Could not read saves ({files}). The files will stay in place until restart."));
+            }
             if (_lastMoveLost)
-                lines.Add("Последний ход не удалось сохранить.");
+                lines.Add(CardLocalization.Label("Последний ход не удалось сохранить."));
             _lastMoveLost = false;
             return lines.Count == 0 ? null : string.Join("\n", lines);
         }
@@ -157,8 +166,13 @@ namespace MythicalWars.Game
             if (save.QuestId != null)
             {
                 var quest = Quest(save.QuestId);
-                notice = $"Тестовый сценарий {quest.QuestId}: {quest.Hour:00}:00, без таймера и сил героя; не выдаёт награды кампании\n" +
-                         "Соперник: " + quest.EnemyHeroName;
+                var heading = $"{quest.QuestId} · {quest.Hour:00}:00";
+                notice = CardLocalization.Text(
+                    $"Тестовый сценарий {heading}: без таймера, сил героя и наград кампании.",
+                    $"Тэставы сцэнарый {heading}: без таймера, сіл героя і ўзнагарод кампаніі.",
+                    $"Scenariusz testowy {heading}: bez limitu czasu, mocy bohatera i nagród kampanii.",
+                    $"Test scenario {heading}: no timer, hero powers, or campaign rewards.")
+                    + "\n" + CardLocalization.Text("Соперник: ", "Супернік: ", "Przeciwnik: ", "Opponent: ") + quest.EnemyHeroName;
             }
             // The battle is left for a new one: a failed write of it does not matter any more.
             Action again = () =>

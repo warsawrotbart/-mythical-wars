@@ -1,4 +1,5 @@
 using System;
+using TMPro;
 using UnityEngine;
 
 namespace MythicalWars.Game
@@ -9,18 +10,33 @@ namespace MythicalWars.Game
         private const float ButtonX = 710;
         private const float ButtonWidth = 500;
 
-        public static PauseMenu Open(RectTransform stage, BattleArt art, Action onRestart, Action onMenu)
+        public static PauseMenu Open(RectTransform stage, BattleArt art, Action onRestart, Action onMenu, Action refreshBattle)
         {
             var shade = Ui.Panel("Pause", stage, null, new Color(0, 0, 0, .72f), 0, 0, Ui.Width, Ui.Height, true);
             var menu = shade.gameObject.AddComponent<PauseMenu>();
             var window = Ui.Rect("Window", shade.transform, 0, 0, Ui.Width, Ui.Height);
             Ui.Window("Panel", window, art["Board/panel"], 640, 80, 640, 920);
-            Ui.Title("Title", window, "Пауза", 84, 640, 106, 640, 110);
-            Ui.Line(window, 700, 222, 520);
-            Ui.Button("Resume", window, art["Board/panel"], Ui.Chosen, "Продолжить", 42, ButtonX, 260, ButtonWidth, 96, menu.Close);
-            SettingsPanel.Create(window, art, ButtonX, 390, ButtonWidth);
-            Ui.Button("Restart", window, art["Board/panel"], Ui.Dark, "Начать заново", 40, ButtonX, 750, ButtonWidth, 96, onRestart);
-            Ui.Button("Menu", window, art["Board/panel"], Ui.Dark, "Выйти в меню", 40, ButtonX, 866, ButtonWidth, 96, onMenu);
+            string Title() => CardLocalization.Text("Пауза", "Паўза", "Pauza", "Paused");
+            string Resume() => CardLocalization.Text("Продолжить", "Працягнуць", "Wznów", "Resume");
+            string Restart() => CardLocalization.Text("Начать заново", "Пачаць спачатку", "Zacznij od nowa", "Restart");
+            string Exit() => CardLocalization.Text("Выйти в меню", "Выйсці ў меню", "Wróć do menu", "Exit to menu");
+
+            var title = Ui.Title("Title", window, Title(), 72, 640, 94, 640, 94);
+            Ui.Line(window, 700, 184, 520);
+            var resume = Ui.Button("Resume", window, art["Board/panel"], Ui.Chosen, Resume(), 42, ButtonX, 204, ButtonWidth, 96, menu.Close)
+                .GetComponentInChildren<TextMeshProUGUI>();
+            var restart = Ui.Button("Restart", window, art["Board/panel"], Ui.Dark, Restart(), 40, ButtonX, 786, ButtonWidth, 96, onRestart)
+                .GetComponentInChildren<TextMeshProUGUI>();
+            var exit = Ui.Button("Menu", window, art["Board/panel"], Ui.Dark, Exit(), 40, ButtonX, 894, ButtonWidth, 96, onMenu)
+                .GetComponentInChildren<TextMeshProUGUI>();
+            SettingsPanel.Create(window, art, ButtonX, 310, ButtonWidth, () =>
+            {
+                title.text = Title();
+                resume.text = Resume();
+                restart.text = Restart();
+                exit.text = Exit();
+                refreshBattle();
+            });
             Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
             GameSettings.Paused = true;
             Sound.Play(Sfx.Open);

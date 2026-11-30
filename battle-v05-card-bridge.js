@@ -149,10 +149,10 @@ function inkCenteredTitle(ctx,card,model,m){
  }
  ctx.restore();
 }
-function drawLabels(ctx,card,m,core){
+function drawLabels(ctx,card,m,core,textless){
  const finish=getFinish();
  const model=finish?finish.analyzeText(core,card,m,ctx):core.analyzeText(card,m,ctx);
- inkCenteredTitle(ctx,card,model,m);
+ if(!textless){ inkCenteredTitle(ctx,card,model,m);
  ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#2b2119";
  const lines=model.description.lines;
  const step=model.description.px*1.18;
@@ -166,7 +166,7 @@ function drawLabels(ctx,card,m,core){
   model.flavor.lines.forEach((t,i)=>ctx.fillText(t,m.text_anchors.flavor_first_line_center[0],
       m.text_anchors.flavor_first_line_center[1]+i*m.text_anchors.flavor_line_step));
  }
- ctx.restore();
+ ctx.restore(); }
  for(const bind of m.number_bindings){
   if(bind.types.includes(card.type)&&Number.isSafeInteger(card[bind.field])&&card[bind.field]>=0){
    inkCenteredNumber(ctx,String(card[bind.field]),bind,m);
@@ -246,7 +246,7 @@ async function render(card,view="full",opt={}){
    await drawArt(ctx,part,artSource,crop,!artSource);
   }
  }
- drawLabels(ctx,c,manifest,core);
+ drawLabels(ctx,c,manifest,core,opt.textless===true);
  const small=document.createElement("canvas");
  if(view==="compact"){
   small.width=256;small.height=304;
@@ -278,7 +278,7 @@ function safeCardFallback(card,view){
 }
 function request(card,view="full",opt={}){
  if(!card?.cardId)return Promise.resolve("");
- const key=[card.cardId,view,opt.nativeSize===true,opt.cost??"",card.name,card.ability,card.attack,card.health,card.durability,card.costValue,card.artImage?.length||0].join("|");
+ const key=[card.cardId,view,opt.nativeSize===true,opt.textless===true,opt.cost??"",card.name,card.ability,card.attack,card.health,card.durability,card.costValue,card.artImage?.length||0].join("|");
  if(faces.has(key)){stats.hit++;return faces.get(key);}
  const promise=render(card,view,opt).then(data=>{if(data)stats.drawn++;return data;}).catch(e=>{
   stats.failed++;console.warn("MW v05 battle card fallback:",card.cardId,e);

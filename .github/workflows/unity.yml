@@ -1,0 +1,68 @@
+name: Verify Mythical Wars Unity
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Unity project
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate project inputs
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          project = Path("unity")
+          version = (project / "ProjectSettings/ProjectVersion.txt").read_text()
+          assert re.search(r"^m_EditorVersion: \S+", version, re.MULTILINE), "Missing Unity version"
+          assert (project / "Assets/MythicalWars/Scenes/Boot.unity").is_file(), "Missing Boot scene"
+          for file in (
+              project / "Packages/manifest.json",
+              project / "Packages/packages-lock.json",
+              project / "Assets/MythicalWars/Data/card-data.json",
+              Path("tests/fixtures/unity_battle_traces.json"),
+              Path("tests/fixtures/unity_deck_rules.json"),
+          ):
+              json.loads(file.read_text(encoding="utf-8"))
+          print("Unity project inputs are present and valid JSON.")
+          PY
+      - name: Check Unity license availability
+        id: license
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [[ -n "$UNITY_LICENSE" && -n "$UNITY_EMAIL" && -n "$UNITY_PASSWORD" ]]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Unity EditMode was skipped because GameCI license credentials are not available. Run EditMode locally before merging."
+          fi
+      - name: Run Unity EditMode tests
+        if: steps.license.outputs.available == 'true'
+        uses: game-ci/unity-test-runner@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: unity
+          testMode: EditMode
+          coverageEnabled: false

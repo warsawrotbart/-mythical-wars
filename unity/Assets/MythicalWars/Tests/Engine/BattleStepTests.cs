@@ -213,6 +213,46 @@ namespace MythicalWars.Engine.Tests
             Assert.That(shown.Sides[0].Hand.Select(card => card.Uid), Is.EqualTo(engine.State.Players[0].Hand.Select(card => card.Uid)));
         }
 
+        [Test]
+        public void TorchbearerCreatesDayForAdjacentFriendlyHumans()
+        {
+            var engine = Start(false);
+            engine.State.Time = 20;
+            var row = engine.State.Players[0].BoardList;
+            Minion DayHuman() => new Minion { Affinity = TimeAffinity.Day, CreatureType = CreatureType.Human, Attack = 5 };
+            var farLeft = DayHuman();
+            var left = DayHuman();
+            var right = DayHuman();
+            var farRight = DayHuman();
+            var enemy = DayHuman();
+            var torch = new Minion { CardId = "KNZ-019", Affinity = TimeAffinity.Night, CreatureType = CreatureType.Human, Attack = 3 };
+            row.AddRange(new[] { farLeft, left, torch, right, farRight });
+            engine.State.Players[1].BoardList.Add(enemy);
+
+            foreach (var neighbor in new[] { left, right })
+            {
+                Assert.That(engine.IsLocallyBright(neighbor), Is.True);
+                Assert.That(engine.EffectiveAttack(neighbor), Is.EqualTo(5));
+                Assert.That(engine.IncomingMultiplier(neighbor), Is.EqualTo(1));
+            }
+
+            foreach (var unaffected in new[] { farLeft, farRight, enemy })
+            {
+                Assert.That(engine.IsLocallyBright(unaffected), Is.False);
+                Assert.That(engine.EffectiveAttack(unaffected), Is.EqualTo(2));
+                Assert.That(engine.IncomingMultiplier(unaffected), Is.EqualTo(2));
+            }
+
+            Assert.That(engine.IsLocallyBright(torch), Is.False);
+            right.CreatureType = CreatureType.Spirit;
+            Assert.That(engine.IsLocallyBright(right), Is.False);
+            torch.Silenced = true;
+            Assert.That(engine.IsLocallyBright(left), Is.False);
+            torch.Silenced = false;
+            row.Remove(torch);
+            Assert.That(engine.EffectiveAttack(left), Is.EqualTo(2));
+        }
+
         private BattleEngine Start(bool recordsSteps)
         {
             var engine = BattleEngine.Create(_data, _data.Decks[0], _data.Decks[1], Options(1));

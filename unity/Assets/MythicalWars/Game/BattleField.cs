@@ -34,6 +34,7 @@ namespace MythicalWars.Game
         private readonly TextMeshProUGUI _log;
         private TextMeshProUGUI _toast;
         private readonly TextMeshProUGUI _endTurnLabel;
+        private readonly TextMeshProUGUI _menuLabel;
         private readonly Button _endTurn;
         private readonly Image[][] _mana = new Image[2][];
         private readonly Image[][] _manaLight = new Image[2][];
@@ -120,7 +121,7 @@ namespace MythicalWars.Game
             _log =Ui.Text("Log", stage, "", 20, 22, 716, 380, 232, new Color(.9f, .87f, .8f), TextAlignmentOptions.BottomLeft);
             _log.fontStyle = FontStyles.Normal;
             _log.overflowMode = TextOverflowModes.Truncate;
-            Ui.Button("Menu", stage, art["Board/panel"], Ui.Dark, "Меню", 28, 20, 18, 150, 58, onMenu);
+            _menuLabel = Ui.Button("Menu", stage, art["Board/panel"], Ui.Dark, "", 28, 20, 18, 150, 58, onMenu).GetComponentInChildren<TextMeshProUGUI>();
         }
 
         // Over the table, so it is made after it.
@@ -203,7 +204,8 @@ namespace MythicalWars.Game
             for (var owner = 0; owner < 2; owner++)
                 ShowSide(state.Sides[owner], owner);
             _endTurn.interactable = canAct;
-            _endTurnLabel.text = state.Phase == BattlePhase.Ended ? "Бой окончен" : state.Turn == 0 ? "Завершить ход" : "Ход соперника";
+            _menuLabel.text = CardLocalization.Text("Меню", "Меню", "Menu", "Menu");
+            _endTurnLabel.text = state.Phase == BattlePhase.Ended ? CardLocalization.Text("Бой окончен", "Бой скончаны", "Koniec walki", "Battle over") : state.Turn == 0 ? CardLocalization.Text("Завершить ход", "Скончыць ход", "Zakończ turę", "End turn") : CardLocalization.Text("Ход соперника", "Ход суперніка", "Tura przeciwnika", "Opponent’s turn");
             _endTurnLabel.color = canAct && !hasMoves ? Ui.Green : Ui.Gold;
             _endTurnGlow.Set(canAct ? hasMoves ? new Color(1, .7f, .3f, .35f) : new Color(.45f, 1, .35f, .8f) : (Color?)null);
             ShowSeal(canAct, hasMoves);
@@ -297,7 +299,7 @@ namespace MythicalWars.Game
             var backs = StackBacks(player.Deck);
             for (var k = 0; k < MaxStack; k++)
                 _stack[owner][k].enabled = k < backs;
-            _zones[owner].text = "Кладбище: " + player.Graveyard + "   Трупы: " + player.Corpses;
+            _zones[owner].text = CardLocalization.Text("Кладбище: ", "Могілкі: ", "Cmentarz: ", "Graveyard: ") + player.Graveyard + CardLocalization.Text("   Трупы: ", "   Трупы: ", "   Zwłoki: ", "   Corpses: ") + player.Corpses;
         }
 
         public void SetNight(bool night)
@@ -308,7 +310,7 @@ namespace MythicalWars.Game
         // A refused action: the reason and the sound of a refusal.
         public void Refuse(string reason)
         {
-            Toast(reason);
+            Toast(CardLocalization.Label(reason));
             Sound.Play(Sfx.Denied);
         }
 

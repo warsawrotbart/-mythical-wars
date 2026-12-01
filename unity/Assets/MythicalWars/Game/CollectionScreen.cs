@@ -47,15 +47,15 @@ namespace MythicalWars.Game
         {
             Backdrop.Create(stage, art);
             Ui.Panel("Shade", stage, null, new Color32(10, 9, 9, 230), 0, 0, Ui.Width, Ui.Height);
-            Ui.Heading("Title", stage, "Коллекция", 72, 60, 20, 800, 96).alignment = TextAlignmentOptions.Left;
+            Ui.Heading("Title", stage, CardLocalization.Text("Коллекция", "Калекцыя", "Kolekcja", "Collection"), 72, 60, 20, 800, 96).alignment = TextAlignmentOptions.Left;
             Ui.Divider(stage, 20, 118, 1300);
             var cards = data.Cards.OrderBy(card => card, DeckRules.Order).ToList();
             // What the search looks in, as the web: name, ID and keywords.
-            var texts = cards.Select(card => (card.Name + " " + card.CardId + " " + (card.Keywords ?? "")).ToLowerInvariant()).ToList();
+            var texts = cards.Select(card => (CardLocalization.Title(card) + " " + card.CardId + " " + (card.Keywords ?? "")).ToLowerInvariant()).ToList();
             var grid = CardGrid.Create(stage, art);
             var count = Ui.Text("Count", stage, "", 28, 320, 1008, 300, 60, Ui.Gold, TextAlignmentOptions.Left);
             var hint = Ui.Text("Hint", stage, "", 26, 640, 1008, 680, 60, Ui.Amber, TextAlignmentOptions.Left);
-            Ui.Button("Back", stage, art["Board/panel"], Ui.Dark, "Назад", 32, 60, 1008, 240, 60, onBack);
+            Ui.Button("Back", stage, art["Board/panel"], Ui.Dark, CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 32, 60, 1008, 240, 60, onBack);
             CardClass? cardClass = null;
             CardType? type = null;
             var cost = CostFilters[0];
@@ -83,9 +83,9 @@ namespace MythicalWars.Game
                 grid.Show(shown);
                 count.text = CardsText(shown.Count);
             }
-            var classItems = ClassFilters.Select(item => (item.Text, item.X, item.Width)).ToList();
-            var typeItems = TypeFilters.Select(item => (item.Text, item.X, item.Width)).ToList();
-            var costItems = CostFilters.Select(item => (item.Text, item.X, item.Width)).ToList();
+            var classItems = ClassFilters.Select(item => (CardLocalization.Label(item.Text), item.X, item.Width)).ToList();
+            var typeItems = TypeFilters.Select(item => (CardLocalization.Label(item.Text), item.X, item.Width)).ToList();
+            var costItems = CostFilters.Select(item => (CardLocalization.Label(item.Text), item.X, item.Width)).ToList();
             // The grooves go before all the segments: the rows are drawn in fewer batches.
             Groove(stage, 136, classItems);
             Groove(stage, 202, typeItems);
@@ -105,7 +105,7 @@ namespace MythicalWars.Game
                 cost = CostFilters[index];
                 Apply();
             });
-            var field = Ui.Input("Search", stage, 1060, 136, 250, FilterHeight, FilterSize, "Поиск по названию или ID…", 40);
+            var field = Ui.Input("Search", stage, 1060, 136, 250, FilterHeight, FilterSize, CardLocalization.Text("Поиск по названию или ID…", "Пошук па назве або ID…", "Szukaj według nazwy lub ID…", "Search by name or ID…"), 40);
             field.onValueChanged.AddListener(text =>
             {
                 search = text.ToLowerInvariant();
@@ -177,7 +177,9 @@ namespace MythicalWars.Game
             var tens = count % 100;
             var ones = count % 10;
             var word = tens >= 11 && tens <= 14 ? "карт" : ones == 1 ? "карта" : ones >= 2 && ones <= 4 ? "карты" : "карт";
-            return count + " " + word;
+            var polish = count == 1 ? "karta" : ((tens < 12 || tens > 14) && ones >= 2 && ones <= 4) ? "karty" : "kart";
+            var belarusian = tens >= 11 && tens <= 14 ? "карт" : ones == 1 ? "карта" : ones >= 2 && ones <= 4 ? "карты" : "карт";
+            return count + " " + CardLocalization.Text(word, belarusian, polish, count == 1 ? "card" : "cards");
         }
 
         private static void Choose(List<Button> buttons, int chosen)
@@ -190,7 +192,7 @@ namespace MythicalWars.Game
         private static void Tell(TextMeshProUGUI hint, string text)
         {
             Tween.StopAll(hint);
-            hint.text = text;
+            hint.text = CardLocalization.Label(text);
             hint.alpha = 1;
             Tween.Alpha(hint, 0, .6f, startDelay: HintTime, useUnscaledTime: true);
         }

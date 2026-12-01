@@ -131,6 +131,7 @@ namespace MythicalWars.Game
         private void ConnectCard(CardView view)
         {
             view.Pointer.Clicked = () => ClickCard(view.Uid);
+            view.Pointer.RightClicked = () => InspectCard(view.CardId);
             view.Pointer.Hovered = over => HoverCard(view, over);
             view.Pointer.DragStarted = () =>
             {
@@ -146,6 +147,7 @@ namespace MythicalWars.Game
         private void ConnectMinion(MinionView view)
         {
             view.Pointer.Clicked = () => ClickMinion(view);
+            view.Pointer.RightClicked = () => InspectCard(view.CardId);
             view.Pointer.Hovered = over => HoverFace(view.CardId, view.Rect, over);
             view.Pointer.DragStarted = () =>
             {
@@ -238,7 +240,7 @@ namespace MythicalWars.Game
             {
                 _selection.Position = position;
                 _table.Drag(null);
-                _field.Toast("Место выбрано, теперь выберите цель");
+                _field.Toast(CardLocalization.Text("Место выбрано, теперь выберите цель", "Месца выбрана, цяпер выберыце цэль", "Miejsce wybrane. Teraz wybierz cel.", "Position selected. Now choose a target."));
             }
         }
 
@@ -393,7 +395,7 @@ namespace MythicalWars.Game
                 return false;
             if (!IsTarget(target))
             {
-                _field.Refuse("Недопустимая цель");
+                _field.Refuse(CardLocalization.Text("Недопустимая цель", "Недапушчальная цэль", "Niedozwolony cel", "Invalid target"));
                 Cancel();
                 return true;
             }
@@ -528,7 +530,7 @@ namespace MythicalWars.Game
             if (saved || _commitFailed)
                 return;
             _commitFailed = true;
-            _field.Toast("Партию не удалось сохранить");
+            _field.Toast(CardLocalization.Text("Партию не удалось сохранить", "Не ўдалося захаваць партыю", "Nie udało się zapisać partii", "Could not save the game"));
         }
 
         private IEnumerator ShowAction()
@@ -656,7 +658,7 @@ namespace MythicalWars.Game
                 return;
             Cancel();
             EventSystem.current.SetSelectedGameObject(null);
-            _pause = PauseMenu.Open(_stage, _art, _onAgain, _onExit, _exit);
+            _pause = PauseMenu.Open(_stage, _art, _onAgain, _onExit, _exit, Refresh);
         }
 
         // View.
@@ -728,6 +730,12 @@ namespace MythicalWars.Game
             PlacePreview(Mathf.Clamp(view.Rect.anchoredPosition.x - 165, 10, Ui.Width - 340), 400);
         }
 
+        private void InspectCard(string cardId)
+        {
+            if (cardId != null && _engine.State.Cards.TryGetValue(cardId, out var card))
+                CardZoom.Show(_stage, _art, card);
+        }
+
         private void HoverFace(string cardId, RectTransform at, bool over)
         {
             HidePreview();
@@ -751,8 +759,11 @@ namespace MythicalWars.Game
 
         private void HoverPower(int owner, bool over)
         {
-            if (over)
-                _field.Toast(_engine.HeroPower(owner).Name + " — " + _engine.HeroPower(owner).Cost + " маны");
+            if (!over)
+                return;
+            var power = _engine.HeroPower(owner);
+            var name = CardLocalization.HeroPowerName(power.Name);
+            _field.Toast($"{name} — {power.Cost} " + CardLocalization.Text("маны", "маны", "many", "mana"));
         }
 
         private void HidePreview()

@@ -22,8 +22,6 @@ namespace MythicalWars.Engine.Battle
                 var player = P(owner);
                 if (player.Weapon?.CardId == "KNZ-032" && _s.Turn == owner)
                     return TimeAffinity.Day;
-                if (HasNeighbour(player, minion, other => other.CardId == "KNZ-019"))
-                    return TimeAffinity.Day;
             }
             return minion.Affinity;
         }
@@ -43,8 +41,14 @@ namespace MythicalWars.Engine.Battle
             if (minion.Has(TimedKind.Night))
                 return false;
             var owner = BoardOwner(minion);
-            if (owner >= 0 && HasNeighbour(P(owner), minion, IsVeil))
-                return false;
+            if (owner >= 0)
+            {
+                var player = P(owner);
+                if (minion.IsHuman && HasNeighbour(player, minion, other => other.CardId == "KNZ-019" && !other.Silenced))
+                    return true;
+                if (HasNeighbour(player, minion, IsVeil))
+                    return false;
+            }
             return IsDay;
         }
 

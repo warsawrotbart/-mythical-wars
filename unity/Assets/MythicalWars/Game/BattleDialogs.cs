@@ -16,7 +16,7 @@ namespace MythicalWars.Game
         public static void Mulligan(RectTransform stage, BattleArt art, IReadOnlyList<HandCard> hand, Action<List<string>> onConfirm,
             string notice = null)
         {
-            var dialog = Window(stage, "Начальная замена карт", "Нажмите на карты, которые хотите заменить");
+            var dialog = Window(stage, CardLocalization.Text("Начальная замена карт", "Пачатковая замена карт", "Wymiana kart początkowych", "Starting hand"), CardLocalization.Text("Нажмите на карты, которые хотите заменить", "Націсніце на карты, якія хочаце замяніць", "Kliknij karty, które chcesz wymienić", "Select the cards you want to replace"));
             Sound.Play(Sfx.Open);
             if (notice != null)
                 Ui.Text("Notice", dialog, notice, 26, 160, 232, 1600, 96, Ui.Gold, TextAlignmentOptions.Center);
@@ -37,7 +37,7 @@ namespace MythicalWars.Game
                     view.Glow(selected.Contains(card.Uid) ? Ui.Red : (Color?)null);
                 };
             }
-            Ui.Button("Confirm", dialog, art["Board/panel"], Ui.Chosen, "Начать бой", 44, 735, 800, 450, 100, () =>
+            Ui.Button("Confirm", dialog, art["Board/panel"], Ui.Chosen, CardLocalization.Text("Начать бой", "Пачаць бой", "Rozpocznij walkę", "Start battle"), 44, 735, 800, 450, 100, () =>
             {
                 UnityEngine.Object.Destroy(dialog.gameObject);
                 onConfirm(selected.ToList());
@@ -82,7 +82,7 @@ namespace MythicalWars.Game
                 }
                 y += spec.Steps.Count > 1 ? 340 : 420;
             }
-            confirm = Ui.Button("Confirm", dialog, art["Board/panel"], Ui.Chosen, "Выбрать", 36, 720, 930, 240, 80, () =>
+            confirm = Ui.Button("Confirm", dialog, art["Board/panel"], Ui.Chosen, CardLocalization.Text("Выбрать", "Выбраць", "Wybierz", "Choose"), 36, 720, 930, 240, 80, () =>
             {
                 problem.text = onConfirm(selected.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value.ToList())) ?? "";
                 if (problem.text == "")
@@ -90,7 +90,7 @@ namespace MythicalWars.Game
                 else
                     Sound.Play(Sfx.Denied);
             });
-            Ui.Button("Cancel", dialog, art["Board/panel"], Ui.Dark, "Отмена", 36, 980, 930, 240, 80, () =>
+            Ui.Button("Cancel", dialog, art["Board/panel"], Ui.Dark, CardLocalization.Text("Отмена", "Скасаваць", "Anuluj", "Cancel"), 36, 980, 930, 240, 80, () =>
             {
                 UnityEngine.Object.Destroy(dialog.gameObject);
                 onConfirm(null);
@@ -115,7 +115,7 @@ namespace MythicalWars.Game
 
         public static void Result(RectTransform stage, BattleArt art, BattleWinner winner, Action onAgain, Action onExit, BattleExit exit)
         {
-            var title = winner == BattleWinner.Player ? "Победа" : winner == BattleWinner.Opponent ? "Поражение" : "Ничья";
+            var title = winner == BattleWinner.Player ? CardLocalization.Text("Победа", "Перамога", "Zwycięstwo", "Victory") : winner == BattleWinner.Opponent ? CardLocalization.Text("Поражение", "Паражэнне", "Porażka", "Defeat") : CardLocalization.Text("Ничья", "Нічыя", "Remis", "Draw");
             var dialog = Window(stage, "", "");
             Sound.Play(winner == BattleWinner.Player ? Sfx.Victory : Sfx.Defeat);
             var color = winner == BattleWinner.Player ? Ui.Gold : Ui.Red;
@@ -128,8 +128,14 @@ namespace MythicalWars.Game
                 }
             if (!GameSettings.ReducedMotion)
                 Tween.Custom(40f, 12f, 1.4f, value => label.characterSpacing = value, Ease.OutCubic);
-            Ui.Button("Again", dialog, art["Board/panel"], Ui.Chosen, "Ещё раз", 44, 560, 640, 380, 100, onAgain);
-            Ui.Button("Exit", dialog, art["Board/panel"], Ui.Dark, BattleExits.ResultLabel(exit), 44, 980, 640, 380, 100, onExit);
+            Ui.Button("Again", dialog, art["Board/panel"], Ui.Chosen, CardLocalization.Text("Ещё раз", "Яшчэ раз", "Zagraj ponownie", "Play again"), 44, 560, 640, 380, 100, onAgain);
+            Ui.Button("Exit", dialog, art["Board/panel"], Ui.Dark, ExitLabel(exit), 44, 980, 640, 380, 100, onExit);
+        }
+
+        // The way back to the menu has its translations; the way back to the map does not yet.
+        private static string ExitLabel(BattleExit exit)
+        {
+            return exit == BattleExit.Menu ? CardLocalization.Text("В меню", "У меню", "Do menu", "Back to menu") : BattleExits.ResultLabel(exit);
         }
 
         private static RectTransform Window(RectTransform stage, string title, string hint)

@@ -242,7 +242,7 @@ namespace MythicalWars.Game
                 _onTraining();
             else
             {
-                MainMenu.Confirm(_stage, _art, MainMenu.Abandon, "Начать новую", _onTraining);
+                MainMenu.Confirm(_stage, _art, MainMenu.Abandon(), MainMenu.StartNew(), _onTraining);
                 Opaque(_stage.GetChild(_stage.childCount - 1).Find("Window/Panel"));
             }
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
@@ -13,6 +14,12 @@ namespace MythicalWars.Game
 
         private const float Top = 480;
         private const float Step = 84;
+        internal static string Abandon() => CardLocalization.Text(
+            "Незаконченная партия будет брошена.", "Няскончаная партыя будзе пакінутая.",
+            "Niedokończona partia zostanie porzucona.", "Your unfinished game will be abandoned.");
+
+        internal static string StartNew() => CardLocalization.Text("Начать новую", "Пачаць новую", "Rozpocznij nową", "Start a new game");
+        private static string GameTitle() => CardLocalization.Text("Мифические\nвойны", "Міфічныя\nвойны", "Mityczne\nwojny", "Mythical\nWars");
 
         // The banner hangs from a forged bar behind the name and the items; its tail is cut in the sprite.
         private const float BannerX = 96, BannerWidth = 800, BannerHeight = 1040, BannerHem = 4;
@@ -23,7 +30,6 @@ namespace MythicalWars.Game
         // An item: a rhombus before the words, a ribbon under them.
         private const float GemSize = 16, GemGlow = 44, LabelX = 34;
         private const float RibbonX = -26, RibbonY = 6, RibbonReach = 52, RibbonHeight = 64, RibbonEnd = 48;
-        internal const string Abandon = "Незаконченная партия будет брошена.";
 
         // With an unfinished battle "continue" comes first, and a free battle asks to abandon it; the map and the collection keep it.
         public static void Show(RectTransform stage, BattleArt art, Action onContinue, Action onPlay, Action onFreeBattle, Action onCollection,
@@ -31,11 +37,23 @@ namespace MythicalWars.Game
         {
             Backdrop.Create(stage, art);
             Banner(stage);
-            Title(stage);
+            var title = Title(stage);
+            var labels = new List<(TextMeshProUGUI Label, Func<string> Text)>();
+            void AddItem(RectTransform parent, Func<string> text, float y, int order, Action click)
+            {
+                labels.Add((Item(parent, text(), y, order, click), text));
+            }
+
+            void RefreshLanguage()
+            {
+                title.text = GameTitle();
+                foreach (var (label, text) in labels)
+                    label.text = text();
+            }
             var main = Ui.Rect("Main", stage, 0, 0, Ui.Width, Ui.Height);
             var settings = Ui.Rect("Settings", stage, 0, 0, Ui.Width, Ui.Height);
-            SettingsPanel.Create(settings, art, X, 520, Width);
-            Item(settings, "Назад", 520 + SettingsPanel.Height, 0, () =>
+            SettingsPanel.Create(settings, art, X, 410, Width, RefreshLanguage);
+            AddItem(settings, () => CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 410 + SettingsPanel.Height, 0, () =>
             {
                 settings.gameObject.SetActive(false);
                 main.gameObject.SetActive(true);
@@ -44,19 +62,20 @@ namespace MythicalWars.Game
             var index = 0;
             if (onContinue != null)
             {
-                Item(main, "Продолжить", Top, index++, onContinue);
+                AddItem(main, () => CardLocalization.Text("Продолжить", "Працягнуць", "Kontynuuj", "Continue"), Top, index++, onContinue);
                 var freeBattle = onFreeBattle;
-                onFreeBattle = () => Confirm(stage, art, Abandon, "Начать новую", freeBattle);
+                onFreeBattle = () => Confirm(stage, art, Abandon(), StartNew(), freeBattle);
             }
-            Item(main, "Играть", Top + index * Step, index++, onPlay);
-            Item(main, "Вольный бой", Top + index * Step, index++, onFreeBattle);
-            Item(main, "Коллекция", Top + index * Step, index++, onCollection);
-            Item(main, "Настройки", Top + index * Step, index++, () =>
+            AddItem(main, () => CardLocalization.Text("Играть", "Гуляць", "Graj", "Play"), Top + index * Step, index++, onPlay);
+            // The free battle has no translations yet.
+            AddItem(main, () => "Вольный бой", Top + index * Step, index++, onFreeBattle);
+            AddItem(main, () => CardLocalization.Text("Коллекция", "Калекцыя", "Kolekcja", "Collection"), Top + index * Step, index++, onCollection);
+            AddItem(main, () => CardLocalization.Text("Настройки", "Налады", "Ustawienia", "Settings"), Top + index * Step, index++, () =>
             {
                 main.gameObject.SetActive(false);
                 settings.gameObject.SetActive(true);
             });
-            Item(main, "Выход", Top + index * Step, index, onQuit);
+            AddItem(main, () => CardLocalization.Text("Выход", "Выхад", "Wyjdź", "Quit"), Top + index * Step, index, onQuit);
             if (notice != null)
                 Ui.Text("Notice", stage, notice, 26, X, 1000, 1620, 72, Ui.Gold, TextAlignmentOptions.Left);
         }
@@ -76,7 +95,7 @@ namespace MythicalWars.Game
                 UnityEngine.Object.Destroy(shade.gameObject);
                 onConfirm();
             });
-            Ui.Button("Cancel", window, art["Board/panel"], Ui.Dark, "Отмена", 40, 970, 570, 340, 96,
+            Ui.Button("Cancel", window, art["Board/panel"], Ui.Dark, CardLocalization.Text("Отмена", "Скасаваць", "Anuluj", "Cancel"), 40, 970, 570, 340, 96,
                 () => UnityEngine.Object.Destroy(shade.gameObject));
             Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
         }
@@ -101,20 +120,22 @@ namespace MythicalWars.Game
             Ui.Panel("Rivet", banner, EffectSprites.Rivet, Ui.GoldLit, barX + BarWidth - BarRivet * 3 / 4, rivetY, BarRivet, BarRivet);
         }
 
-        private static void Title(RectTransform stage)
+        private static TextMeshProUGUI Title(RectTransform stage)
         {
             var title = Ui.Rect("Title", stage, 0, 0, Ui.Width, Ui.Height);
-            Ui.Heading("Name", title, "Мифические\nвойны", 128, X, 130, 800, 270).alignment = TextAlignmentOptions.Left;
+            var label = Ui.Heading("Name", title, GameTitle(), 128, X, 130, 800, 270);
+            label.alignment = TextAlignmentOptions.Left;
             var line = Ui.Divider(title, BannerX + 30, 424, BannerWidth - 60);
             Ui.PopIn(title, title.gameObject.AddComponent<CanvasGroup>());
             if (GameSettings.ReducedMotion)
-                return;
+                return label;
             line.rectTransform.localScale = new Vector3(0, 1, 1);
             Tween.ScaleX(line.rectTransform, 1, 1.2f, Ease.OutCubic);
+            return label;
         }
 
         // Words over a line: under the pointer a ribbon comes up, the rhombus before them lights up and they step aside.
-        private static void Item(RectTransform parent, string text, float y, int index, Action onClick)
+        private static TextMeshProUGUI Item(RectTransform parent, string text, float y, int index, Action onClick)
         {
             var zone = Ui.Panel(text, parent, null, Color.clear, X, y, Width, 80, true);
             var button = zone.gameObject.AddComponent<PlateButton>();
@@ -134,6 +155,7 @@ namespace MythicalWars.Game
             label.alignment = TextAlignmentOptions.Left;
             zone.gameObject.AddComponent<ButtonMotion>().Bind(button, ButtonKind.MenuItem, label, line, ribbon, content, gem, null, inset);
             Ui.PopIn(zone.transform, zone.gameObject.AddComponent<CanvasGroup>(), .35f + index * .12f);
+            return label;
         }
 
         private static Image Sliced(Image image)

@@ -249,7 +249,7 @@ namespace MythicalWars.Game
         private IEnumerator Fatigue(BattleStep step)
         {
             Apply(step);
-            yield return _effects.Banner("Усталость: " + step.Amount, BattleEffects.Harm, Motion.TurnBanner);
+            yield return _effects.Banner(CardLocalization.Text("Усталость: ", "Стомленасць: ", "Zmęczenie: ", "Fatigue: ") + step.Amount, BattleEffects.Harm, Motion.TurnBanner);
         }
 
         // Creatures and heroes.
@@ -265,7 +265,7 @@ namespace MythicalWars.Game
             _effects.Glint(hero.PowerAt, color, 300);
             _effects.Burst(hero.PowerAt, color, 18, 300, 18);
             if (step.Owner != Me)
-                _field.Toast("Соперник: " + step.Source);
+                _field.Toast(CardLocalization.Text("Соперник: ", "Супернік: ", "Przeciwnik: ", "Opponent: ") + CardLocalization.HeroPowerName(step.Source));
             if (_table.At(step.Target) is Vector2 target)
                 yield return _effects.Bolt(hero.PowerAt, target, color);
             else
@@ -458,8 +458,8 @@ namespace MythicalWars.Game
             Apply(step);
             Sound.Play(step.Owner == Me ? Sfx.TurnMine : Sfx.TurnEnemy);
             return step.Owner == Me
-                ? _effects.Banner("Ваш ход", Ui.Gold, Motion.TurnBanner)
-                : _effects.Banner("Ход соперника", new Color(1, .5f, .38f), Motion.TurnBanner);
+                ? _effects.Banner(CardLocalization.Text("Ваш ход", "Ваш ход", "Twoja tura", "Your turn"), Ui.Gold, Motion.TurnBanner)
+                : _effects.Banner(CardLocalization.Text("Ход соперника", "Ход суперніка", "Tura przeciwnika", "Opponent’s turn"), new Color(1, .5f, .38f), Motion.TurnBanner);
         }
 
         private IEnumerator Clock(BattleStep step)
@@ -475,7 +475,7 @@ namespace MythicalWars.Game
             // The light of the new time of day washes over the table.
             var color = bright ? new Color(1, .84f, .5f) : new Color(.5f, .64f, 1);
             _effects.Flash(new Vector2(Ui.Width / 2, -Ui.Height / 2), new Color(color.r, color.g, color.b, .5f), 2600, 1.2f);
-            yield return _effects.Banner(bright ? "Наступает день" : "Наступает ночь", color, Motion.TurnBanner);
+            yield return _effects.Banner(bright ? CardLocalization.Text("Наступает день", "Надыходзіць дзень", "Nadchodzi dzień", "Day begins") : CardLocalization.Text("Наступает ночь", "Надыходзіць ноч", "Nadchodzi noc", "Night begins"), color, Motion.TurnBanner);
         }
     }
 }

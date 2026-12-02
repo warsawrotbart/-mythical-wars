@@ -45,7 +45,7 @@ namespace MythicalWars.Game
 
         public Sprite Portrait(string cardId)
         {
-            return Find("Portraits/" + cardId);
+            return Find("BoardIllustrations/" + cardId) ?? Find("Portraits/" + cardId);
         }
 
         public void SetEntries(IEnumerable<KeyValuePair<string, Sprite>> sprites)

@@ -61,6 +61,8 @@ namespace MythicalWars.Engine.Battle
         public int HandCount { get; internal set; }
         public int Graveyard { get; internal set; }
         public int Corpses { get; internal set; }
+        public string HeroName { get; internal set; }
+        public HeroPowerId PowerId { get; internal set; }
         public int PowerCost { get; internal set; }
         public bool PowerUsed { get; internal set; }
         public bool HeroAttacked { get; internal set; }
@@ -98,5 +100,7 @@ namespace MythicalWars.Engine.Battle
         public bool Frozen { get; internal set; }
         public bool Infected { get; internal set; }
         public bool Reborn { get; internal set; }
+        public bool Deathrattle { get; internal set; }
+        public bool Lifesteal { get; internal set; }
     }
 }

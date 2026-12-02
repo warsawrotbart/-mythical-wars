@@ -204,6 +204,7 @@ namespace MythicalWars.Engine.Battle
                 ["armor"] = p.Armor,
                 ["heroPowerUsed"] = p.HeroPowerUsed,
                 ["heroAttacked"] = p.HeroAttacked,
+                ["temporaryHeroAttack"] = p.TemporaryHeroAttack,
                 ["maxMana"] = p.MaxMana,
                 ["mana"] = p.Mana,
                 ["corpses"] = p.Corpses,
@@ -440,7 +441,7 @@ namespace MythicalWars.Engine.Battle
 
         private static PlayerState ReadPlayer(BattleState s, JObject item, string path)
         {
-            SaveJson.CheckFields(item, path, PlayerFields);
+            SaveJson.CheckFields(item, path, PlayerFields, "temporaryHeroAttack");
             var classId = SaveJson.Id(item, path, "classId");
             if (!CardVocabulary.Classes.TryGetValue(classId, out var playerClass))
                 throw SaveJson.Error(SaveJson.Field(path, "classId"), $"unknown class \"{classId}\"");
@@ -455,6 +456,7 @@ namespace MythicalWars.Engine.Battle
                 Armor = SaveJson.Number(item, path, "armor", MinInt, MaxInt),
                 HeroPowerUsed = SaveJson.Flag(item, path, "heroPowerUsed"),
                 HeroAttacked = SaveJson.Flag(item, path, "heroAttacked"),
+                TemporaryHeroAttack = item["temporaryHeroAttack"] == null ? 0 : SaveJson.Number(item, path, "temporaryHeroAttack", 0, 1),
                 MaxMana = SaveJson.Number(item, path, "maxMana", MinInt, MaxInt),
                 Mana = SaveJson.Number(item, path, "mana", MinInt, MaxInt),
                 Corpses = SaveJson.Number(item, path, "corpses", MinInt, MaxInt),

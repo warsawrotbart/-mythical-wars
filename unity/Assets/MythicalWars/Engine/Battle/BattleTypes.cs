@@ -173,7 +173,17 @@ namespace MythicalWars.Engine.Battle
         NecroIdol,
         NecroUndead,
         WarlockArmor,
-        WarlockDrain
+        WarlockDrain,
+        ForgeWeapon,
+        ForgeArmor,
+        VarginStealth,
+        PeasantCall,
+        AncestorCall,
+        TrainingFormation,
+        TrainingNightWatch,
+        VarginClaw,
+        PakRecruit,
+        PakBarricade
     }
 
     public sealed class HeroPowerStatus

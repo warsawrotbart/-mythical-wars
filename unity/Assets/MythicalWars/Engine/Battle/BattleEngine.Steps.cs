@@ -96,6 +96,8 @@ namespace MythicalWars.Engine.Battle
                 HandCount = player.HandList.Count,
                 Graveyard = player.GraveyardList.Count,
                 Corpses = player.Corpses,
+                HeroName = player.HeroName,
+                PowerId = power.Id,
                 PowerCost = power.Cost,
                 PowerUsed = power.Used,
                 HeroAttacked = player.HeroAttacked,
@@ -137,7 +139,9 @@ namespace MythicalWars.Engine.Battle
                 Stealth = minion.Stealth,
                 Frozen = minion.Has(TimedKind.Frozen),
                 Infected = minion.Infected,
-                Reborn = minion.Reborn
+                Reborn = minion.Reborn,
+                Deathrattle = ActiveDeathrattle(minion) != null,
+                Lifesteal = HasLifesteal(minion)
             };
         }
     }

@@ -29,6 +29,8 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: c57ce9141e801c04f830098e677f41a6, type: 3}
   - Name: Board/cost
     Sprite: {fileID: 21300000, guid: 2719525a72707ce47a2f4547f049fcb9, type: 3}
+  - Name: Board/deathrattle
+    Sprite: {fileID: 21300000, guid: db5348336b074ec581f589398a680964, type: 3}
   - Name: Board/deck
     Sprite: {fileID: 21300000, guid: 184da707a84609a438097e2841cafc0b, type: 3}
   - Name: Board/disc
@@ -59,6 +61,8 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 9f01f705f1b31af4c9b527ce7db6c0aa, type: 3}
   - Name: Board/hero_frame
     Sprite: {fileID: 21300000, guid: 8732c425943a41042813d4b634ab1922, type: 3}
+  - Name: Board/lifesteal
+    Sprite: {fileID: 21300000, guid: 18c0bfe52aba4b91a0179866b3fd114f, type: 3}
   - Name: Board/mana_empty
     Sprite: {fileID: 21300000, guid: 78b6e23b7e47cf24a87e700d7ca95a50, type: 3}
   - Name: Board/mana_full
@@ -67,6 +71,8 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: bf9bd8ceb0e54004ba423885214a56c2, type: 3}
   - Name: Board/panel
     Sprite: {fileID: 21300000, guid: 13be827338266f043803708cbebc400a, type: 3}
+  - Name: Board/poison
+    Sprite: {fileID: 21300000, guid: 068fd3f12c3346db89356b475075b24c, type: 3}
   - Name: Board/power_frame
     Sprite: {fileID: 21300000, guid: 0e0f3236220fbc148a18b7df41648af2, type: 3}
   - Name: Board/sun
@@ -1121,3 +1127,131 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 821a0e0d529242b6b4030a886a792ead, type: 3}
   - Name: CardTemplates/ZAV-005
     Sprite: {fileID: 21300000, guid: 5e782c544c584c079e44b2496dee9faa, type: 3}
+  - Name: Illustrations/HLS-001
+    Sprite: {fileID: 21300000, guid: 98a0377853307b94398aa6aeba8d49db, type: 3}
+  - Name: Illustrations/HLS-002
+    Sprite: {fileID: 21300000, guid: 6b7fc2117826eef4994064ebc243e249, type: 3}
+  - Name: Illustrations/HLS-003
+    Sprite: {fileID: 21300000, guid: 38f52e95aaf5b734b9cb7c704fcae568, type: 3}
+  - Name: Illustrations/HLS-004
+    Sprite: {fileID: 21300000, guid: 5f57cb157f6aa6445ba5ee6869ac1309, type: 3}
+  - Name: Illustrations/HLS-005
+    Sprite: {fileID: 21300000, guid: 6ae463d684609874499fa3a31bd207e6, type: 3}
+  - Name: Illustrations/HLS-006
+    Sprite: {fileID: 21300000, guid: bd0d00081ed3d8343b7723bd8e9f513f, type: 3}
+  - Name: Illustrations/HLS-007
+    Sprite: {fileID: 21300000, guid: 2e234fea755e6514c8fa3a33a04989c8, type: 3}
+  - Name: Illustrations/HLS-008
+    Sprite: {fileID: 21300000, guid: e84be59a7f8c90540a55508a051c71bb, type: 3}
+  - Name: Illustrations/HLS-009
+    Sprite: {fileID: 21300000, guid: 50065f13c1d3f734996b7a2c4e692bad, type: 3}
+  - Name: Illustrations/HLS-010
+    Sprite: {fileID: 21300000, guid: d494b5337a369044e88446730c5b11dd, type: 3}
+  - Name: Illustrations/HLS-011
+    Sprite: {fileID: 21300000, guid: c97e9f02758a2cf4987b7d2a8506b95a, type: 3}
+  - Name: Illustrations/HLS-012
+    Sprite: {fileID: 21300000, guid: b46d580bb5a687f40a38dfd0b076aa88, type: 3}
+  - Name: Illustrations/KNZ-040
+    Sprite: {fileID: 21300000, guid: dee526174fc30c843a354799c61142c9, type: 3}
+  - Name: Illustrations/KNZ-041
+    Sprite: {fileID: 21300000, guid: cb76363a5a092f84192f0731d704db5e, type: 3}
+  - Name: Illustrations/KNZ-042
+    Sprite: {fileID: 21300000, guid: 7afaff674ec5c2f44948c219bb5aeb58, type: 3}
+  - Name: Illustrations/KNZ-043
+    Sprite: {fileID: 21300000, guid: eda405f9f3539e740857c7df4023caf9, type: 3}
+  - Name: Illustrations/KNZ-044
+    Sprite: {fileID: 21300000, guid: eed715acdc0fccb479e7d888e76349a7, type: 3}
+  - Name: Illustrations/NEU-020
+    Sprite: {fileID: 21300000, guid: 9ff97de3913db0547a0ac08442457101, type: 3}
+  - Name: Illustrations/NEU-021
+    Sprite: {fileID: 21300000, guid: 61c072a46f2fc7a4b8da8e3ed1e51466, type: 3}
+  - Name: Illustrations/NEU-022
+    Sprite: {fileID: 21300000, guid: ff2692afc169a4949be31feedcddf229, type: 3}
+  - Name: Illustrations/NEU-023
+    Sprite: {fileID: 21300000, guid: 89cf8056befca6a4a9155efb26a5c1ee, type: 3}
+  - Name: Illustrations/NEU-024
+    Sprite: {fileID: 21300000, guid: a1d7f87a4a12c8a4ead947232affe7ac, type: 3}
+  - Name: Illustrations/NEU-025
+    Sprite: {fileID: 21300000, guid: d297a7f5db770104195e511e70ce6190, type: 3}
+  - Name: Illustrations/NEU-026
+    Sprite: {fileID: 21300000, guid: 89eedde856faf984c8f7a4c6741e4e07, type: 3}
+  - Name: Illustrations/NEU-027
+    Sprite: {fileID: 21300000, guid: 29a915b863f623447a6b109d556aa8f5, type: 3}
+  - Name: Illustrations/NEU-043
+    Sprite: {fileID: 21300000, guid: 89398385ae38191469720ba5a3eae0d5, type: 3}
+  - Name: Illustrations/TKN-012
+    Sprite: {fileID: 21300000, guid: 5edd6809b261fde4ab879aed993d72bc, type: 3}
+  - Name: Illustrations/TKN-013
+    Sprite: {fileID: 21300000, guid: bb12c977968c62c4a9e1a4006b322b38, type: 3}
+  - Name: Illustrations/TKN-014
+    Sprite: {fileID: 21300000, guid: 9ade3bdb0c7ae2d43b1217d369b52af7, type: 3}
+  - Name: BoardIllustrations/NEU-022
+    Sprite: {fileID: 21300000, guid: 95454069cdfcf5f43af07cda614676d3, type: 3}
+  - Name: BoardIllustrations/NEU-024
+    Sprite: {fileID: 21300000, guid: a8d594a83acad394fa2b3e2f02ca1433, type: 3}
+  - Name: BoardIllustrations/NEU-025
+    Sprite: {fileID: 21300000, guid: 5e4e8ecc9180d7643ac1be9bc2eabe8d, type: 3}
+  - Name: BoardIllustrations/NEU-026
+    Sprite: {fileID: 21300000, guid: 995dc03328709d74882cc42160a91acb, type: 3}
+  - Name: BoardIllustrations/NEU-027
+    Sprite: {fileID: 21300000, guid: 51095cc74a281fa43b192264c01366a2, type: 3}
+  - Name: BoardIllustrations/NEU-043
+    Sprite: {fileID: 21300000, guid: 00e5f88852312a14a8a8536b92343100, type: 3}
+  - Name: HeroPortraits/H-01
+    Sprite: {fileID: 21300000, guid: 6757b9a2b55b070499e2ca35d1ea1364, type: 3}
+  - Name: HeroPortraits/H-02
+    Sprite: {fileID: 21300000, guid: 110010ebd138b014988a7c59e3a90126, type: 3}
+  - Name: HeroPortraits/H-03
+    Sprite: {fileID: 21300000, guid: 99504d2a751504f4285f3638406fe2ee, type: 3}
+  - Name: HeroPortraits/H-04
+    Sprite: {fileID: 21300000, guid: 78385fc8dddb74544bd91e0796549190, type: 3}
+  - Name: HeroPortraits/H-06
+    Sprite: {fileID: 21300000, guid: f89a78f3e2e7caa4295a9ee9b3d2615a, type: 3}
+  - Name: HeroPortraits/Vargin
+    Sprite: {fileID: 21300000, guid: 8783234b25b319443ace0efea9ebd8a7, type: 3}
+  - Name: AbilityIcons/A-01
+    Sprite: {fileID: 21300000, guid: 2c05534f8185c684a863917eb481e0ec, type: 3}
+  - Name: AbilityIcons/A-02
+    Sprite: {fileID: 21300000, guid: fcf09c10b42728242a3ea8eeac7a0971, type: 3}
+  - Name: AbilityIcons/A-03
+    Sprite: {fileID: 21300000, guid: ee3a5934a08dd5b46bff953093d2a6c4, type: 3}
+  - Name: AbilityIcons/A-04
+    Sprite: {fileID: 21300000, guid: 9de323e4269125d40860ad9d8ede1160, type: 3}
+  - Name: AbilityIcons/A-05
+    Sprite: {fileID: 21300000, guid: 0e099d0766b1e2b4bb2c78e27547bada, type: 3}
+  - Name: AbilityIcons/A-08
+    Sprite: {fileID: 21300000, guid: 24ba7e4007df9a64d99b2fa865b2c601, type: 3}
+  - Name: AbilityIcons/A-09
+    Sprite: {fileID: 21300000, guid: 686d6fe910bbb4d4983af49ec7be10f4, type: 3}
+  - Name: AbilityIcons/A-10
+    Sprite: {fileID: 21300000, guid: 8490b1ad936a5744895147fa89a58493, type: 3}
+  - Name: AbilityIcons/A-11
+    Sprite: {fileID: 21300000, guid: 500e3952f6575bd41b5d5bc7909b1e9c, type: 3}
+  - Name: AbilityIcons/A-12
+    Sprite: {fileID: 21300000, guid: c13a2fedd2f5642489c5c28a28d85380, type: 3}
+  - Name: AbilityIcons/Vargin-day
+    Sprite: {fileID: 21300000, guid: c241a2cfaca37404d936de6308fe3210, type: 3}
+  - Name: AbilityIcons/Vargin-night
+    Sprite: {fileID: 21300000, guid: 775e07aeae0f41143aac071b472a547c, type: 3}
+  - Name: BoardIllustrations/HLS-001
+    Sprite: {fileID: 21300000, guid: e167a5dbade1475cb19e630eec88d223, type: 3}
+  - Name: BoardIllustrations/HLS-002
+    Sprite: {fileID: 21300000, guid: c6e1524afe244b5abf2e38d2183e3eb4, type: 3}
+  - Name: BoardIllustrations/HLS-003
+    Sprite: {fileID: 21300000, guid: eaeb14bf9fb34c8c9b2d1dd6e2d247f1, type: 3}
+  - Name: BoardIllustrations/HLS-004
+    Sprite: {fileID: 21300000, guid: 4dba1c6b1e0d48fda1bc8712b318733b, type: 3}
+  - Name: BoardIllustrations/HLS-006
+    Sprite: {fileID: 21300000, guid: 6f9db54bf2bf4ccd918d75255863450f, type: 3}
+  - Name: BoardIllustrations/HLS-007
+    Sprite: {fileID: 21300000, guid: 6c5451d16ea646d199de9d1f5aab9f5e, type: 3}
+  - Name: BoardIllustrations/HLS-008
+    Sprite: {fileID: 21300000, guid: 01625ef5398d4a48a4c646bb1e3b0ec6, type: 3}
+  - Name: BoardIllustrations/HLS-009
+    Sprite: {fileID: 21300000, guid: 48974ed3482540ff9e00e190c96f061a, type: 3}
+  - Name: BoardIllustrations/TKN-014
+    Sprite: {fileID: 21300000, guid: 116de5f7f4dc4b1fa978750778da3c79, type: 3}
+  - Name: BoardIllustrations/TKN-015
+    Sprite: {fileID: 21300000, guid: 444ec7d8e303413c98b92a0bcba400d7, type: 3}
+  - Name: BoardIllustrations/TKN-016
+    Sprite: {fileID: 21300000, guid: b1f5cf58c00b457aa6a65f1264110a40, type: 3}

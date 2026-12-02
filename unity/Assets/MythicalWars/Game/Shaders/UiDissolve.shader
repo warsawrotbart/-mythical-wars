@@ -6,7 +6,7 @@ Shader "MythicalWars/UI Dissolve"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Dissolve ("Dissolve", Range(0, 1)) = 0
-        _MatteGray ("Matte gray frame", Float) = 0
+        _MatteGray ("Matte frame finish", Float) = 0
         _Bronze ("Bronze frame detail", Float) = 0
         _FrameReference ("Original card frame", 2D) = "black" {}
         _Silver ("Silver dragon", Float) = 0
@@ -183,11 +183,13 @@ Shader "MythicalWars/UI Dissolve"
                     half light = dot(frame, half3(.2126, .7152, .0722));
                     // Keep the frame's texture in the midtones without lifting the whole surface.
                     half gray = .24 + .38 * smoothstep(.035, .43, light);
-                    half3 graphite = gray + half3(.009, .004, -.004);
+                    half3 matte = gray + (_MatteGray > 1.5
+                        ? half3(-.052, .025, -.075)
+                        : half3(.009, .004, -.004));
                     #ifndef UNITY_COLORSPACE_GAMMA
-                    graphite = GammaToLinearSpace(graphite);
+                    matte = GammaToLinearSpace(matte);
                     #endif
-                    color.rgb = graphite;
+                    color.rgb = matte;
                 }
                 if (_Bronze > .5)
                     color.rgb = BronzeDetail(color.rgb, tex2D(_FrameReference, i.texcoord).rgb);

@@ -68,7 +68,7 @@ namespace MythicalWars.Game
         private void ShowDecks()
         {
             StartCoroutine(Switch(() =>
-                DeckScreen.Show(_stage, _art, _data, _store.LoadDecks(), StartBattle, ShowMenu)));
+                DeckScreen.Show(_stage, _art, _data, StartBattle, ShowMenu)));
         }
 
         private void ShowCollection()
@@ -146,13 +146,27 @@ namespace MythicalWars.Game
             return lines.Count == 0 ? null : string.Join("\n", lines);
         }
 
+        private static string SelectionProfile(DeckDefinition deck)
+        {
+            return deck.DeckId switch
+            {
+                "D_FORGE" => BattleEngine.ForgeProfile,
+                "D_VARGIN" => BattleEngine.VarginProfile,
+                "D_PEASANTS" => BattleEngine.PeasantsProfile,
+                "D_TRAINING_WARRIOR" => BattleEngine.TrainingProfile,
+                "D_START_MILITIA" => BattleEngine.PakaciharoshakProfile,
+                _ => BattleEngine.ApprovedProfile
+            };
+        }
+
         private void NewBattle(DeckDefinition deck, DeckDefinition enemyDeck, string questId)
         {
             var options = questId == null
                 ? new BattleOptions
                 {
                     TimeMode = TimeMode.Floor,
-                    HeroProfiles = new[] { BattleEngine.ApprovedProfile, BattleEngine.ApprovedProfile }
+                    HeroProfiles = new[] { SelectionProfile(deck), SelectionProfile(enemyDeck) },
+                    HeroNames = new[] { deck.HeroName, enemyDeck.HeroName }
                 }
                 : BattleOptions.ForQuest(Quest(questId));
             var save = new BattleSave(BattleEngine.Create(_data, deck, enemyDeck, options), deck, enemyDeck, questId);

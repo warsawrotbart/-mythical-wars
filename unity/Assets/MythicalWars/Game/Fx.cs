@@ -1,3 +1,4 @@
+using MythicalWars.Engine.Cards;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -29,6 +30,7 @@ namespace MythicalWars.Game
         public static Material Embroidery { get; private set; }
 
         private static Material _bronzeFrame;
+        private static Material _forestFrame;
 
         public static void Use(Shader glow, Shader dissolve)
         {
@@ -39,6 +41,8 @@ namespace MythicalWars.Game
             _bronzeFrame.SetFloat(BronzeId, 1);
             MatteFrame = new Material(_bronzeFrame) { hideFlags = HideFlags.DontSave };
             MatteFrame.SetFloat(MatteGrayId, 1);
+            _forestFrame = new Material(MatteFrame) { hideFlags = HideFlags.DontSave };
+            _forestFrame.SetFloat(MatteGrayId, 2);
             SilverDragon = new Material(dissolve) { hideFlags = HideFlags.DontSave };
             SilverDragon.SetFloat(SilverId, 1);
             Embroidery = new Material(dissolve) { hideFlags = HideFlags.DontSave };
@@ -67,9 +71,14 @@ namespace MythicalWars.Game
             return material;
         }
 
-        public static Material CardFrame(Texture reference, bool matte)
+        public static Material CardFrame(Texture reference, CardClass cardClass)
         {
-            var material = matte ? MatteFrame : _bronzeFrame;
+            var material = cardClass switch
+            {
+                CardClass.ForestKeeper => _forestFrame,
+                CardClass.Neutral => MatteFrame,
+                _ => _bronzeFrame
+            };
             if (material.GetTexture(FrameReferenceId) != reference)
                 material.SetTexture(FrameReferenceId, reference);
             return material;

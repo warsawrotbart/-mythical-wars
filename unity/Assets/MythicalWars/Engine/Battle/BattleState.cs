@@ -136,7 +136,7 @@ namespace MythicalWars.Engine.Battle
 
         public string CardId { get; }
         public string Name { get; }
-        public int Attack { get; }
+        public int Attack { get; internal set; }
         public int Durability { get; internal set; }
         public int LastTriggerTurn { get; internal set; } = -1;
     }
@@ -241,6 +241,7 @@ namespace MythicalWars.Engine.Battle
         public int Armor { get; internal set; }
         public bool HeroPowerUsed { get; internal set; }
         public bool HeroAttacked { get; internal set; }
+        internal int TemporaryHeroAttack { get; set; }
         public Weapon Weapon { get; internal set; }
         public int MaxMana { get; internal set; }
         public int Mana { get; internal set; }

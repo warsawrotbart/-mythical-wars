@@ -96,7 +96,8 @@ namespace MythicalWars.Game
         public void SetCard(string id, CardDefinition card, Sprite artSource)
         {
             var type = card?.Type ?? CardType.Spell;
-            var illustration = Sprite("art-" + id);
+            var imported = _art.Find("Illustrations/" + id);
+            var illustration = imported ?? Sprite("art-" + id);
             _portrait.texture = (illustration != null ? illustration : artSource).texture;
             // Sample only the illustration, within the rim and below the corner cost badge.
             _portrait.uvRect = illustration != null ? new Rect(.106f, 0, .788f, 1) : type switch
@@ -107,10 +108,12 @@ namespace MythicalWars.Game
             };
 
             var cardClass = card?.Class ?? CardClass.Neutral;
-            var palette = Key(cardClass);
+            var forestCard = cardClass == CardClass.ForestKeeper;
+            var palette = forestCard ? "neutral" : Key(cardClass);
+            _ribbon.color = forestCard ? new Color(.55f, .68f, .50f) : Color.white;
             _ribbon.sprite = Sprite("ribbon-" + palette);
             _frame.sprite = Sprite("frame-" + palette);
-            _frame.material = Fx.CardFrame(Sprite("frame").texture, cardClass == CardClass.Neutral);
+            _frame.material = Fx.CardFrame(Sprite("frame").texture, cardClass);
             switch (type)
             {
                 case CardType.Spell:
@@ -123,6 +126,15 @@ namespace MythicalWars.Game
                     _frame.SetOpening(default);
                     Place(_portrait.rectTransform, 147, 137, 722, 916);
                     break;
+            }
+
+            if (imported != null)
+            {
+                var opening = _portrait.rectTransform.sizeDelta;
+                var ratio = (opening.x * imported.texture.height) / (opening.y * imported.texture.width);
+                var width = Mathf.Min(1, ratio);
+                var height = Mathf.Min(1, 1 / ratio);
+                _portrait.uvRect = new Rect((1 - width) / 2, (1 - height) / 2, width, height);
             }
 
             if (!CardLocalization.TryReadFace(id, out var text))

@@ -106,16 +106,25 @@ namespace MythicalWars.Game
         public void Show(SideSnapshot side, int time, Color? glow, Color? powerGlow)
         {
             var day = BattleEngine.IsBright(time);
-            _portrait.sprite = HeroArt.Portrait(_art, side.Class, day);
+            _portrait.sprite = HeroArt.BattlePortrait(_art, side.HeroName, side.Class, day);
+            _portrait.preserveAspect = false;
+            var aperture = ((RectTransform)_portrait.transform.parent).rect.size;
+            var portraitSize = _portrait.sprite != null ? _portrait.sprite.rect.size : aperture;
+            var scale = Mathf.Max(aperture.x / portraitSize.x, aperture.y / portraitSize.y);
+            _portrait.rectTransform.sizeDelta = portraitSize * scale;
+            var inset = (aperture - _portrait.rectTransform.sizeDelta) * .5f;
+            Ui.Place(_portrait.rectTransform, inset.x, inset.y);
             Punch(_health.rectTransform, _shown != null && _shown.Health != side.Health);
             _health.text = Mathf.Max(0, side.Health).ToString();
             _health.color = side.Health < BattleEngine.MaxHeroHealth ? Ui.Red : Color.white;
             _armor.SetActive(side.Armor > 0);
             Punch(_armorValue.rectTransform, _shown != null && _shown.Armor != side.Armor && side.Armor > 0);
             _armorValue.text = side.Armor > 0 ? side.Armor.ToString() : "";
-            _powerArt.sprite = HeroArt.Power(_art, side.Class, day);
+            _powerArt.sprite = HeroArt.BattlePower(_art, side.PowerId, side.Class, day);
+            _powerArt.enabled = _powerArt.sprite != null;
+            _powerArt.preserveAspect = true;
             _powerArt.color = side.PowerUsed ? new Color(.35f, .35f, .35f) : Color.white;
-            _powerCost.text = side.PowerCost.ToString();
+            _powerCost.text = side.PowerId == HeroPowerId.Unavailable ? "" : side.PowerCost.ToString();
             // A hidden object does not hear that the pointer left it.
             if (_weapon.activeSelf && side.WeaponCardId == null)
                 WeaponPointer.Hovered?.Invoke(false);

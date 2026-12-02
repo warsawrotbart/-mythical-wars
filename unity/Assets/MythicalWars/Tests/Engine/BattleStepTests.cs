@@ -50,6 +50,28 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
+        public void SnapshotShowsOnlyActiveDeathrattleAndLifesteal()
+        {
+            var engine = Start(false);
+            var board = engine.State.Players[0].BoardList;
+            var deathrattle = new Minion { Uid = "death", CardId = "NCR-002", Attack = 1, Health = 2, MaxHealth = 2 };
+            var lifesteal = new Minion { Uid = "life", CardId = "NCR-007", Attack = 1, Health = 2, MaxHealth = 2 };
+            var plain = new Minion { Uid = "plain", CardId = "KNZ-002", Attack = 1, Health = 2, MaxHealth = 2 };
+            board.AddRange(new[] { deathrattle, lifesteal, plain });
+
+            var effects = engine.Snapshot().Sides[0].Board.Select(m => (m.Deathrattle, m.Lifesteal));
+            Assert.That(effects, Is.EqualTo(new[] { (true, false), (false, true), (false, false) }));
+
+            deathrattle.NoDeathrattle = true;
+            lifesteal.Silenced = true;
+            Assert.That(engine.Snapshot().Sides[0].Board.All(m => !m.Deathrattle && !m.Lifesteal), Is.True);
+
+            deathrattle.NoDeathrattle = false;
+            deathrattle.Silenced = true;
+            Assert.That(engine.Snapshot().Sides[0].Board[0].Deathrattle, Is.False);
+        }
+
+        [Test]
         public void EndOfTurnIsTheClockThenTheTurnThenTheDraw()
         {
             var engine = Start(true);

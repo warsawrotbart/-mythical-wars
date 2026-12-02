@@ -90,7 +90,8 @@ namespace MythicalWars.Game
         {
             var id = CardId == BattleEngine.CoinId ? "SYS-001" : CardId;
             var card = _art.Card(id);
-            var artSource = card?.Type == CardType.Creature ? _art.Portrait(id) : _art.Find("CardTemplates/" + id);
+            var illustration = _art.Find("Illustrations/" + id);
+            var artSource = illustration ?? (card?.Type == CardType.Creature ? _art.Portrait(id) : _art.Find("CardTemplates/" + id));
             _layered = (card != null || id == "SYS-001") && artSource != null && _art.Find("CreatureCard/frame") != null;
             if (_layered)
             {

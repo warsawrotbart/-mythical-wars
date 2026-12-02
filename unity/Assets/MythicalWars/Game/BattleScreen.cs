@@ -308,7 +308,7 @@ namespace MythicalWars.Game
         private void SelectHeroAttack(int owner)
         {
             Cancel();
-            if (Closed || owner != Me || _engine.State.Players[Me].Weapon == null)
+            if (Closed || owner != Me || _engine.HeroAttackValue(Me) <= 0)
                 return;
             var targets = AttackTargets(null);
             if (targets.Count == 0)
@@ -694,7 +694,7 @@ namespace MythicalWars.Game
                     if (GlowOf(Target.Minion(owner, minion.Uid), canAttack) is Color color)
                         result.Minions[minion.Uid] = color;
                 }
-                var heroAttacks = owner == Me && state.Players[owner].Weapon != null && AttackTargets(null).Count > 0;
+                var heroAttacks = owner == Me && AttackTargets(null).Count > 0;
                 result.HasMoves |= heroAttacks;
                 result.Heroes[owner] = GlowOf(Target.Hero(owner), heroAttacks);
             }
@@ -760,6 +760,8 @@ namespace MythicalWars.Game
                 return;
             var power = _engine.HeroPower(owner);
             var name = CardLocalization.HeroPowerName(power.Name);
+            if (power.Id == HeroPowerId.Unavailable)
+                return;
             _field.Toast($"{name} — {power.Cost} " + CardLocalization.Text("маны", "маны", "many", "mana"));
         }
 

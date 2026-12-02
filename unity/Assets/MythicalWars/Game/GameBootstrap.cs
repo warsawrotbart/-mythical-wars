@@ -44,6 +44,7 @@ namespace MythicalWars.Game
             Ui.UseFonts(_titleFont, _textFont, _fallbackFont);
             Ui.FrameSprite = _art["Board/frame"];
             _data = CardData.Parse(_cardData.text);
+            _art.BindCards(_data);
             _store = new SaveStore(Application.persistentDataPath);
             GameSettings.Load(_store);
             _stage = CreateStage();

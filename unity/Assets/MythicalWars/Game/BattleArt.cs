@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using MythicalWars.Engine.Cards;
 using UnityEngine;
 
 namespace MythicalWars.Game
@@ -10,6 +11,19 @@ namespace MythicalWars.Game
         [SerializeField] private Entry[] _entries = Array.Empty<Entry>();
 
         private Dictionary<string, Sprite> _sprites;
+        private readonly Dictionary<string, CardDefinition> _cards = new Dictionary<string, CardDefinition>();
+
+        internal void BindCards(CardData data)
+        {
+            _cards.Clear();
+            foreach (var card in data.Cards)
+                _cards.Add(card.CardId, card);
+            foreach (var token in data.Tokens)
+                _cards.Add(token.CardId, token);
+        }
+
+        internal CardDefinition Card(string id)
+            => id != null && _cards.TryGetValue(id, out var card) ? card : null;
 
         public Sprite this[string name] => Find(name) ?? throw new KeyNotFoundException("Нет арта " + name);
 

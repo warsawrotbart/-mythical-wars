@@ -6,6 +6,11 @@ Shader "MythicalWars/UI Dissolve"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Tint", Color) = (1,1,1,1)
         _Dissolve ("Dissolve", Range(0, 1)) = 0
+        _MatteGray ("Matte gray frame", Float) = 0
+        _Bronze ("Bronze frame detail", Float) = 0
+        _FrameReference ("Original card frame", 2D) = "black" {}
+        _Silver ("Silver dragon", Float) = 0
+        _Embroidery ("Embroidered banner emblem", Float) = 0
         _EdgeColor ("Edge Color", Color) = (1, .5, .15, 1)
         _EdgeWidth ("Edge Width", Range(0, .5)) = .12
         _EdgeGlow ("Edge Glow", Float) = 4
@@ -76,11 +81,16 @@ Shader "MythicalWars/UI Dissolve"
             };
 
             sampler2D _MainTex;
+            sampler2D _FrameReference;
             fixed4 _Color;
             fixed4 _TextureSampleAdd;
             float4 _ClipRect;
             float4 _MainTex_ST;
             float _Dissolve;
+            float _MatteGray;
+            float _Bronze;
+            float _Silver;
+            float _Embroidery;
             half4 _EdgeColor;
             float _EdgeWidth;
             float _EdgeGlow;
@@ -117,17 +127,86 @@ Shader "MythicalWars/UI Dissolve"
                 return lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);
             }
 
+            half3 BronzeDetail(half3 body, half3 original)
+            {
+                #ifndef UNITY_COLORSPACE_GAMMA
+                original = LinearToGammaSpace(original);
+                #endif
+                half light = dot(original, half3(.2126, .7152, .0722));
+                half metal = smoothstep(.037, .095, original.r - original.b) * smoothstep(.12, .23, original.r);
+                half3 bronze = lerp(half3(.25, .156, .095), half3(.75, .55, .316), smoothstep(.17, .65, light));
+                #ifndef UNITY_COLORSPACE_GAMMA
+                bronze = GammaToLinearSpace(bronze);
+                #endif
+                return lerp(body, bronze, metal);
+            }
+
+            half4 EmbroideredIcon(float2 uv)
+            {
+                // Sample inside the old metal ring and finish the cloth with a stitched edge.
+                float2 offset = uv - .5;
+                float radius = length(offset);
+                half4 motif = tex2D(_MainTex, .5 + offset * .86);
+                #ifndef UNITY_COLORSPACE_GAMMA
+                motif.rgb = LinearToGammaSpace(motif.rgb);
+                #endif
+                float2 thread = float2(uv.x - uv.y * .38, uv.y + uv.x * .60);
+                float row = floor(thread.y * 19);
+                float strand = frac(thread.y * 19);
+                float loop = frac(thread.x * 11 + row * .5);
+                half ridge = smoothstep(.10, .36, strand) * (1 - smoothstep(.64, .92, strand));
+                half running = smoothstep(.06, .23, loop) * (1 - smoothstep(.73, .94, loop));
+                half stitchTone = (ridge - .45) * .155 + (running - .55) * .075 + (noise(uv * 57) - .5) * .065;
+                half3 dyed = saturate(motif.rgb * .86 + half3(.058, .047, .035) + stitchTone);
+
+                half fill = (1 - smoothstep(.431, .454, radius)) * motif.a;
+                float seam = frac(atan2(offset.y, offset.x + .00001) * (24 / 6.2831853) + .5);
+                half stitch = smoothstep(.08, .20, seam) * (1 - smoothstep(.73, .88, seam));
+                half hem = smoothstep(.423, .441, radius) * (1 - smoothstep(.478, .494, radius));
+                half3 cotton = lerp(half3(.29, .20, .13), half3(.76, .63, .45), stitch);
+                half3 color = lerp(dyed, cotton, hem);
+                #ifndef UNITY_COLORSPACE_GAMMA
+                color = GammaToLinearSpace(color);
+                #endif
+                return half4(color, max(fill, hem * (.55 + stitch * .45)));
+            }
+
             half4 frag(v2f i) : SV_Target
             {
-                half4 color = (tex2D(_MainTex, i.texcoord) + _TextureSampleAdd) * i.color;
-                float2 p = i.texcoord * _NoiseScale + _Seed;
-                float grain = noise(p) * .6 + noise(p * 2.3 + 7.1) * .3 + noise(p * 5.1 + 3.7) * .1;
-                // What is left of the picture at this point: below zero it is gone.
-                float left = lerp(grain, i.texcoord.y, _Rise) - (_Dissolve * (1 + _EdgeWidth) - _EdgeWidth);
-                float alive = smoothstep(0, .015, left);
-                float edge = (1 - smoothstep(0, _EdgeWidth, left)) * alive * step(.0001, _Dissolve);
-                color.rgb = lerp(color.rgb, color.rgb * .25, edge) + _EdgeColor.rgb * edge * edge * _EdgeGlow;
-                color.a *= alive;
+                half4 color = (_Embroidery > .5 ? EmbroideredIcon(i.texcoord) : tex2D(_MainTex, i.texcoord) + _TextureSampleAdd) * i.color;
+                if (_MatteGray > .5)
+                {
+                    half3 frame = color.rgb;
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                    frame = LinearToGammaSpace(frame);
+                    #endif
+                    half light = dot(frame, half3(.2126, .7152, .0722));
+                    // Keep the frame's texture in the midtones without lifting the whole surface.
+                    half gray = .24 + .38 * smoothstep(.035, .43, light);
+                    half3 graphite = gray + half3(.009, .004, -.004);
+                    #ifndef UNITY_COLORSPACE_GAMMA
+                    graphite = GammaToLinearSpace(graphite);
+                    #endif
+                    color.rgb = graphite;
+                }
+                if (_Bronze > .5)
+                    color.rgb = BronzeDetail(color.rgb, tex2D(_FrameReference, i.texcoord).rgb);
+                if (_Silver > .5)
+                {
+                    half light = dot(color.rgb, half3(.2126, .7152, .0722));
+                    color.rgb = saturate(light * half3(.94, 1, 1.05) * 1.13);
+                }
+                if (_Dissolve > .0001)
+                {
+                    float2 p = i.texcoord * _NoiseScale + _Seed;
+                    float grain = noise(p) * .6 + noise(p * 2.3 + 7.1) * .3 + noise(p * 5.1 + 3.7) * .1;
+                    // What is left of the picture at this point: below zero it is gone.
+                    float left = lerp(grain, i.texcoord.y, _Rise) - (_Dissolve * (1 + _EdgeWidth) - _EdgeWidth);
+                    float alive = smoothstep(0, .015, left);
+                    float edge = (1 - smoothstep(0, _EdgeWidth, left)) * alive;
+                    color.rgb = lerp(color.rgb, color.rgb * .25, edge) + _EdgeColor.rgb * edge * edge * _EdgeGlow;
+                    color.a *= alive;
+                }
                 #ifdef UNITY_UI_CLIP_RECT
                 color.a *= UnityGet2DClipping(i.worldPosition.xy, _ClipRect);
                 #endif

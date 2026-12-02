@@ -431,6 +431,82 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 077750b5162fd6844ad600f7c12f57d2, type: 3}
   - Name: Cards/ZAV-005
     Sprite: {fileID: 21300000, guid: 604564a8403f47842b75bfef9d1dffa1, type: 3}
+  - Name: CreatureCard/art-KNZ-019
+    Sprite: {fileID: 21300000, guid: 94bc571b2ee14e9ebffae63874a46a15, type: 3}
+  - Name: CreatureCard/attack
+    Sprite: {fileID: 21300000, guid: 8729956106de4f68b9877c2eca42fbc0, type: 3}
+  - Name: CreatureCard/banner
+    Sprite: {fileID: 21300000, guid: 07a71f42b2de4710bbd7a637a5b659ed, type: 3}
+  - Name: CreatureCard/class-necromancer
+    Sprite: {fileID: 21300000, guid: 3766ac5b23c746b79bdfb7214cc751c6, type: 3}
+  - Name: CreatureCard/class-warlock
+    Sprite: {fileID: 21300000, guid: 55dd1861da91462289fa3b98c207fa15, type: 3}
+  - Name: CreatureCard/class-warrior
+    Sprite: {fileID: 21300000, guid: 8b3528b3e86c48ceb67e6f4ed03443d1, type: 3}
+  - Name: CreatureCard/divider
+    Sprite: {fileID: 21300000, guid: 52c3b7c45e6b4e80afad948a9fcda061, type: 3}
+  - Name: CreatureCard/dragon
+    Sprite: {fileID: 21300000, guid: ac96387eb93a496d993e3fc5accff5c0, type: 3}
+  - Name: CreatureCard/frame
+    Sprite: {fileID: 21300000, guid: 8a8cb7fd631744358c4916e8dc9fcf67, type: 3}
+  - Name: CreatureCard/health
+    Sprite: {fileID: 21300000, guid: dea06dd41f9d49b099b670653449bd49, type: 3}
+  - Name: CreatureCard/mana-gold
+    Sprite: {fileID: 21300000, guid: 9fe4fe4cb8d844e4bd03fd2ef0c0ec62, type: 3}
+  - Name: CreatureCard/mana-silver
+    Sprite: {fileID: 21300000, guid: 51b0c8316d9b40818cbc9fa353a6b3ac, type: 3}
+  - Name: CreatureCard/parchment
+    Sprite: {fileID: 21300000, guid: 3963692c22b14582ba5e73caa354305c, type: 3}
+  - Name: CreatureCard/rarity-common
+    Sprite: {fileID: 21300000, guid: e1fb23a4b4224bfabd8d445589845ab6, type: 3}
+  - Name: CreatureCard/rarity-epic
+    Sprite: {fileID: 21300000, guid: c48c8c7bce5b44579b88bb5c9fce5134, type: 3}
+  - Name: CreatureCard/rarity-legendary
+    Sprite: {fileID: 21300000, guid: 3938aeaeaa42408393fc696074880cde, type: 3}
+  - Name: CreatureCard/rarity-rare
+    Sprite: {fileID: 21300000, guid: 07c54a4ff66a4c0abb801fd333a11f94, type: 3}
+  - Name: CreatureCard/rarity-standard
+    Sprite: {fileID: 21300000, guid: 9ee6063794a54611b70c15b549014c5a, type: 3}
+  - Name: CreatureCard/ribbon
+    Sprite: {fileID: 21300000, guid: 37dbb05b45bb4cb396964b6b07e93323, type: 3}
+  - Name: CreatureCard/subtype-druzhina
+    Sprite: {fileID: 21300000, guid: 01236cd613744174b226c984afd48ac3, type: 3}
+  - Name: CreatureCard/time-day
+    Sprite: {fileID: 21300000, guid: b70e31f480e4440fbad9f58134055e85, type: 3}
+  - Name: CreatureCard/time-night
+    Sprite: {fileID: 21300000, guid: 2a5ef5a4e1f647e79af4d5f30068f81d, type: 3}
+  - Name: CreatureCard/type-beast
+    Sprite: {fileID: 21300000, guid: b3b6b6e8cde64d08b80213358c8768f9, type: 3}
+  - Name: CreatureCard/type-demon
+    Sprite: {fileID: 21300000, guid: 9fc41bd9f9e64fb2a340499c2ea79644, type: 3}
+  - Name: CreatureCard/type-dragon
+    Sprite: {fileID: 21300000, guid: 90870baf535040bfa193b8c95f14fd0d, type: 3}
+  - Name: CreatureCard/type-human
+    Sprite: {fileID: 21300000, guid: 308b61d79e03409484fa7fec46a9fdd4, type: 3}
+  - Name: CreatureCard/type-spirit
+    Sprite: {fileID: 21300000, guid: 77c9b37957db4496b43ba3834aa3cc28, type: 3}
+  - Name: CreatureCard/type-undead
+    Sprite: {fileID: 21300000, guid: 34c9dd6f9037453085613bdacaa3bcbc, type: 3}
+  - Name: CreatureCard/frame-necromancer
+    Sprite: {fileID: 21300000, guid: 25c8b44b296b482a975527e8a3923d03, type: 3}
+  - Name: CreatureCard/frame-neutral
+    Sprite: {fileID: 21300000, guid: 541bc7e10e68457c830fb15571e26251, type: 3}
+  - Name: CreatureCard/frame-warlock
+    Sprite: {fileID: 21300000, guid: 7b01bce2352547eab7836176a68f4aaa, type: 3}
+  - Name: CreatureCard/frame-warrior
+    Sprite: {fileID: 21300000, guid: 265226967e9740e2949a0d7c3988ba56, type: 3}
+  - Name: CreatureCard/ribbon-necromancer
+    Sprite: {fileID: 21300000, guid: be3a245fac704edc9f2cd5668edaf333, type: 3}
+  - Name: CreatureCard/ribbon-neutral
+    Sprite: {fileID: 21300000, guid: 8c72050bd773459e884f16b8e5c7c654, type: 3}
+  - Name: CreatureCard/ribbon-warlock
+    Sprite: {fileID: 21300000, guid: e3b431497a654eab9598351c52ba9a10, type: 3}
+  - Name: CreatureCard/ribbon-warrior
+    Sprite: {fileID: 21300000, guid: 9214dd7a9a2a4e6ebf445fa906fc41b9, type: 3}
+  - Name: CreatureCard/frame-spell
+    Sprite: {fileID: 21300000, guid: 54f3993544de480e975eea48d6a301b9, type: 3}
+  - Name: CreatureCard/frame-weapon
+    Sprite: {fileID: 21300000, guid: 3a5c39c2b7614bfe8c8086e1d7eb3a32, type: 3}
   - Name: Heroes/necromancer
     Sprite: {fileID: 21300000, guid: 12c04ff38c2d0e541a816669d46e9c0b, type: 3}
   - Name: Heroes/power_necromancer_day

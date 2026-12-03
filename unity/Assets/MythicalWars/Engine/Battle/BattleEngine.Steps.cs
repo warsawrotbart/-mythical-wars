@@ -19,6 +19,8 @@ namespace MythicalWars.Engine.Battle
         public IReadOnlyList<BattleStep> TakeSteps()
         {
             var steps = _steps.ToList();
+            if (steps.Count > 0)
+                steps[steps.Count - 1].After = Snapshot();
             _steps.Clear();
             return steps;
         }
@@ -96,9 +98,12 @@ namespace MythicalWars.Engine.Battle
                 HandCount = player.HandList.Count,
                 Graveyard = player.GraveyardList.Count,
                 Corpses = player.Corpses,
+                HeroName = player.HeroName,
+                PowerId = power.Id,
                 PowerCost = power.Cost,
                 PowerUsed = power.Used,
                 HeroAttacked = player.HeroAttacked,
+                TemporaryHeroAttack = player.TemporaryHeroAttack,
                 WeaponCardId = player.Weapon?.CardId,
                 WeaponAttack = player.Weapon?.Attack ?? 0,
                 WeaponDurability = player.Weapon?.Durability ?? 0,
@@ -106,6 +111,9 @@ namespace MythicalWars.Engine.Battle
                 Board = player.BoardList.Select(SnapshotMinion).ToList()
             };
         }
+
+        private int SpellPower(int owner) =>
+            2 * P(owner).BoardList.Count(ally => ally.CardId == "NEU-022" && !ally.Silenced && ally.Health > 0);
 
         private CardSnapshot SnapshotCard(int owner, HandCard card)
         {
@@ -115,7 +123,9 @@ namespace MythicalWars.Engine.Battle
                 CardId = card.CardId,
                 Cost = CurrentCost(owner, card),
                 BaseCost = _s.Card(card.CardId)?.CostValue ?? 0,
-                Burns = card.BurnTurnsLeft != null
+                Burns = card.BurnTurnsLeft != null,
+                SpellDamageBonus = card.CardId is "NEU-023" or "CHR-038" or "KNZ-014" or "KNZ-038" or "CHR-001" or
+                    "CHR-010" or "NCR-019" or "NCR-020" or "NCR-022" ? SpellPower(owner) : 0
             };
         }
 
@@ -133,11 +143,13 @@ namespace MythicalWars.Engine.Battle
                 BaseHealth = card?.Health ?? minion.MaxHealth,
                 Affinity = minion.Affinity,
                 Vulnerable = IncomingMultiplier(minion) > 1,
-                Taunt = minion.Taunt,
+                Taunt = IsTaunting(minion),
                 Stealth = minion.Stealth,
                 Frozen = minion.Has(TimedKind.Frozen),
                 Infected = minion.Infected,
-                Reborn = minion.Reborn
+                Reborn = minion.Reborn,
+                Deathrattle = HasDeathrattle(minion),
+                Lifesteal = HasLifesteal(minion)
             };
         }
     }

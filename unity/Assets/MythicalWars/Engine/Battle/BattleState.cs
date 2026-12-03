@@ -30,7 +30,8 @@ namespace MythicalWars.Engine.Battle
         Day,
         Night,
         Attack,
-        Frozen
+        Frozen,
+        ZeroAttack
     }
 
     public enum HeroPowerToken
@@ -60,6 +61,7 @@ namespace MythicalWars.Engine.Battle
     public sealed class Minion
     {
         internal List<TimedEffect> TimedList = new List<TimedEffect>();
+        internal List<(int Owner, Minion Minion)> Swallowed;
 
         public string Uid { get; internal set; }
         public string CardId { get; internal set; }
@@ -78,6 +80,7 @@ namespace MythicalWars.Engine.Battle
         public bool Ready { get; internal set; }
         public bool Attacked { get; internal set; }
         public bool Infected { get; internal set; }
+        public bool Cursed { get; internal set; }
         public bool NoDeathrattle { get; internal set; }
         public bool Unsupported { get; internal set; }
         public bool Token { get; internal set; }
@@ -136,7 +139,7 @@ namespace MythicalWars.Engine.Battle
 
         public string CardId { get; }
         public string Name { get; }
-        public int Attack { get; }
+        public int Attack { get; internal set; }
         public int Durability { get; internal set; }
         public int LastTriggerTurn { get; internal set; } = -1;
     }
@@ -241,6 +244,9 @@ namespace MythicalWars.Engine.Battle
         public int Armor { get; internal set; }
         public bool HeroPowerUsed { get; internal set; }
         public bool HeroAttacked { get; internal set; }
+        internal int TemporaryHeroAttack { get; set; }
+        internal bool ForestIgnoresTaunt { get; set; }
+        internal bool HeroProtectedFromAttacks { get; set; }
         public Weapon Weapon { get; internal set; }
         public int MaxMana { get; internal set; }
         public int Mana { get; internal set; }

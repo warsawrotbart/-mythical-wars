@@ -42,7 +42,7 @@ namespace MythicalWars.Game
             Ui.Window("Plate", window, art["Board/panel"], 930, 110, 820, 800);
             Ui.Title("Name", window, CardLocalization.Title(card), 56, 960, 140, 760, 90).alignment = TextAlignmentOptions.Left;
             Ui.Text("Meta", window, Meta(card), 26, 960, 240, 760, 50, Ui.Gold, TextAlignmentOptions.Left);
-            Ui.Text("Ability", window, CardLocalization.Effect(card), 30, 960, 300, 760, 350, Ui.Pale, TextAlignmentOptions.TopLeft);
+            Ui.Text("Ability", window, CardLocalization.FormatEffect(CardLocalization.Effect(card)).Replace("#751C12", "#FFC578"), 34, 960, 300, 760, 390, Ui.Pale, TextAlignmentOptions.TopLeft);
             Ui.Text("Flavor", window, CardLocalization.Flavor(card), 26, 960, 665, 760, 140, Ui.Pale, TextAlignmentOptions.TopLeft);
             var limit = DeckRules.CopyLimit(card);
             Ui.Text("Copies", window, limit > 0 ? CardLocalization.Text("Копий в колоде: до ", "Копій у калодзе: да ", "Kopii w talii: maks. ", "Copies per deck: up to ") + limit : CardLocalization.Text("В колоду не берётся", "У калоду не бярэцца", "Nie można dodać do talii", "Cannot be added to a deck"), 28, 960, 820, 760, 50, Ui.Pale,

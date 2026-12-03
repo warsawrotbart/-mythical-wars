@@ -20,27 +20,28 @@ namespace MythicalWars.Game
         private static readonly (string Text, CardClass? Class, float X, float Width)[] ClassFilters =
         {
             ("Все классы", null, 60, 180),
-            ("Воин", CardClass.Warrior, 250, 140),
-            ("Чернокнижник", CardClass.Warlock, 400, 230),
-            ("Некромант", CardClass.Necromancer, 640, 190),
-            ("Нейтральные", CardClass.Neutral, 840, 200)
+            ("Воин", CardClass.Warrior, 250, 136),
+            ("Чернокнижник", CardClass.Warlock, 396, 222),
+            ("Некромант", CardClass.Necromancer, 628, 180),
+            ("Хранитель леса", CardClass.ForestKeeper, 818, 274),
+            ("Нейтральные", CardClass.Neutral, 1102, 208)
         };
 
         private static readonly (string Text, CardType? Type, float X, float Width)[] TypeFilters =
         {
-            ("Все типы", null, 60, 170),
-            ("Существа", CardType.Creature, 240, 170),
-            ("Заклинания", CardType.Spell, 420, 190),
-            ("Оружие", CardType.Weapon, 620, 150)
+            ("Все типы", null, 60, 136),
+            ("Существа", CardType.Creature, 204, 139),
+            ("Заклинания", CardType.Spell, 351, 150),
+            ("Оружие", CardType.Weapon, 509, 120)
         };
 
         // From and to, both included; a card without a cost is hidden by any range.
         private static readonly (string Text, int From, int To, float X, float Width)[] CostFilters =
         {
-            ("Любая цена", int.MinValue, int.MaxValue, 790, 170),
-            ("0–2", 0, 2, 970, 90),
-            ("3–5", 3, 5, 1070, 90),
-            ("6+", 6, int.MaxValue, 1170, 90)
+            ("Любая цена", int.MinValue, int.MaxValue, 651, 158),
+            ("0–2", 0, 2, 817, 66),
+            ("3–5", 3, 5, 891, 66),
+            ("6+", 6, int.MaxValue, 965, 66)
         };
 
         public static void Show(RectTransform stage, BattleArt art, CardData data, SaveStore store, Action onBack)
@@ -98,7 +99,8 @@ namespace MythicalWars.Game
                 cost = CostFilters[index];
                 Apply();
             });
-            var field = Ui.Input("Search", stage, 1060, 136, 250, FilterHeight, FilterSize, CardLocalization.Text("Поиск по названию или ID…", "Пошук па назве або ID…", "Szukaj według nazwy lub ID…", "Search by name or ID…"), 40);
+            var field = Ui.Input("Search", stage, 1050, 202, 260, FilterHeight, 22,
+                CardLocalization.Text("Название или ID…", "Назва або ID…", "Nazwa lub ID…", "Name or ID…"), 40);
             field.onValueChanged.AddListener(text =>
             {
                 search = text.ToLowerInvariant();
@@ -153,7 +155,10 @@ namespace MythicalWars.Game
                     onChoose(index);
                 });
                 // A long word gets smaller instead of breaking the line.
-                button.GetComponentInChildren<TextMeshProUGUI>().textWrappingMode = TextWrappingModes.NoWrap;
+                var label = button.GetComponentInChildren<TextMeshProUGUI>();
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.fontSizeMin = 16;
+                label.enableAutoSizing = true;
                 buttons.Add(button);
                 frames.Add(button.GetComponent<Image>());
             }

@@ -1,3 +1,4 @@
+using MythicalWars.Engine.Cards;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,6 +7,11 @@ namespace MythicalWars.Game
     // Materials of light and fire; the shaders come from the scene so that a build keeps them.
     internal static class Fx
     {
+        private static readonly int MatteGrayId = Shader.PropertyToID("_MatteGray");
+        private static readonly int BronzeId = Shader.PropertyToID("_Bronze");
+        private static readonly int FrameReferenceId = Shader.PropertyToID("_FrameReference");
+        private static readonly int SilverId = Shader.PropertyToID("_Silver");
+        private static readonly int EmbroideryId = Shader.PropertyToID("_Embroidery");
         private static readonly int DissolveId = Shader.PropertyToID("_Dissolve");
         private static readonly int EdgeColorId = Shader.PropertyToID("_EdgeColor");
         private static readonly int SeedId = Shader.PropertyToID("_Seed");
@@ -19,11 +25,28 @@ namespace MythicalWars.Game
         // Bright light: the bloom spreads it around.
         public static Material Blaze { get; private set; }
 
+        public static Material MatteFrame { get; private set; }
+        public static Material SilverDragon { get; private set; }
+        public static Material Embroidery { get; private set; }
+
+        private static Material _bronzeFrame;
+        private static Material _forestFrame;
+
         public static void Use(Shader glow, Shader dissolve)
         {
             _dissolve = dissolve;
             Glow = Light(glow, 1.15f);
             Blaze = Light(glow, 2.4f);
+            _bronzeFrame = new Material(dissolve) { hideFlags = HideFlags.DontSave };
+            _bronzeFrame.SetFloat(BronzeId, 1);
+            MatteFrame = new Material(_bronzeFrame) { hideFlags = HideFlags.DontSave };
+            MatteFrame.SetFloat(MatteGrayId, 1);
+            _forestFrame = new Material(MatteFrame) { hideFlags = HideFlags.DontSave };
+            _forestFrame.SetFloat(MatteGrayId, 2);
+            SilverDragon = new Material(dissolve) { hideFlags = HideFlags.DontSave };
+            SilverDragon.SetFloat(SilverId, 1);
+            Embroidery = new Material(dissolve) { hideFlags = HideFlags.DontSave };
+            Embroidery.SetFloat(EmbroideryId, 1);
         }
 
         private static Material Light(Shader shader, float intensity)
@@ -45,6 +68,27 @@ namespace MythicalWars.Game
             var material = new Material(_dissolve) { hideFlags = HideFlags.DontSave };
             material.SetColor(EdgeColorId, edge);
             material.SetFloat(SeedId, Random.Range(0f, 50f));
+            return material;
+        }
+
+        public static Material CardFrame(Texture reference, CardClass cardClass)
+        {
+            var material = cardClass switch
+            {
+                CardClass.ForestKeeper => _forestFrame,
+                CardClass.Neutral => MatteFrame,
+                _ => _bronzeFrame
+            };
+            if (material.GetTexture(FrameReferenceId) != reference)
+                material.SetTexture(FrameReferenceId, reference);
+            return material;
+        }
+
+        public static Material BurningFinish(Material finish, Material burn)
+        {
+            var material = new Material(finish) { hideFlags = HideFlags.DontSave };
+            material.SetColor(EdgeColorId, burn.GetColor(EdgeColorId));
+            material.SetFloat(SeedId, burn.GetFloat(SeedId));
             return material;
         }
 

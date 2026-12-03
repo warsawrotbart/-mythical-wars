@@ -35,6 +35,7 @@ namespace MythicalWars.Game
         private Camera _camera;
         private PauseMenu _pause;
         private CardView _preview;
+        private RectTransform _powerTooltip;
         private Action _onAgain;
         private Action _onMenu;
         private Func<bool> _onCommit;
@@ -308,7 +309,7 @@ namespace MythicalWars.Game
         private void SelectHeroAttack(int owner)
         {
             Cancel();
-            if (Closed || owner != Me || _engine.State.Players[Me].Weapon == null)
+            if (Closed || owner != Me || _engine.HeroAttackValue(Me) <= 0)
                 return;
             var targets = AttackTargets(null);
             if (targets.Count == 0)
@@ -426,12 +427,12 @@ namespace MythicalWars.Game
 
         private List<Target> AttackTargets(string attackerUid)
         {
-            return _engine.EligibleAttackTargets(Me).Where(target => _engine.AttackStatus(Me, attackerUid, target).Ok).ToList();
+            return _engine.EligibleAttackTargets(Me, attackerUid).Where(target => _engine.AttackStatus(Me, attackerUid, target).Ok).ToList();
         }
 
         private string AttackProblem(string attackerUid)
         {
-            return _engine.EligibleAttackTargets(Me).Select(target => _engine.AttackStatus(Me, attackerUid, target).Reason).FirstOrDefault() ?? "";
+            return _engine.EligibleAttackTargets(Me, attackerUid).Select(target => _engine.AttackStatus(Me, attackerUid, target).Reason).FirstOrDefault() ?? "";
         }
 
         private void Select(Selection selection)
@@ -694,7 +695,7 @@ namespace MythicalWars.Game
                     if (GlowOf(Target.Minion(owner, minion.Uid), canAttack) is Color color)
                         result.Minions[minion.Uid] = color;
                 }
-                var heroAttacks = owner == Me && state.Players[owner].Weapon != null && AttackTargets(null).Count > 0;
+                var heroAttacks = owner == Me && AttackTargets(null).Count > 0;
                 result.HasMoves |= heroAttacks;
                 result.Heroes[owner] = GlowOf(Target.Hero(owner), heroAttacks);
             }
@@ -756,15 +757,82 @@ namespace MythicalWars.Game
 
         private void HoverPower(int owner, bool over)
         {
-            if (!over)
+            HidePreview();
+            if (!over || Closed || _selection != null)
                 return;
             var power = _engine.HeroPower(owner);
-            var name = CardLocalization.HeroPowerName(power.Name);
-            _field.Toast($"{name} — {power.Cost} " + CardLocalization.Text("маны", "маны", "many", "mana"));
+            if (power.Id == HeroPowerId.Unavailable)
+                return;
+
+            const float width = 430;
+            const float height = 202;
+            var anchor = _table.Hero(owner).PowerAt;
+            var x = Mathf.Clamp(anchor.x + 84, 16, Ui.Width - width - 16);
+            var y = Mathf.Clamp(-anchor.y + (owner == Me ? -height - 46 : 54), 16, Ui.Height - height - 16);
+            _powerTooltip = Ui.Rect("Hero power tooltip", _effects.Layer, x, y, width, height);
+            Ui.Panel("Background", _powerTooltip, null, new Color(.075f, .046f, .028f, .98f), 0, 0, width, height);
+            Ui.Panel("Frame", _powerTooltip, _art["Board/frame"], Ui.Gold, 0, 0, width, height);
+            var side = _engine.State.Players[owner];
+            var icon = HeroArt.BattlePower(_art, power.Id, side.Class, BattleEngine.IsBright(_engine.State.Time));
+            if (icon != null)
+                Ui.Image("Power icon", _powerTooltip, icon, 30, 25, 48, 48).preserveAspect = true;
+            Ui.Image("Mana", _powerTooltip, _art["Board/cost"], 355, 27, 44, 44);
+            Ui.Number("Cost", _powerTooltip, power.Cost.ToString(), 27, 355, 27, 44, 44);
+            var title = Ui.Title("Power name", _powerTooltip, CardLocalization.HeroPowerName(power.Name), 26, 90, 23, 250, 54);
+            title.alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+            title.characterSpacing = 2;
+            title.overflowMode = TMPro.TextOverflowModes.Ellipsis;
+            Ui.Line(_powerTooltip, 32, 85, width - 64);
+            var description = Ui.Text("Effect", _powerTooltip, PowerDescription(power.Id), 23, 34, 96, width - 68, 77,
+                Ui.Pale, TMPro.TextAlignmentOptions.TopLeft);
+            description.overflowMode = TMPro.TextOverflowModes.Ellipsis;
+        }
+
+        private string PowerDescription(HeroPowerId id)
+        {
+            var tokenId = id switch
+            {
+                HeroPowerId.WarriorRecruit => "TKN-001",
+                HeroPowerId.PakRecruit => "TKN-015",
+                HeroPowerId.PakBarricade => "TKN-016",
+                HeroPowerId.PeasantCall => "TKN-004",
+                HeroPowerId.AncestorCall => "TKN-005",
+                HeroPowerId.NecroIdol => "TKN-010",
+                HeroPowerId.NecroUndead => "TKN-011",
+                _ => null
+            };
+            if (tokenId != null && _engine.State.Cards.TryGetValue(tokenId, out var token))
+            {
+                var summon = CardLocalization.Text("Призыв", "Прызыў", "Przywołanie", "Summon");
+                var extra = id switch
+                {
+                    HeroPowerId.PakBarricade or HeroPowerId.NecroIdol =>
+                        CardLocalization.Text("Провокация.", "Правакацыя.", "Prowokacja.", "Taunt."),
+                    HeroPowerId.NecroUndead =>
+                        CardLocalization.Text("Рывок. Исчезает в конце хода.", "Рывок. Знікае ў канцы ходу.", "Szarża. Znika na koniec tury.", "Charge. Expires at end of turn."),
+                    _ => ""
+                };
+                return $"{summon}: {CardLocalization.Title(token)} ({token.Attack}/{token.Health}). {extra}".TrimEnd();
+            }
+            return id switch
+            {
+                HeroPowerId.WarriorTorch => CardLocalization.Text("Делает день для выбранного своего существа.", "Робіць дзень для выбранай сваёй істоты.", "Zapewnia dzień wybranemu sojusznikowi.", "Makes it day for a chosen friendly minion."),
+                HeroPowerId.ForgeWeapon => CardLocalization.Text("Твоё оружие получает +1 к атаке и прочности.", "Твая зброя атрымлівае +1 да атакі і трываласці.", "Twoja broń zyskuje +1 ataku i trwałości.", "Your weapon gains +1 Attack and Durability."),
+                HeroPowerId.ForgeArmor or HeroPowerId.WarlockArmor => CardLocalization.Text("Твой герой получает 2 брони.", "Твой герой атрымлівае 2 брані.", "Twój bohater zyskuje 2 pancerza.", "Your hero gains 2 Armor."),
+                HeroPowerId.TrainingFormation => CardLocalization.Text("Даёт выбранному своему существу +1/+1.", "Дае выбранай сваёй істоце +1/+1.", "Daje wybranemu sojusznikowi +1/+1.", "Give a chosen friendly minion +1/+1."),
+                HeroPowerId.TrainingNightWatch => CardLocalization.Text("Даёт выбранному своему существу +2 здоровья.", "Дае выбранай сваёй істоце +2 здароўя.", "Daje wybranemu sojusznikowi +2 zdrowia.", "Give a chosen friendly minion +2 Health."),
+                HeroPowerId.VarginClaw => CardLocalization.Text("Твой герой получает 1 атаку на этот ход.", "Твой герой атрымлівае 1 атаку на гэты ход.", "Twój bohater zyskuje 1 ataku na tę turę.", "Your hero gains 1 Attack this turn."),
+                HeroPowerId.VarginStealth => CardLocalization.Text("Даёт маскировку выбранному своему существу.", "Дае маскіроўку выбранай сваёй істоце.", "Daje maskowanie wybranemu sojusznikowi.", "Give a chosen friendly minion Stealth."),
+                HeroPowerId.WarlockDrain => CardLocalization.Text("Наносит цели 1 урон. Если урон нанесён, лечит твоего героя на 1.", "Наносіць мэце 1 страту. Калі страта нанесена, лечыць твайго героя на 1.", "Zadaje celowi 1 obrażenie. Jeśli zada obrażenia, leczy twojego bohatera o 1.", "Deal 1 damage to a target. If damage is dealt, heal your hero for 1."),
+                _ => ""
+            };
         }
 
         private void HidePreview()
         {
+            if (_powerTooltip != null)
+                Destroy(_powerTooltip.gameObject);
+            _powerTooltip = null;
             if (_preview != null)
                 Destroy(_preview.gameObject);
             _preview = null;

@@ -50,6 +50,28 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
+        public void SnapshotShowsOnlyActiveDeathrattleAndLifesteal()
+        {
+            var engine = Start(false);
+            var board = engine.State.Players[0].BoardList;
+            var deathrattle = new Minion { Uid = "death", CardId = "NCR-002", Attack = 1, Health = 2, MaxHealth = 2 };
+            var lifesteal = new Minion { Uid = "life", CardId = "NCR-007", Attack = 1, Health = 2, MaxHealth = 2 };
+            var plain = new Minion { Uid = "plain", CardId = "KNZ-002", Attack = 1, Health = 2, MaxHealth = 2 };
+            board.AddRange(new[] { deathrattle, lifesteal, plain });
+
+            var effects = engine.Snapshot().Sides[0].Board.Select(m => (m.Deathrattle, m.Lifesteal));
+            Assert.That(effects, Is.EqualTo(new[] { (true, false), (false, true), (false, false) }));
+
+            deathrattle.NoDeathrattle = true;
+            lifesteal.Silenced = true;
+            Assert.That(engine.Snapshot().Sides[0].Board.All(m => !m.Deathrattle && !m.Lifesteal), Is.True);
+
+            deathrattle.NoDeathrattle = false;
+            deathrattle.Silenced = true;
+            Assert.That(engine.Snapshot().Sides[0].Board[0].Deathrattle, Is.False);
+        }
+
+        [Test]
         public void EndOfTurnIsTheClockThenTheTurnThenTheDraw()
         {
             var engine = Start(true);
@@ -147,7 +169,10 @@ namespace MythicalWars.Engine.Tests
         public void RebornCreatureIsNotAmongTheDead()
         {
             var engine = Start(true);
-            engine.State.Players[0].BoardList.Add(new Minion { Uid = "mine", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2, Ready = true, Reborn = true });
+            var board = engine.State.Players[0].BoardList;
+            board.Add(new Minion { Uid = "left", CardId = "KNZ-002", Health = 2, MaxHealth = 2 });
+            board.Add(new Minion { Uid = "mine", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2, Ready = true, Reborn = true });
+            board.Add(new Minion { Uid = "right", CardId = "KNZ-002", Health = 2, MaxHealth = 2 });
             engine.State.Players[1].BoardList.Add(new Minion { Uid = "enemy", CardId = "KNZ-002", Name = "", Attack = 2, Health = 2, MaxHealth = 2 });
 
             engine.Attack(0, "mine", Target.Minion(1, "enemy"));
@@ -156,6 +181,8 @@ namespace MythicalWars.Engine.Tests
             Assert.That(steps.Select(step => step.Kind).Skip(3).Take(2), Is.EqualTo(new[] { BattleStepKind.Death, BattleStepKind.Rebirth }));
             Assert.That(steps[3].Dead.Select(target => target.Uid), Is.EqualTo(new[] { "enemy" }));
             Assert.That(steps[4].Uid, Is.EqualTo("mine"));
+            Assert.That(engine.State.Players[0].BoardList.Select(minion => minion.Uid),
+                Is.EqualTo(new[] { "left", "mine", "right" }));
         }
 
         [Test]

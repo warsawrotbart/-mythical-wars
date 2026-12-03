@@ -7,10 +7,10 @@ using UnityEngine;
 
 namespace MythicalWars.Engine.Tests
 {
-    // Q010 start as deckgame.js builds it; the expected opponent comes from the quest data.
+    // Q010 campaign startup in Unity.
     public sealed class QuestTests
     {
-        private const string ClosedPower = "Сила закрыта для текущего профиля кампании.";
+
 
         private CardData _data;
         private QuestDefinition _quest;
@@ -44,12 +44,12 @@ namespace MythicalWars.Engine.Tests
             Assert.That(enemy.Armor, Is.EqualTo(_quest.EnemyArmor));
             Assert.That(player.HeroName, Is.EqualTo(_quest.PlayerDeck.ClassId));
             Assert.That(player.Armor, Is.EqualTo(0));
-            Assert.That(engine.HeroPower(0).Reason, Is.EqualTo(ClosedPower));
-            Assert.That(engine.HeroPower(1).Reason, Is.EqualTo(ClosedPower));
+            Assert.That(engine.HeroPower(0).Id, Is.EqualTo(HeroPowerId.Unavailable));
+            Assert.That(engine.HeroPower(1).Id, Is.EqualTo(HeroPowerId.Unavailable));
         }
 
         [Test]
-        public void OptionsAreFreshAndRandomWhereTheWebLeavesThemOut()
+        public void OptionsAreIndependentAndHaveNoFixedSeedOrFirstPlayer()
         {
             var first = BattleOptions.ForQuest(_quest);
             var second = BattleOptions.ForQuest(_quest);
@@ -60,7 +60,7 @@ namespace MythicalWars.Engine.Tests
             first.HeroProfiles[0] = "demo-unlocked";
             first.HeroNames[0] = "X";
             Assert.That(second.HeroProfiles, Is.EqualTo(new[] { "campaign", "campaign" }));
-            Assert.That(second.HeroNames, Is.EqualTo(new[] { null, "Міраслаў, настаўнік дружыны" }));
+            Assert.That(second.HeroNames, Is.EqualTo(new[] { null, "Іван-Дараган" }));
             Assert.That(_quest.HeroProfiles, Is.EqualTo(new[] { "campaign", "campaign" }));
             Assert.That(second.Seed, Is.Null);
             Assert.That(second.FirstPlayer, Is.Null);

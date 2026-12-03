@@ -61,9 +61,12 @@ namespace MythicalWars.Engine.Battle
         public int HandCount { get; internal set; }
         public int Graveyard { get; internal set; }
         public int Corpses { get; internal set; }
+        public string HeroName { get; internal set; }
+        public HeroPowerId PowerId { get; internal set; }
         public int PowerCost { get; internal set; }
         public bool PowerUsed { get; internal set; }
         public bool HeroAttacked { get; internal set; }
+        public int TemporaryHeroAttack { get; internal set; }
         // Null when the hero has no weapon.
         public string WeaponCardId { get; internal set; }
         public int WeaponAttack { get; internal set; }
@@ -79,6 +82,7 @@ namespace MythicalWars.Engine.Battle
         public int Cost { get; internal set; }
         public int BaseCost { get; internal set; }
         public bool Burns { get; internal set; }
+        public int SpellDamageBonus { get; internal set; }
     }
 
     public sealed class MinionSnapshot
@@ -98,5 +102,7 @@ namespace MythicalWars.Engine.Battle
         public bool Frozen { get; internal set; }
         public bool Infected { get; internal set; }
         public bool Reborn { get; internal set; }
+        public bool Deathrattle { get; internal set; }
+        public bool Lifesteal { get; internal set; }
     }
 }

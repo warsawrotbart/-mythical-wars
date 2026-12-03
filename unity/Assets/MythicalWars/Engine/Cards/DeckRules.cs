@@ -22,7 +22,7 @@ namespace MythicalWars.Engine.Cards
         // CLASSES of deck-model.js:9, in its order.
         public static IReadOnlyList<string> Classes { get; } = Array.AsReadOnly(new[]
         {
-            "Воин", "Чернокнижник", "Некромант", "Чародей", "Ведун", "Заклинатель", "Разбойник"
+            "Воин", "Чернокнижник", "Некромант", "Чародей", "Ведун", "Заклинатель", "Разбойник", "Хранитель леса"
         });
 
         public static IComparer<CardDefinition> Order { get; } = new CollectionOrder();

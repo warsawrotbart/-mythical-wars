@@ -10,40 +10,178 @@ namespace MythicalWars.Game
 {
     internal static class DeckScreen
     {
-        private const float ListTop = 312;
-        private const float ListWidth = 620;
-        private const float ListHeight = 560;
-        private const float RowStep = 110;
-        private const float RowHeight = 96;
-
-        // The choice is kept by deck ID: a deck of the player may be deleted or stop being valid.
         private static string _deckId;
         private static string _enemyDeckId;
 
-        // The ready decks of the data come first, then the decks of the player. An invalid deck is shown with its reason and is not chosen.
-        public static void Show(RectTransform stage, BattleArt art, CardData data, IReadOnlyList<DeckDefinition> userDecks,
+        public static void Show(RectTransform stage, BattleArt art, CardData data,
             Action<DeckDefinition, DeckDefinition> onStart, Action onBack)
         {
-            var decks = data.Decks.Concat(DeckNames.Sorted(userDecks, deck => deck.Name)).ToList();
-            var reasons = decks.Select(deck => CardLocalization.Label(DeckRules.Check(deck, data).Errors.FirstOrDefault())).ToList();
-            var valid = decks.Where((deck, i) => reasons[i] == null).ToList();
+            var decks = data.Decks.Where(deck => Presentation(art, deck.DeckId).Name != null).ToList();
+            var valid = decks.Where(deck => DeckRules.Check(deck, data).Ok).ToList();
             _deckId = Pick(valid, _deckId, 0);
             _enemyDeckId = Pick(valid, _enemyDeckId, 1);
+            var active = 0;
+            var slots = new RectTransform[2];
+            var slotFaces = new RectTransform[2];
+            var tiles = new List<Image>();
+            RectTransform drag = null;
+            var camera = stage.GetComponentInParent<Canvas>().worldCamera;
+
             Backdrop.Create(stage, art);
-            Ui.Title("Title", stage, CardLocalization.Text("Выбор колоды", "Выбар калоды", "Wybór talii", "Choose a deck"), 96, 150, 70, 1200, 130).alignment = TextAlignmentOptions.Left;
-            Ui.Line(stage, 40, 206, 1300);
-            var hint = Ui.Text("Hint", stage, "", 26, 150, 1016, 1300, 50, Ui.Amber, TextAlignmentOptions.Left);
-            // Deck names are shown as typed: tags in them are not markup.
-            hint.richText = false;
-            Column(stage, art, decks, reasons, hint, CardLocalization.Text("Ваша колода", "Ваша калода", "Twoja talia", "Your deck"), 150, _deckId, id => _deckId = id);
-            Column(stage, art, decks, reasons, hint, CardLocalization.Text("Колода соперника", "Калода суперніка", "Talia przeciwnika", "Opponent’s deck"), 840, _enemyDeckId, id => _enemyDeckId = id);
-            var start = Ui.Button("Start", stage, art["Board/panel"], Ui.Chosen, CardLocalization.Text("В бой", "У бой", "Do walki", "To battle"), 52, 840, 900, 620, 104,
+            Ui.Panel("Shade", stage, null, new Color(0, 0, 0, .48f), 120, 194, 1440, 673);
+            Ui.Title("Title", stage, CardLocalization.Text("Выбор колоды", "Выбар калоды", "Wybór talii", "Choose a deck"),
+                82, 150, 62, 1200, 120).alignment = TextAlignmentOptions.Left;
+            Ui.Line(stage, 40, 188, 1520);
+            var sideLabels = new[]
+            {
+                CardLocalization.Text("Ты", "Ты", "Ty", "You"),
+                CardLocalization.Text("Соперник", "Супернік", "Przeciwnik", "Opponent")
+            };
+            for (var index = 0; index < slots.Length; index++)
+            {
+                var side = index;
+                var x = 150 + side * 790;
+                Ui.Title(sideLabels[side], stage, sideLabels[side], 38, x, 207, 590, 52);
+                var slot = Ui.Button("Side " + side, stage, art["Board/panel"], Ui.Dark, "", 26, x, 260, 590, 117, () =>
+                {
+                    active = side;
+                    Refresh();
+                });
+                slots[side] = (RectTransform)slot.transform;
+                slotFaces[side] = Ui.Rect("Selected deck", slot.transform, 0, 0, 590, 117);
+            }
+            Ui.Title("Versus", stage, "VS", 42, 761, 270, 158, 95);
+
+            Ui.Title("Available", stage, CardLocalization.Text("Доступные колоды", "Даступныя калоды", "Dostępne talie", "Available decks"),
+                38, 150, 408, 1380, 52).alignment = TextAlignmentOptions.Left;
+            Ui.Text("Instructions", stage,
+                CardLocalization.Text("Перетащи колоду наверх или выбери сторону и нажми на колоду.",
+                    "Перацягні калоду ўверх або выберы бок і націсні на калоду.",
+                    "Przeciągnij talię do góry lub wybierz stronę i kliknij talię.",
+                    "Drag a deck up, or select a side and click a deck."),
+                23, 150, 463, 1380, 38, Ui.Pale, TextAlignmentOptions.Left);
+
+            var tileHeight = decks.Count > 9 ? 82 : 96;
+            var rowStep = decks.Count > 9 ? 92 : 110;
+            for (var index = 0; index < decks.Count; index++)
+            {
+                var deck = decks[index];
+                var allowed = valid.Contains(deck);
+                var tile = Ui.Button(deck.DeckId, stage, art["Board/panel"], Ui.Dark, "", 26,
+                    150 + index % 3 * 466, 520 + index / 3 * rowStep, 448, tileHeight, () => { });
+                tiles.Add(tile.GetComponent<Image>());
+                DrawDeck(tile.transform, art, deck, 448, tileHeight);
+                tile.interactable = allowed;
+                if (!allowed)
+                    tile.gameObject.AddComponent<CanvasGroup>().alpha = .45f;
+                else
+                {
+                    var relay = tile.gameObject.AddComponent<PointerRelay>();
+                    relay.Clicked = () => Assign(deck, active);
+                    relay.DragStarted = () =>
+                    {
+                        drag = Ui.Rect("Dragged deck", stage, 0, 0, 360, 82);
+                        Ui.Panel("Background", drag, art["Board/panel"], Ui.Chosen, 0, 0, 360, 82);
+                        DrawDeck(drag, art, deck, 360, 82);
+                        MoveDrag();
+                    };
+                    relay.Dragging = MoveDrag;
+                    relay.DragEnded = pointer =>
+                    {
+                        var side = HitSlot(pointer.position);
+                        if (drag != null)
+                            UnityEngine.Object.Destroy(drag.gameObject);
+                        drag = null;
+                        if (side >= 0)
+                            Assign(deck, side);
+                        else
+                            Refresh();
+                    };
+                }
+            }
+
+            var start = Ui.Button("Start", stage, art["Board/panel"], Ui.Chosen,
+                CardLocalization.Text("В бой", "У бой", "Do walki", "To battle"), 45, 940, 900, 590, 96,
                 () => onStart(Find(valid, _deckId), Find(valid, _enemyDeckId)));
-            start.interactable = Find(valid, _deckId) != null && Find(valid, _enemyDeckId) != null;
-            Ui.Button("Back", stage, art["Board/panel"], Ui.Dark, CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 42, 150, 900, 300, 104, onBack);
+            start.interactable = valid.Count > 0;
+            Ui.Button("Back", stage, art["Board/panel"], Ui.Dark,
+                CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 38, 150, 900, 300, 96, onBack);
+            Refresh();
+
+            void Assign(DeckDefinition deck, int side)
+            {
+                if (!valid.Contains(deck))
+                    return;
+                active = side;
+                if (side == 0)
+                    _deckId = deck.DeckId;
+                else
+                    _enemyDeckId = deck.DeckId;
+                Refresh();
+            }
+
+            void Refresh()
+            {
+                for (var side = 0; side < slots.Length; side++)
+                {
+                    slots[side].GetComponent<Image>().color = side == active ? Ui.Chosen : Ui.Dark;
+                    var deck = Find(valid, side == 0 ? _deckId : _enemyDeckId);
+                    Ui.Clear(slotFaces[side]);
+                    if (deck != null)
+                        DrawDeck(slotFaces[side], art, deck, 590, 117);
+                }
+                var selected = active == 0 ? _deckId : _enemyDeckId;
+                for (var index = 0; index < tiles.Count; index++)
+                    tiles[index].color = decks[index].DeckId == selected ? Ui.Chosen : Ui.Dark;
+            }
+
+            int HitSlot(Vector2 point)
+            {
+                for (var side = 0; side < slots.Length; side++)
+                    if (RectTransformUtility.RectangleContainsScreenPoint(slots[side], point, camera))
+                        return side;
+                return -1;
+            }
+
+            void MoveDrag()
+            {
+                if (drag == null)
+                    return;
+                if (RectTransformUtility.ScreenPointToWorldPointInRectangle(stage, PointerRelay.Position, camera, out var point))
+                    drag.position = point;
+                var hovered = HitSlot(PointerRelay.Position);
+                for (var side = 0; side < slots.Length; side++)
+                    slots[side].GetComponent<Image>().color = side == hovered ? Ui.Chosen : new Color(.22f, .16f, .09f, 1);
+            }
         }
 
-        // A choice that is gone falls to the valid deck at the given place, or to the first one.
+        private static void DrawDeck(Transform parent, BattleArt art, DeckDefinition deck, float width, float height)
+        {
+            var entry = Presentation(art, deck.DeckId);
+            var size = height - 20;
+            var aperture = Ui.Image("Portrait mask", parent, art["Board/disc"], 14, 10, size, size);
+            aperture.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            if (entry.Portrait != null)
+            {
+                var portrait = entry.Portrait.rect.size;
+                portrait *= size / Mathf.Min(portrait.x, portrait.y);
+                var offset = (new Vector2(size, size) - portrait) * .5f;
+                Ui.Image("Portrait", aperture.transform, entry.Portrait, offset.x, offset.y, portrait.x, portrait.y);
+            }
+            var left = size + 27;
+            var name = Ui.Text("Name", parent, entry.Name, 28, left, height * .15f, width - left - 12, height * .43f,
+                Ui.Pale, TextAlignmentOptions.Left);
+            name.textWrappingMode = TextWrappingModes.NoWrap;
+            name.enableAutoSizing = true;
+            name.fontSizeMin = 18;
+            name.richText = false;
+            var quest = Ui.Text("Quest", parent, entry.Quest, 21, left, height * .56f, width - left - 12, height * .33f,
+                Ui.Gold, TextAlignmentOptions.Left);
+            quest.textWrappingMode = TextWrappingModes.NoWrap;
+            quest.enableAutoSizing = true;
+            quest.fontSizeMin = 15;
+        }
+
         private static string Pick(List<DeckDefinition> valid, string deckId, int fallback)
         {
             if (Find(valid, deckId) != null)
@@ -56,54 +194,44 @@ namespace MythicalWars.Game
             return deckId == null ? null : decks.FirstOrDefault(deck => deck.DeckId == deckId);
         }
 
-        private static void Column(RectTransform stage, BattleArt art, List<DeckDefinition> decks, List<string> reasons, TextMeshProUGUI hint,
-            string title, float x, string selected, Action<string> onSelect)
+
+        internal static (Sprite Portrait, string Name, string Quest) Presentation(BattleArt art, string deckId)
         {
-            Ui.Title(title, stage, title, 46, x, 232, 620, 70).alignment = TextAlignmentOptions.Left;
-            // The wheel scrolls the rows inside the window; the buttons of the screen stay below it.
-            var window = Ui.Panel(title + " List", stage, null, Color.clear, x, ListTop, ListWidth, ListHeight, true);
-            window.gameObject.AddComponent<RectMask2D>();
-            var rows = Ui.Rect("Rows", window.transform, 0, 0, ListWidth, Math.Max(1, decks.Count) * RowStep);
-            var frames = new List<Image>();
-            var chosen = -1;
-            for (var i = 0; i < decks.Count; i++)
+            return deckId switch
             {
-                var deck = decks[i];
-                var reason = reasons[i];
-                if (deck.DeckId == selected)
-                    chosen = i;
-                var button = Ui.Button(deck.DeckId, rows, art["Board/panel"], Ui.Dark, "", 30, 0, i * RowStep, ListWidth, RowHeight, () =>
-                {
-                    if (reason != null)
-                    {
-                        hint.text = deck.Name + ": " + reason;
-                        return;
-                    }
-                    hint.text = "";
-                    onSelect(deck.DeckId);
-                    Mark(frames, decks, deck.DeckId);
-                });
-                Ui.Image("Hero", button.transform, HeroArt.Portrait(art, deck.Class, false), 18, 12, 72, 72);
-                var name = Ui.Text("Name", button.transform, deck.Name, 30, 112, 12, 490, 44, Ui.Pale, TextAlignmentOptions.Left);
-                name.textWrappingMode = TextWrappingModes.NoWrap;
-                name.richText = false;
-                if (reason == null)
-                    Ui.Text("Class", button.transform, deck.ClassId, 22, 112, 52, 490, 32, Ui.Gold * .85f, TextAlignmentOptions.Left);
-                else
-                    Ui.Text("Reason", button.transform, reason, 22, 112, 52, 490, 32, Ui.Red, TextAlignmentOptions.Left);
-                frames.Add(button.GetComponent<Image>());
-                Ui.PopIn(button.transform, button.gameObject.AddComponent<CanvasGroup>(), Math.Min(i, 6) * .05f);
-            }
-            Mark(frames, decks, selected);
-            var visible = (int)(ListHeight / RowStep);
-            window.gameObject.AddComponent<ListScroll>().Bind(rows, decks.Count * RowStep - (RowStep - RowHeight), ListHeight, RowStep,
-                chosen - visible + 1);
+                "D_TUTORIAL_WARRIOR" => (art.Find("Heroes/warrior_day"),
+                    CardLocalization.Text("Рагвалод", "Рагвалод", "Ragnvald", "Ragnvald"),
+                    CardLocalization.Text("Старт", "Старт", "Start", "Start")),
+                "D_TUTORIAL_CHERNOBOG" => (art.Find("Heroes/necromancer"),
+                    CardLocalization.Text("Чернобог", "Чарнабог", "Czarnobóg", "Chernobog"),
+                    CardLocalization.Text("Старт", "Старт", "Start", "Start")),
+                "D_START_MILITIA" => (art.Find("HeroPortraits/H-06"),
+                    CardLocalization.Text("Пакатигорошек", "Пакацігарошак", "Pakaćiharošak", "Pakatsiharoshak"),
+                    CardLocalization.Text("Ополчение", "Аполчанне", "Pospolite ruszenie", "Militia")),
+                "D_TRAINING_WARRIOR" => (art.Find("HeroPortraits/H-01"),
+                    CardLocalization.Text("Иван-Дараган", "Іван-Дараган", "Iwan-Darahan", "Ivan-Darahan"),
+                    CardLocalization.Text("Лагерь", "Лагер", "Obóz", "Camp")),
+                "D_FORGE" => (art.Find("HeroPortraits/H-02"),
+                    CardLocalization.Text("Кузьма-Коваль", "Кузьма-Каваль", "Kuźma-Kowal", "Kuzma-Kaval"),
+                    CardLocalization.Text("Кузня", "Кузня", "Kuźnia", "Forge")),
+                "D_PEASANTS" => (art.Find("HeroPortraits/H-03"),
+                    CardLocalization.Text("Иван-Простачок", "Іван-Прастачок", "Iwan-Prostaczek", "Ivan-Prastachok"),
+                    CardLocalization.Text("Крестьяне", "Сяляне", "Chłopi", "Peasants")),
+                "D_VARGIN" => (art.Find("HeroPortraits/Vargin"),
+                    CardLocalization.Text("Варгин", "Варгін", "Wargin", "Vargin"),
+                    CardLocalization.Text("Варгин", "Варгін", "Wargin", "Vargin")),
+                "D_HILL_WARLOCK" => (art.Find("Heroes/warlock"),
+                    CardLocalization.Text("Велимир", "Велімір", "Welimir", "Velimir"),
+                    CardLocalization.Text("Страсти на холме", "Страсці на ўзгорку", "Namiętności na wzgórzu", "Passions on the Hill")),
+                "D_WARRIOR_BOGATYR_TEST" => (art.Find("Heroes/warrior_day"),
+                    CardLocalization.Text("Силушка богатырская", "Волатава сіла", "Siła bohatera", "Heroic Might"),
+                    CardLocalization.Text("Тест легендарок", "Тэст легендарных карт", "Test kart legendarnych", "Legendary card test")),
+                "D_FINAL_CHERNOBOG" => (art.Find("Heroes/necromancer"),
+                    CardLocalization.Text("Чернобог", "Чарнабог", "Czarnobóg", "Chernobog"),
+                    CardLocalization.Text("Финал", "Фінал", "Finał", "Final")),
+                _ => default
+            };
         }
 
-        private static void Mark(List<Image> frames, List<DeckDefinition> decks, string selected)
-        {
-            for (var i = 0; i < frames.Count; i++)
-                frames[i].color = decks[i].DeckId == selected ? Ui.Chosen : Ui.Dark;
-        }
     }
 }

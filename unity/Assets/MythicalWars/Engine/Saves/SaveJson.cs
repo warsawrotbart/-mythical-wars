@@ -34,10 +34,10 @@ namespace MythicalWars.Engine.Saves
                 throw Error("version", $"{version} expected, found {Show(root["version"])}");
         }
 
-        internal static void CheckFields(JObject item, string path, string[] fields)
+        internal static void CheckFields(JObject item, string path, string[] fields, string optionalField = null)
         {
             foreach (var property in item.Properties())
-                if (Array.IndexOf(fields, property.Name) < 0)
+                if (Array.IndexOf(fields, property.Name) < 0 && property.Name != optionalField)
                     throw Error(Field(path, property.Name), $"unknown field, value {Show(property.Value)}");
             foreach (var name in fields)
                 if (item[name] == null)

@@ -7,53 +7,52 @@ namespace MythicalWars.Engine.Battle
 {
     public sealed partial class BattleEngine
     {
+        private static readonly Dictionary<string, Action<BattleEngine, int>> Deathrattles =
+            new Dictionary<string, Action<BattleEngine, int>>(StringComparer.Ordinal)
+            {
+                ["CHR-026"] = (battle, owner) => battle.DrawRandomWhere(owner, IsDarkSpell),
+                ["CHR-002"] = (battle, owner) => battle.DamageHero(Other(owner), 1),
+                ["CHR-023"] = (battle, owner) => battle.P(owner).NextSpiritDiscount++,
+                ["CHR-034"] = (battle, owner) => battle.DamageHero(Other(owner), 2),
+                ["KNZ-010"] = (battle, owner) => battle.DrawRandomWhere(owner, IsHumanCard),
+                ["CHR-030"] = (battle, owner) => battle.AreaDamage(battle.AllMinions(), 1),
+                ["HLS-008"] = (battle, owner) => battle.SummonTokens(owner, "TKN-013", 2, taunt: true),
+                ["NEU-003"] = (battle, owner) => battle.SummonTokens(owner, "TKN-004", 1),
+                ["NEU-005"] = (battle, owner) => battle.Buff(battle.RandomMinion(owner, other => other.IsPeasant), 1, 1),
+                ["NEU-037"] = (battle, owner) => battle.HealHero(owner, 2),
+                ["NEU-042"] = (battle, owner) => battle.AreaDamage(battle.AllMinions(), 2),
+                ["ZAV-004"] = (battle, owner) => battle.Draw(owner),
+                ["NCR-002"] = (battle, owner) => battle.AdjustCorpses(owner, 1, "Предсмертный эффект NCR-002"),
+                ["NCR-013"] = (battle, owner) => battle.AdjustCorpses(owner, 2, "Предсмертный эффект NCR-013"),
+                ["NCR-015"] = (battle, owner) => battle.CreateHandCard(owner, "TKN-007", "deathrattle")
+            };
+
+        private static Action<BattleEngine, int> ActiveDeathrattle(Minion minion)
+            => !minion.Silenced && !minion.NoDeathrattle && Deathrattles.TryGetValue(minion.CardId, out var trigger)
+                ? trigger
+                : null;
+
+        private static bool HasDeathrattle(Minion minion) =>
+            ActiveDeathrattle(minion) != null ||
+            minion.CardId == "NEU-032" && !minion.Silenced && !minion.NoDeathrattle;
+
         private void OnDeathrattle(int owner, Minion minion)
         {
-            if (minion.Silenced || minion.NoDeathrattle)
+            ActiveDeathrattle(minion)?.Invoke(this, owner);
+            if (minion.CardId != "NEU-032" || !HasDeathrattle(minion) || minion.Swallowed == null)
                 return;
-            var enemy = Other(owner);
-            switch (minion.CardId)
+            foreach (var (originalOwner, creature) in minion.Swallowed)
             {
-                case "CHR-002":
-                    DamageHero(enemy, 1);
-                    break;
-                case "CHR-023":
-                    P(owner).NextSpiritDiscount++;
-                    break;
-                case "CHR-034":
-                    DamageHero(enemy, 2);
-                    break;
-                case "KNZ-010":
-                    DrawRandomWhere(owner, IsHumanCard);
-                    break;
-                case "CHR-030":
-                    AreaDamage(AllMinions(), 1);
-                    break;
-                case "NEU-003":
-                    SummonTokens(owner, "TKN-004", 1);
-                    break;
-                case "NEU-005":
-                    Buff(RandomMinion(owner, other => other.IsPeasant), 1, 1);
-                    break;
-                case "NEU-037":
-                    HealHero(owner, 2);
-                    break;
-                case "NEU-042":
-                    AreaDamage(AllMinions(), 2);
-                    break;
-                case "ZAV-004":
-                    Draw(owner);
-                    break;
-                case "NCR-002":
-                    AdjustCorpses(owner, 1, "Предсмертный эффект NCR-002");
-                    break;
-                case "NCR-013":
-                    AdjustCorpses(owner, 2, "Предсмертный эффект NCR-013");
-                    break;
-                case "NCR-015":
-                    CreateHandCard(owner, "TKN-007", "deathrattle");
-                    break;
+                var board = P(originalOwner).BoardList;
+                if (board.Count >= MaxBoard)
+                    continue;
+                creature.SummonedTurn = _s.Turns;
+                creature.Ready = false;
+                creature.Attacked = false;
+                board.Add(creature);
+                Record(BattleStepKind.Summon, originalOwner, creature.Uid, creature.CardId);
             }
+            minion.Swallowed = null;
         }
 
         private void OnFriendlyDeath(int owner, Minion dead)
@@ -92,6 +91,7 @@ namespace MythicalWars.Engine.Battle
         {
             var player = P(owner);
             var enemy = Other(owner);
+            var spellPower = SpellPower(owner);
             var minion = target == null || target.IsHero ? null : FindMinion(target.Owner, target.Uid);
             if (NeedsSpellChoice(card.CardId))
             {
@@ -101,6 +101,18 @@ namespace MythicalWars.Engine.Battle
             switch (card.CardId)
             {
                 // "Вазьміце з калоды" is an automatic random draw, the player never picks.
+                case "HLS-011":
+                    player.ForestIgnoresTaunt = true;
+                    break;
+                case "HLS-012":
+                    player.HeroProtectedFromAttacks = true;
+                    if (IsDay)
+                        Draw(owner);
+                    break;
+                case "HLS-005":
+                    foreach (var beast in player.BoardList.Where(ally => ally.CreatureType == CreatureType.Beast))
+                        beast.Stealth = true;
+                    break;
                 case "KNZ-008":
                     DrawRandomWhere(owner, other => IsHumanCard(other) && other.CostType == CostType.Mana && (other.CostValue ?? 0) <= 3);
                     break;
@@ -122,9 +134,9 @@ namespace MythicalWars.Engine.Battle
                     break;
                 case "NEU-023":
                     if (target.IsHero)
-                        DamageHero(target.Owner, 1);
+                        DamageHero(target.Owner, 1 + spellPower);
                     else
-                        DamageMinion(target.Owner, target.Uid, 1);
+                        DamageMinion(target.Owner, target.Uid, 1 + spellPower);
                     break;
                 case "KNZ-001":
                     AddTimed(minion, TimedKind.Attack, 1, owner);
@@ -132,13 +144,12 @@ namespace MythicalWars.Engine.Battle
                 case "KNZ-037":
                     var removed = Cleanse(minion);
                     HealMinion(target.Owner, target.Uid, 2);
-                    Log(card.Name + ": снято известных отрицательных состояний — " + removed +
-                        ". Остальные виды очищения требуют отдельного описания.");
+                    Log(card.Name + ": снято отрицательных состояний — " + removed + ".");
                     break;
                 case "CHR-038":
-                    AreaDamage(AllMinions(other => other.CreatureType != CreatureType.Nechysts), 2);
+                    AreaDamage(AllMinions(other => other.CreatureType != CreatureType.Nechysts), 2 + spellPower);
                     if (!IsDay)
-                        DamageHero(enemy, 2);
+                        DamageHero(enemy, 2 + spellPower);
                     break;
                 case "CHR-044":
                     SummonTokens(owner, "TKN-008", 3);
@@ -153,7 +164,7 @@ namespace MythicalWars.Engine.Battle
                         Buff(minion, 1, 0);
                     break;
                 case "KNZ-014":
-                    DamageMinion(target.Owner, target.Uid, player.Weapon != null ? 5 : 3);
+                    DamageMinion(target.Owner, target.Uid, (player.Weapon != null ? 5 : 3) + spellPower);
                     break;
                 case "KNZ-026":
                     SummonTokens(owner, "TKN-001", 3, IsDay ? 1 : 0);
@@ -171,11 +182,11 @@ namespace MythicalWars.Engine.Battle
                 case "KNZ-038":
                     AddTimed(minion, TimedKind.Frozen, 0, target.Owner);
                     if (!IsDay)
-                        DamageMinion(target.Owner, target.Uid, 2);
+                        DamageMinion(target.Owner, target.Uid, 2 + spellPower);
                     break;
                 case "CHR-001":
                     var alive = minion.Health > 0;
-                    DamageMinion(target.Owner, target.Uid, 1);
+                    DamageMinion(target.Owner, target.Uid, 1 + spellPower);
                     if (alive && FindMinion(target.Owner, target.Uid) == null)
                         Draw(owner);
                     break;
@@ -192,7 +203,7 @@ namespace MythicalWars.Engine.Battle
                     Draw(owner);
                     break;
                 case "CHR-010":
-                    AreaDamage(AllMinions(other => !other.IsSpirit), IsDay ? 2 : 5);
+                    AreaDamage(AllMinions(other => !other.IsSpirit), (IsDay ? 2 : 5) + spellPower);
                     break;
                 case "CHR-018":
                     foreach (var shadow in SummonTokens(owner, "TKN-003", 3))
@@ -253,13 +264,13 @@ namespace MythicalWars.Engine.Battle
                     break;
                 case "NCR-019":
                     AddTimed(minion, TimedKind.Frozen, 0, target.Owner);
-                    DamageMinion(target.Owner, target.Uid, 3);
+                    DamageMinion(target.Owner, target.Uid, 3 + spellPower);
                     break;
                 case "NCR-020":
-                    HealHero(owner, DamageMinion(target.Owner, target.Uid, 3));
+                    HealHero(owner, DamageMinion(target.Owner, target.Uid, 3 + spellPower));
                     break;
                 case "NCR-022":
-                    AreaDamage(AllMinions(), 3);
+                    AreaDamage(AllMinions(), 3 + spellPower);
                     break;
                 case "NCR-023":
                     Buff(minion, 0, 2);
@@ -306,12 +317,69 @@ namespace MythicalWars.Engine.Battle
             }
         }
 
+        private static bool IsDarkSpell(CardDefinition card) => card.Type == CardType.Spell && card.School == SpellSchool.Darkness;
+
         private void OnMinionPlayed(int owner, Minion played, Target target, IReadOnlyDictionary<string, IReadOnlyList<string>> choices = null)
         {
             var player = P(owner);
             var enemy = Other(owner);
             switch (played.CardId)
             {
+                case "CHR-028":
+                    var cursedTarget = FindMinion(target.Owner, target.Uid);
+                    if (cursedTarget.Cursed)
+                        DamageMinion(target.Owner, target.Uid, 2);
+                    else
+                    {
+                        cursedTarget.Cursed = true;
+                        Record(BattleStepKind.Buff, target.Owner, cursedTarget.Uid, cursedTarget.CardId, target);
+                    }
+                    break;
+                case "CHR-009":
+                    DrawRandomWhere(owner, IsDarkSpell);
+                    break;
+                case "CHR-017":
+                    var returnedCreature = FindMinion(target.Owner, target.Uid);
+                    P(target.Owner).BoardList.Remove(returnedCreature);
+                    SyncAuras();
+                    CreateHandCard(target.Owner, returnedCreature.CardId, "board");
+                    break;
+                case "HLS-004":
+                    if (!IsDay)
+                        SummonTokens(owner, "TKN-012", 3);
+                    break;
+                case "HLS-006":
+                    if (IsDay)
+                    {
+                        foreach (var (_, opponent) in Side(enemy))
+                            AddTimed(opponent, TimedKind.Frozen, 0, enemy);
+                    }
+                    else
+                    {
+                        foreach (var (_, attacker) in Side(enemy).ToList())
+                        {
+                            if (_s.Phase != BattlePhase.Battle)
+                                break;
+                            if (!P(enemy).BoardList.Contains(attacker) || attacker.Health <= 0)
+                                continue;
+                            var forcedTarget = RandomMinion(enemy, other => other != attacker && other.Health > 0);
+                            if (forcedTarget != null)
+                                AttackResolved(enemy, attacker.Uid, Target.Minion(enemy, forcedTarget.Uid), forced: true);
+                        }
+                    }
+                    break;
+                case "HLS-008":
+                    if (IsDay)
+                        foreach (var beast in player.BoardList.Where(ally => ally.CreatureType == CreatureType.Beast))
+                            beast.Stealth = true;
+                    break;
+                case "HLS-009":
+                    for (var bear = 0; bear < 2 && player.BoardList.Count < MaxBoard; bear++)
+                        Summon(owner, _tokens["TKN-014"], taunt: true);
+                    break;
+                case "HLS-007":
+                    DrawRandomWhere(owner, IsSpiritCard);
+                    break;
                 case "KNZ-007":
                     DrawRandomWhere(owner, card => card.Type == CardType.Weapon);
                     DrawRandomWhere(owner, card => card.Type == CardType.Creature &&
@@ -327,6 +395,33 @@ namespace MythicalWars.Engine.Battle
                     break;
                 case "NEU-001":
                     ResolveChoices(owner, _s.Card(played.CardId), choices);
+                    break;
+                case "NEU-030":
+                    var opponents = AllMinions(other => other != played)
+                        .Select(entry => (entry.Owner, entry.Minion, Counter: EffectiveAttack(entry.Minion)))
+                        .ToList();
+                    var strength = EffectiveAttack(played);
+                    Together(() =>
+                    {
+                        foreach (var duel in opponents)
+                        {
+                            var dealt = DamageMinion(duel.Owner, duel.Minion.Uid, strength, true);
+                            var returned = DamageMinion(owner, played.Uid, duel.Counter, true);
+                            Lifesteal(owner, played, dealt);
+                            Lifesteal(duel.Owner, duel.Minion, returned);
+                        }
+                    });
+                    RemoveDead();
+                    break;
+                case "NEU-032":
+                    played.Swallowed = AllMinions(other => other != played);
+                    foreach (var (originalOwner, creature) in played.Swallowed)
+                        P(originalOwner).BoardList.Remove(creature);
+                    if (played.Swallowed.Count > 0)
+                    {
+                        SyncAuras();
+                        Record(BattleStepKind.Buff, owner, played.Uid, played.CardId, Target.Minion(owner, played.Uid));
+                    }
                     break;
                 case "NEU-028":
                     Together(() =>
@@ -372,6 +467,14 @@ namespace MythicalWars.Engine.Battle
                     else
                         Log("ВОГНЕННЫ ДУХ: нет выбранной вражеской цели, боевой клич пропущен.");
                     break;
+                case "NEU-008":
+                    if (player.Weapon != null)
+                    {
+                        player.Weapon.Durability++;
+                        if (target != null && IsCardTarget(owner, played.CardId, target))
+                            Buff(FindMinion(target.Owner, target.Uid), 1, 1);
+                    }
+                    break;
                 case "KNZ-013":
                     if (player.Weapon != null)
                         player.Weapon.Durability++;
@@ -403,6 +506,34 @@ namespace MythicalWars.Engine.Battle
                 case "KNZ-035":
                     foreach (var human in player.BoardList.Where(other => other.IsHuman && other != played).ToList())
                         Buff(human, 4, 4);
+                    break;
+                case "KNZ-041":
+                    foreach (var retainer in player.BoardList.Where(other => other.IsDruzhina && other != played))
+                    {
+                        retainer.Taunt = true;
+                        Buff(retainer, 2, 2);
+                    }
+                    break;
+                case "KNZ-042":
+                    GainArmor(owner, 10);
+                    break;
+                case "KNZ-043":
+                    foreach (var (_, opponent) in Side(enemy))
+                        AddTimed(opponent, TimedKind.ZeroAttack, 0, enemy);
+                    break;
+                case "KNZ-044":
+                    Together(() =>
+                    {
+                        foreach (var (_, opponent) in Side(enemy))
+                            DamageMinion(enemy, opponent.Uid, 4, true);
+                        DamageHero(enemy, 4);
+                    });
+                    RemoveDead();
+                    break;
+                case "CHR-043":
+                    if (HasSwarm(owner, played))
+                        foreach (var ally in player.BoardList.Where(other => other.IsKasna && other != played))
+                            Buff(ally, 1, 1);
                     break;
                 case "CHR-004":
                     if (player.LastDamageTurn == _s.Turns)
@@ -486,7 +617,7 @@ namespace MythicalWars.Engine.Battle
                 case "NEU-043":
                     Together(() =>
                     {
-                        foreach (var (side, minion) in AllMinions())
+                        foreach (var (side, minion) in AllMinions(other => other != played))
                             DamageMinion(side, minion.Uid, minion.IsHuman ? 10 : 5, true);
                     });
                     RemoveDead();

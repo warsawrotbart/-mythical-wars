@@ -1,4 +1,5 @@
 using MythicalWars.Engine.Battle;
+using MythicalWars.Engine.Cards;
 using PrimeTween;
 using TMPro;
 using UnityEngine;
@@ -6,7 +7,7 @@ using UnityEngine.UI;
 
 namespace MythicalWars.Game
 {
-    // A card face drawn by the web version; the price is drawn over it when an effect changes it.
+    // A full card used in the hand, collection, deck editor and previews.
     internal sealed class CardView : MonoBehaviour
     {
         public const float Width = 176;
@@ -15,8 +16,13 @@ namespace MythicalWars.Game
         private BattleArt _art;
         private Glow _glow;
         private Image _face;
+        private LayeredCardFace _layers;
+        private CardSnapshot _snapshot;
+        private bool _layered;
+        private bool _faceDown;
         private TextMeshProUGUI _title;
         private TextMeshProUGUI _effect;
+        private string _printedEffect;
         private TextMeshProUGUI _flavor;
         private Image _back;
         private Image _burn;
@@ -42,12 +48,13 @@ namespace MythicalWars.Game
             view.CardId = cardId;
             view._glow = MythicalWars.Game.Glow.Create("Glow", rect, art["Board/glow_card"], -18 * scale, -18 * scale, 212 * scale, 300 * scale);
             view._face = Ui.Image("Face", rect, null, 0, 0, width, Height * scale, true);
-            view._title = FaceText("Title", rect, 174, 752, 676, 97, 60, scale, Ui.Gold);
-            view._effect = FaceText("Effect", rect, 162, 1096, 700, 206, 54, scale, new Color(.17f, .13f, .10f));
-            view._flavor = FaceText("Flavor", rect, 284, 1338, 456, 60, 28, scale, new Color(.17f, .13f, .10f));
+            view._title = FaceText("Title", rect, 174, 752, 676, 97, 60, width / 1024, Ui.Gold);
+            view._effect = FaceText("Effect", rect, 127, 1076, 770, 250, 68, width / 1024, new Color(.095f, .058f, .033f));
+            view._effect.richText = true;
+            view._effect.lineSpacing = 0;
+            view._effect.lineSpacingAdjustment = -14;
+            view._flavor = FaceText("Flavor", rect, 284, 1338, 456, 60, 28, width / 1024, new Color(.17f, .13f, .10f));
             view._flavor.fontStyle = FontStyles.Italic;
-            view.RefreshFace();
-            CardLocalization.LanguageChanged += view.RefreshFace;
             view._burn = Ui.Panel("Burn", rect, art["Board/panel"], new Color(1, .35f, .1f, .28f), 8 * scale, 8 * scale, width - 16 * scale, (Height - 16) * scale);
             view._burn.type = Image.Type.Sliced;
             view._burn.enabled = false;
@@ -56,6 +63,8 @@ namespace MythicalWars.Game
             view._costGem.enabled = false;
             view._back = Ui.Image("Back", rect, art["Board/card_back"], 0, 0, width, Height * scale);
             view._back.enabled = false;
+            view.RefreshFace();
+            CardLocalization.LanguageChanged += view.RefreshFace;
             view.Pointer = rect.gameObject.AddComponent<PointerRelay>();
             return view;
         }
@@ -70,10 +79,10 @@ namespace MythicalWars.Game
             RefreshFace();
         }
 
-        private static TextMeshProUGUI FaceText(string name, Transform parent, float x, float y, float width, float height,
+        internal static TextMeshProUGUI FaceText(string name, Transform parent, float x, float y, float width, float height,
             float size, float scale, Color color)
         {
-            var unit = Width * scale / 1024;
+            var unit = scale;
             var label = Ui.Text(name, parent, "", size * unit, x * unit, y * unit, width * unit, height * unit, color, outlined: false);
             label.fontSizeMin = size * unit * .3f;
             label.overflowMode = TextOverflowModes.Truncate;
@@ -84,25 +93,52 @@ namespace MythicalWars.Game
         private void RefreshFace()
         {
             var id = CardId == BattleEngine.CoinId ? "SYS-001" : CardId;
-            var template = id == null ? null : _art.Find("CardTemplates/" + id);
+            var card = _art.Card(id);
+            var illustration = _art.Find("Illustrations/" + id);
+            var artSource = illustration ?? (card?.Type == CardType.Creature ? _art.Portrait(id) : _art.Find("CardTemplates/" + id));
+            var hasFace = id != null && _art.Face(id) != null;
+            _layered = (card != null || id == "SYS-001") &&
+                (artSource != null || card?.Type == CardType.Creature && !hasFace) &&
+                _art.Find("CreatureCard/frame") != null;
+            if (_layered)
+            {
+                _layers ??= new LayeredCardFace(Rect, _art, Rect.rect.width);
+                _layers.SetCard(id, card, artSource);
+                _layers.ShowCost(_snapshot?.CardId == CardId ? _snapshot : null);
+                RefreshVisibility();
+                return;
+            }
+
+            var template = card?.Type == CardType.Creature ? _art.Find("CardTemplates/" + id) : artSource;
             var text = (Title: "", Effect: "", Flavor: "");
             var localized = template != null && CardLocalization.TryReadFace(id, out text);
             _face.sprite = localized ? template : id == null ? null : Face(_art, id);
             _title.text = localized ? text.Title : "";
-            _effect.text = localized ? text.Effect : "";
+            _printedEffect = localized ? text.Effect : "";
+            ShowLegacyEffect();
             _flavor.text = localized ? text.Flavor : "";
+            RefreshVisibility();
         }
 
         // The price of a card in the hand is drawn large over the face. Null clears everything that is over the face.
         public void Show(CardSnapshot card)
         {
-            _costGem.enabled = card != null;
-            _cost.text = card != null ? card.Cost.ToString() : "";
+            _snapshot = card;
+            if (_layered)
+                _layers.ShowCost(card);
+            else
+                ShowLegacyEffect();
+            _cost.text = card != null && !_layered ? card.Cost.ToString() : "";
+            RefreshVisibility();
             _cost.color = card == null || card.Cost == card.BaseCost ? Color.white : card.Cost < card.BaseCost ? Ui.Green : Ui.Red;
             _burn.enabled = card != null && card.Burns;
             if (card == null)
                 Glow(null);
         }
+
+        private void ShowLegacyEffect() =>
+            CardLocalization.SetFaceEffect(_effect, CardLocalization.ApplySpellDamage(
+                _printedEffect, CardId, _snapshot?.CardId == CardId ? _snapshot?.SpellDamageBonus ?? 0 : 0));
 
         public void Glow(Color? color)
         {
@@ -111,9 +147,17 @@ namespace MythicalWars.Game
 
         public void TurnOver(bool down)
         {
-            _back.enabled = down;
-            _face.enabled = !down;
-            _title.enabled = _effect.enabled = _flavor.enabled = !down;
+            _faceDown = down;
+            RefreshVisibility();
+        }
+
+        private void RefreshVisibility()
+        {
+            _back.enabled = _faceDown;
+            var legacy = !_faceDown && !_layered;
+            _face.enabled = _title.enabled = _effect.enabled = _flavor.enabled = legacy;
+            _costGem.enabled = _cost.enabled = legacy && _snapshot != null && _snapshot.CardId == CardId;
+            _layers?.SetVisible(!_faceDown && _layered);
         }
 
         // Does nothing when the card already goes there.
@@ -151,12 +195,19 @@ namespace MythicalWars.Game
             _title.enabled = _effect.enabled = _flavor.enabled = false;
             _burning = Fx.Burning(edge);
             _face.material = _back.material = _burning;
-            Tween.Custom(this, 0f, 1f, duration, (view, share) => Fx.Burn(view._burning, share)).OnComplete(gameObject, Destroy);
+            if (_layered && !_faceDown)
+                _layers.Burn(_burning);
+            Tween.Custom(this, 0f, 1f, duration, (view, share) =>
+            {
+                Fx.Burn(view._burning, share);
+                view._layers?.SetBurnProgress(share);
+            }).OnComplete(gameObject, Destroy);
         }
 
         private void OnDestroy()
         {
             CardLocalization.LanguageChanged -= RefreshFace;
+            _layers?.Release();
             if (_burning != null)
                 Destroy(_burning);
         }

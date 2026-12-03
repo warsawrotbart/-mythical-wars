@@ -32,6 +32,7 @@ namespace MythicalWars.Game
         private static TMP_FontAsset _numberFont;
         private static Material _titleOutlined;
         private static Material _textOutlined;
+        private static Material _cardTitleOutlined;
         private static Material _numberOutlined;
 
         public static void UseFonts(Font title, Font text, Font fallback)
@@ -45,6 +46,7 @@ namespace MythicalWars.Game
             _numberFont.fallbackFontAssetTable = new List<TMP_FontAsset> { spare };
             _titleOutlined = Outlined(_titleFont, .16f, .1f);
             _textOutlined = Outlined(_textFont, .16f, .1f);
+            _cardTitleOutlined = Outlined(_textFont, .175f, -.12f);
             // An outline lies on the edge of a glyph, half of it inside: the glyph is widened by as much to keep its face.
             // Both are shares of the room around a glyph in the atlas.
             _numberOutlined = Outlined(_numberFont, .17f, .17f);
@@ -131,6 +133,14 @@ namespace MythicalWars.Game
             // Worn metal: lit from above.
             label.enableVertexGradient = true;
             label.colorGradient = new VertexGradient(Color.white, Color.white, new Color(.72f, .64f, .52f), new Color(.72f, .64f, .52f));
+            return label;
+        }
+
+        public static TextMeshProUGUI CardTitle(Transform parent, float scale)
+        {
+            var label = Text("Title", parent, "", 65 * scale, 126 * scale, 908 * scale, 772 * scale, 64 * scale,
+                new Color32(233, 204, 157, 255), outlined: false);
+            label.fontSharedMaterial = _cardTitleOutlined;
             return label;
         }
 

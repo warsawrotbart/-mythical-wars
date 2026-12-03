@@ -11,6 +11,9 @@ namespace MythicalWars.Game
     internal sealed class LayeredCardFace
     {
         private const float BannerIconSize = 102;
+        private const float EffectTop = 1060;
+        private const float EffectHeight = 248;
+        private const float EffectHeightWithFlavor = 217;
         private const float RarityCenterX = 512;
         private const float RarityCenterY = 1020;
         private const float RarityIconSize = 70;
@@ -62,7 +65,7 @@ namespace MythicalWars.Game
             Layer("parchment", 111, 953, 804, 478);
             _banner = Layer("banner", 61, 158, 136, 718);
             _ribbon = Layer("ribbon", 36, 893, 952, 152);
-            _divider = Layer("divider", 214, 1267, 596, 29);
+            _divider = Layer("divider", 214, 1288, 596, 24);
             _mana = Layer("mana-silver", 20, 24, 218, 234);
             _dragon = Layer("dragon", 102, 3, 204, 254);
             _dragon.material = Fx.SilverDragon;
@@ -84,11 +87,11 @@ namespace MythicalWars.Game
             _title.textWrappingMode = TextWrappingModes.NoWrap;
             _title.OnPreRenderText += CurveTitle;
             var ink = new Color(.095f, .058f, .033f);
-            _effect = Label("Effect", 125, 1060, 774, 248, 68, ink);
+            _effect = Label("Effect", 125, EffectTop, 774, EffectHeight, 68, ink);
             _effect.richText = true;
             _effect.lineSpacing = 0;
             _effect.lineSpacingAdjustment = -14;
-            _flavor = Label("Flavor", 254, 1300, 516, 85, 32, ink);
+            _flavor = Label("Flavor", 254, 1319, 516, 69, 32, ink);
             _flavor.fontStyle = FontStyles.Italic;
             _cost = Number("Cost", 77, 87, 104, 108, 110);
             const float combatNumberY = 1350;
@@ -155,6 +158,7 @@ namespace MythicalWars.Game
             _printedCardId = id;
             _flavor.text = text.Flavor;
             _divider.enabled = !string.IsNullOrWhiteSpace(text.Flavor);
+            Place(_effect.rectTransform, 125, EffectTop, 774, _divider.enabled ? EffectHeightWithFlavor : EffectHeight);
 
             _baseCost = card == null ? 0 : card.CostValue;
             var legendary = card?.Rarity == CardRarity.Legendary;

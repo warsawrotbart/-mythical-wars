@@ -10,8 +10,9 @@ namespace MythicalWars.Game.Tests
     {
         private const string Root = "Assets/MythicalWars/";
 
-        [Test]
-        public void ForestWolfFaceUsesTheUnityIllustrationAndFrame()
+        [TestCase("HLS-004")]
+        [TestCase("KNZ-001")]
+        public void CardFaceUsesLocalAssetsAndSeparatesDescriptionFromFlavor(string cardId)
         {
             var title = AssetDatabase.LoadAssetAtPath<Font>(Root + "Fonts/CormorantSC-Bold.ttf");
             var text = AssetDatabase.LoadAssetAtPath<Font>(Root + "Fonts/AlegreyaSans-Bold.ttf");
@@ -24,13 +25,22 @@ namespace MythicalWars.Game.Tests
             try
             {
                 art.BindCards(data);
-                var card = CardView.Create(parent.transform, art, "HLS-004", null);
+                var card = CardView.Create(parent.transform, art, cardId, null);
                 var face = card.transform.Find("Layered face");
                 Assert.That(face, Is.Not.Null);
                 var illustration = face.Find("Illustration").GetComponent<RawImage>();
-                Assert.That(illustration.texture, Is.SameAs(art["Illustrations/HLS-004"].texture));
+                var expectedArt = art.Find("Illustrations/" + cardId) ?? art["CardTemplates/" + cardId];
+                Assert.That(illustration.texture, Is.SameAs(expectedArt.texture));
                 Assert.That(face.Find("frame").GetComponent<CardFrameImage>(), Is.Not.Null);
-                Assert.That(face.Find("Effect"), Is.Not.Null);
+                var effect = (RectTransform)face.Find("Effect");
+                var divider = face.Find("divider").GetComponent<Image>();
+                if (cardId == "KNZ-001")
+                {
+                    Assert.That(divider.enabled, Is.True);
+                    var flavor = (RectTransform)face.Find("Flavor");
+                    Assert.That(Bottom(effect), Is.GreaterThan(Top(divider.rectTransform)));
+                    Assert.That(Bottom(divider.rectTransform), Is.GreaterThan(Top(flavor)));
+                }
             }
             finally
             {
@@ -38,5 +48,8 @@ namespace MythicalWars.Game.Tests
                 Object.DestroyImmediate(art);
             }
         }
+        private static float Top(RectTransform rect) => rect.anchoredPosition.y + rect.rect.height / 2;
+
+        private static float Bottom(RectTransform rect) => rect.anchoredPosition.y - rect.rect.height / 2;
     }
 }

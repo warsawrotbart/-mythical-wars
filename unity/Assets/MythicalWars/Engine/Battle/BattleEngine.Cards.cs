@@ -18,27 +18,28 @@ namespace MythicalWars.Engine.Battle
 
         private static readonly HashSet<string> SupportedSpells = new HashSet<string>
         {
-            "KNZ-001", "KNZ-004", "KNZ-011", "KNZ-014", "KNZ-026", "KNZ-031", "KNZ-036", "KNZ-038",
+            "KNZ-001", "KNZ-004", "KNZ-011", "KNZ-014", "KNZ-026", "KNZ-031", "KNZ-036", "KNZ-037", "KNZ-038",
             "CHR-001", "CHR-003", "CHR-005", "CHR-008", "CHR-010", "CHR-018", "CHR-025", "CHR-037",
             "NEU-013", "NEU-015", "NEU-016", "NEU-018", "NEU-020", "NEU-021", "NEU-023",
             "NCR-017", "NCR-018", "NCR-019", "NCR-020", "NCR-021", "NCR-022", "NCR-023", "NCR-024", "NCR-025", "NCR-026", "NCR-027", "NCR-028",
             "KNZ-008", "KNZ-009", "KNZ-015", "KNZ-016", "KNZ-020", "CHR-014", "CHR-021", "NEU-014", "NEU-017", "CHR-038", "CHR-044",
-            "TKN-007"
+            "TKN-007", "HLS-005", "HLS-010", "HLS-011", "HLS-012"
         };
 
         private static readonly HashSet<string> SupportedCreatures = new HashSet<string>
         {
             "KNZ-005", "KNZ-013", "KNZ-017", "KNZ-019", "KNZ-023", "KNZ-024", "KNZ-027", "KNZ-028", "KNZ-034", "KNZ-035",
-            "CHR-002", "CHR-004", "CHR-007", "CHR-012", "CHR-013", "CHR-016", "CHR-020", "CHR-023", "CHR-024", "CHR-030", "CHR-032", "CHR-033",
+            "CHR-002", "CHR-004", "CHR-007", "CHR-009", "CHR-017", "CHR-026", "CHR-027", "CHR-028", "CHR-012", "CHR-013", "CHR-016", "CHR-020", "CHR-023", "CHR-024", "CHR-030", "CHR-032", "CHR-033",
             "CHR-034", "CHR-035", "CHR-036",
-            "NEU-003", "NEU-004", "NEU-005", "NEU-006", "NEU-007", "NEU-009", "NEU-010", "NEU-019",
-            "NEU-001", "NEU-024", "NEU-025", "NEU-026", "NEU-027", "NEU-029",
+            "NEU-003", "NEU-004", "NEU-005", "NEU-006", "NEU-007", "NEU-008", "NEU-009", "NEU-010", "NEU-019",
+            "NEU-001", "NEU-022", "NEU-024", "NEU-025", "NEU-026", "NEU-027", "NEU-029",
             "NEU-045", "NEU-046", "NEU-047", "NEU-048", "NEU-049",
-            "ZAV-001", "ZAV-002", "ZAV-003", "ZAV-004", "ZAV-005", "NEU-031", "NEU-034", "NEU-035", "NEU-036", "NEU-037", "NEU-038", "NEU-039",
+            "ZAV-001", "ZAV-002", "ZAV-003", "ZAV-004", "ZAV-005", "NEU-031", "NEU-034", "NEU-035", "NEU-036", "NEU-037", "NEU-038", "NEU-039", "NEU-040",
             "NEU-041", "NEU-042", "NEU-043", "NEU-044",
             "NCR-001", "NCR-002", "NCR-003", "NCR-004", "NCR-007", "NCR-008", "NCR-009", "NCR-010", "NCR-011", "NCR-013", "NCR-014",
-            "KNZ-010", "KNZ-022", "KNZ-007", "CHR-031",
-            "CHR-029", "CHR-039", "CHR-040", "CHR-041", "CHR-045", "NCR-015", "NEU-033", "NEU-028"
+            "KNZ-010", "KNZ-022", "KNZ-007", "CHR-031", "HLS-004", "HLS-006", "HLS-007", "HLS-008", "HLS-009",
+            "CHR-022", "CHR-029", "CHR-039", "CHR-040", "CHR-041", "CHR-042", "CHR-043", "CHR-045",
+            "KNZ-040", "KNZ-041", "KNZ-042", "KNZ-043", "KNZ-044", "NCR-015", "NEU-033", "NEU-028", "NEU-030", "NEU-032"
         };
 
         private static readonly HashSet<string> SupportedWeapons = new HashSet<string>
@@ -49,7 +50,7 @@ namespace MythicalWars.Engine.Battle
 
         private static readonly HashSet<string> PureAbilities = new HashSet<string>
         {
-            "", "Правакацыя.", "Правакацыя", "Рывок.", "Рывок", "Маскіроўка.", "Маскіроўка"
+            "", "Правакацыя.", "Правакацыя", "Рывок.", "Рывок", "Маскіроўка.", "Маскіроўка", "Націск.", "Націск"
         };
 
         // Partly supported cards that can still be played.
@@ -73,13 +74,13 @@ namespace MythicalWars.Engine.Battle
             { "KNZ-017", TargetMode.OwnMinion }, { "CHR-024", TargetMode.EnemyMinion }, { "CHR-036", TargetMode.EnemyMinion },
             { "NCR-010", TargetMode.EnemyMinion },
             { "CHR-015", TargetMode.OwnMinion }, { "KNZ-037", TargetMode.OwnMinion }, { "ZAV-005", TargetMode.EnemyMinion },
-            { "CHR-031", TargetMode.EnemyMinion },
+            { "CHR-031", TargetMode.EnemyMinion }, { "CHR-028", TargetMode.EnemyMinion }, { "CHR-017", TargetMode.EnemyAttackAtMostThree },
             { "NEU-048", TargetMode.Any }
         };
 
         private static bool NeedsSpellChoice(string cardId)
         {
-            return ChoiceSpells.Contains(cardId);
+            return cardId == "HLS-010" || ChoiceSpells.Contains(cardId);
         }
 
         public static AbilitySupport Support(CardDefinition card)
@@ -95,8 +96,12 @@ namespace MythicalWars.Engine.Battle
         }
 
         // Targets.
-        private TargetMode ModeOf(string cardId)
+        private TargetMode ModeOf(int owner, string cardId)
         {
+            if (cardId == "NEU-008")
+                return P(owner).Weapon == null ? TargetMode.None : TargetMode.OwnPeasant;
+            if (cardId == "CHR-017" && !IsDay)
+                return TargetMode.AnyMinion;
             if (cardId == "CHR-007" && !IsDay)
                 return TargetMode.EnemyMinion;
             return Targets.TryGetValue(cardId, out var mode) ? mode : TargetMode.None;
@@ -104,7 +109,7 @@ namespace MythicalWars.Engine.Battle
 
         public bool IsCardTarget(int owner, string cardId, Target target)
         {
-            var mode = ModeOf(cardId);
+            var mode = ModeOf(owner, cardId);
             if (mode == TargetMode.None)
                 return true;
             if (target == null || !target.HasOwner)
@@ -129,6 +134,8 @@ namespace MythicalWars.Engine.Battle
                     return target.Owner == owner && minion.IsPeasant;
                 case TargetMode.EnemyMinion:
                     return target.Owner != owner;
+                case TargetMode.EnemyAttackAtMostThree:
+                    return target.Owner != owner && EffectiveAttack(minion) <= 3;
                 case TargetMode.EnemyWeak:
                     return target.Owner != owner && EffectiveAttack(minion) <= 5;
                 default:
@@ -138,7 +145,7 @@ namespace MythicalWars.Engine.Battle
 
         private bool HasTargets(int owner, string cardId)
         {
-            var mode = ModeOf(cardId);
+            var mode = ModeOf(owner, cardId);
             return mode == TargetMode.None || mode == TargetMode.Any ||
                 AllMinions().Any(entry => IsCardTarget(owner, cardId, Target.Minion(entry.Owner, entry.Minion.Uid)));
         }
@@ -148,6 +155,13 @@ namespace MythicalWars.Engine.Battle
         {
             if (card.CardId == "NEU-001")
                 return ExcavationChoice(owner, card);
+            if (card.CardId == "HLS-010")
+            {
+                var options = DeckOptions(owner, _ => true).Take(3).ToList();
+                var order = new ChoiceStep("fernOrder", "Выберите по порядку: в руку, наверх колоды, следом",
+                    options, options.Count, options.Count, false);
+                return new ChoiceSpec(card.CardId, card.Name, new[] { order }, null);
+            }
             if (!NeedsSpellChoice(card.CardId))
                 return null;
             var free = MaxBoard - P(owner).BoardList.Count;
@@ -304,6 +318,16 @@ namespace MythicalWars.Engine.Battle
                 return;
             }
             var player = P(owner);
+            if (card.CardId == "HLS-010")
+            {
+                var ordered = Chosen(choices, "fernOrder")
+                    .Select(id => spec.Steps[0].Options.First(option => option.Id == id).CardId).ToList();
+                player.DeckList.RemoveRange(0, ordered.Count);
+                player.DeckList.InsertRange(0, ordered);
+                if (ordered.Count > 0)
+                    Draw(owner);
+                return;
+            }
             var entries = spec.Steps
                 .SelectMany(step => Chosen(choices, step.Key).Select(id => step.Options.First(option => option.Id == id)))
                 .ToList();
@@ -416,7 +440,7 @@ namespace MythicalWars.Engine.Battle
                 if (problem != null)
                     return problem;
             }
-            status.TargetMode = ModeOf(card.CardId);
+            status.TargetMode = ModeOf(owner, card.CardId);
             if (status.TargetMode != TargetMode.None && !HasTargets(owner, card.CardId))
             {
                 if (card.Type != CardType.Creature)

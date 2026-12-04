@@ -12,14 +12,22 @@ namespace MythicalWars.Game
         public const float Width = 138;
         public const float Height = 207;
 
+        private const float EffectSize = 20;
+        private const float EffectSpacing = 21;
+        private const float EffectTop = 152;
+
         private Glow _glow;
+        private Glow _frozenGlow;
+        private Glow _rebornGlow;
+        private Glow _stealthGlow;
         private Image _taunt;
         private Image _portrait;
         private Image _time;
+        private Image _deathrattle;
+        private Image _lifesteal;
+        private Image _poison;
         private TextMeshProUGUI _attack;
         private TextMeshProUGUI _health;
-        private TextMeshProUGUI _state;
-        private Image _stateBand;
         private Image _flash;
         private CanvasGroup _group;
         private CanvasGroup _marks;
@@ -50,15 +58,35 @@ namespace MythicalWars.Game
             view._group = view.Body.gameObject.AddComponent<CanvasGroup>();
             view._taunt = Ui.Image("Taunt", view.Body, art["Board/armor"], -9, -5, 156, 198);
             view._glow = MythicalWars.Game.Glow.Create("Glow", view.Body, art["Board/glow_oval"], -30, -18, 198, 228);
-            view._portrait = Ui.Image("Portrait", view.Body, art.Portrait(minion.CardId), 0, 9, 138, 164, true);
+            view._rebornGlow = MythicalWars.Game.Glow.Create("Reborn aura", view.Body, EffectSprites.Ring, -12, -9, 162, 200);
+            view._frozenGlow = MythicalWars.Game.Glow.Create("Frozen aura", view.Body, art["Board/glow_oval"], -20, -9, 178, 200);
+            view._stealthGlow = MythicalWars.Game.Glow.Create("Stealth aura", view.Body, art["Board/glow_oval"], -24, -12, 186, 212);
+            var portrait = art.Portrait(minion.CardId);
+            var portraitParent = view.Body;
+            var portraitY = 9;
+            if (portrait == null)
+            {
+                portrait = art.Find("Illustrations/" + minion.CardId);
+                if (portrait != null)
+                {
+                    var aperture = Ui.Image("Portrait mask", view.Body, EffectSprites.Disc, 0, 9, 138, 164);
+                    aperture.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+                    portraitParent = aperture.rectTransform;
+                    portraitY = 0;
+                }
+            }
+            view._portrait = Ui.Image("Portrait", portraitParent, portrait, 0, portraitY, 138, 164, true);
+            if (portrait == null)
+                view._portrait.color = Color.clear;
             view._flash = Ui.Light("Flash", view.Body, EffectSprites.Dot, Color.clear, -51, -26, 240, 240);
             var marks = Ui.Rect("Marks", view.Body, 0, 0, Width, Height);
             view._marks = marks.gameObject.AddComponent<CanvasGroup>();
             view._time = Ui.Image("Time", marks, null, -8, -2, 42, 42);
-            view._stateBand = Ui.Panel("StateBand", marks, EffectSprites.Line, new Color(0, 0, 0, .8f), -12, 104, 162, 30);
-            view._state = Ui.Text("State", marks, "", 19, -12, 104, 162, 30, Ui.Pale);
-            view._attack = Badge(marks, art["Board/attack"], 20, 174);
-            view._health = Badge(marks, art["Board/health"], 118, 174);
+            view._attack = Badge(marks, art["Board/attack"], 32, 149);
+            view._health = Badge(marks, art["Board/health"], 106, 149);
+            view._deathrattle = EffectIcon(marks, "Deathrattle", art["Board/deathrattle"]);
+            view._lifesteal = EffectIcon(marks, "Lifesteal", art["Board/lifesteal"]);
+            view._poison = EffectIcon(marks, "Poison", art["Board/poison"]);
             view.Pointer = rect.gameObject.AddComponent<PointerRelay>();
             return view;
         }
@@ -73,14 +101,15 @@ namespace MythicalWars.Game
             _attack.color = minion.Attack > minion.BaseAttack ? Ui.Green : minion.Attack < minion.BaseAttack ? Ui.Red : Color.white;
             _health.color = minion.Health < minion.MaxHealth ? Ui.Red : minion.MaxHealth > minion.BaseHealth ? Ui.Green : Color.white;
             _taunt.enabled = minion.Taunt;
-            var tint = minion.Frozen ? new Color(.55f, .8f, 1f) : minion.Infected ? new Color(.74f, .9f, .66f) : Color.white;
-            _portrait.color = new Color(tint.r, tint.g, tint.b, minion.Stealth ? .5f : 1f);
+            ShowEffects(minion);
+            _frozenGlow.Set(minion.Frozen ? new Color(.25f, .75f, 1f, 1f) : (Color?)null);
+            _stealthGlow.Set(minion.Stealth ? new Color(.65f, .68f, .72f, .8f) : (Color?)null);
+            _portrait.color = _portrait.sprite == null ? Color.clear : minion.Stealth ? new Color(.78f, .8f, .82f, .26f) : Color.white;
             _time.enabled = minion.Affinity != TimeAffinity.None;
             if (_time.enabled)
                 _time.sprite = _art[minion.Affinity == TimeAffinity.Night ? "Board/moon" : "Board/sun"];
             _time.color = minion.Vulnerable ? new Color(1, .45f, .45f) : Color.white;
-            _state.text = minion.Frozen ? CardLocalization.Text("скована", "скаваная", "zamrożenie", "frozen") : minion.Stealth ? CardLocalization.Text("маскировка", "маскіроўка", "ukrycie", "stealth") : minion.Reborn ? CardLocalization.Text("перерождение", "перараджэнне", "odrodzenie", "reborn") : "";
-            _stateBand.enabled = _state.text != "";
+            _rebornGlow.Set(minion.Reborn ? new Color(.3f, 1f, .45f, .9f) : (Color?)null);
         }
 
         private static void Change(TextMeshProUGUI label, int? before, int now)
@@ -149,6 +178,9 @@ namespace MythicalWars.Game
         {
             Flash(new Color(1, .4f, .12f), Motion.Death * .7f);
             Glow(null);
+            _frozenGlow.Set(null);
+            _rebornGlow.Set(null);
+            _stealthGlow.Set(null);
             _taunt.enabled = false;
             var fade = Sequence.Create(Tween.Alpha(_marks, 0, Motion.Death * .4f));
             if (GameSettings.ReducedMotion)
@@ -180,11 +212,37 @@ namespace MythicalWars.Game
             Hide(false);
         }
 
+        private void ShowEffects(MinionSnapshot minion)
+        {
+            var count = (minion.Deathrattle ? 1 : 0) + (minion.Lifesteal ? 1 : 0) + (minion.Infected ? 1 : 0);
+            var left = (Width - EffectSize - (count - 1) * EffectSpacing) / 2;
+            PlaceEffect(_deathrattle, minion.Deathrattle, ref left);
+            PlaceEffect(_lifesteal, minion.Lifesteal, ref left);
+            PlaceEffect(_poison, minion.Infected, ref left);
+        }
+
+        private static void PlaceEffect(Image icon, bool active, ref float left)
+        {
+            icon.enabled = active;
+            if (!active)
+                return;
+            Ui.Place(icon.rectTransform, left, EffectTop);
+            left += EffectSpacing;
+        }
+
+        private static Image EffectIcon(Transform parent, string name, Sprite sprite)
+        {
+            var icon = Ui.Image(name, parent, sprite, 0, EffectTop, EffectSize, EffectSize);
+            icon.preserveAspect = true;
+            icon.enabled = false;
+            return icon;
+        }
+
         // Draw the current value directly over its icon.
         private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY)
         {
-            Ui.Image("Badge", parent, sprite, centerX - 36, centerY - 35, 72, 70);
-            return Ui.Number("Value", parent, "", 40, centerX - 45, centerY - 29, 90, 60);
+            Ui.Image("Badge", parent, sprite, centerX - 21, centerY - 20, 42, 40);
+            return Ui.Number("Value", parent, "", 24, centerX - 26, centerY - 17, 52, 36);
         }
     }
 }

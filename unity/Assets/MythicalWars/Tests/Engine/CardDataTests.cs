@@ -27,16 +27,16 @@ namespace MythicalWars.Engine.Tests
         [Test]
         public void EverySectionIsRead()
         {
-            Assert.That(_data.Cards.Count, Is.EqualTo(167));
-            Assert.That(_data.CardsById.Count, Is.EqualTo(167));
+            Assert.That(_data.Cards.Count, Is.EqualTo(184));
+            Assert.That(_data.CardsById.Count, Is.EqualTo(184));
             Assert.That(_data.Tokens.Select(token => token.CardId), Is.EqualTo(new[]
             {
-                "TKN-001", "TKN-002", "TKN-003", "TKN-004", "TKN-006", "TKN-005", "TKN-007", "TKN-008", "TKN-009", "TKN-010", "TKN-011"
+                "TKN-015", "TKN-016", "TKN-014", "TKN-001", "TKN-002", "TKN-003", "TKN-004", "TKN-006", "TKN-005", "TKN-007", "TKN-008", "TKN-009", "TKN-010", "TKN-011", "TKN-013", "TKN-012"
             }));
             Assert.That(_data.Heroes.Select(hero => hero.Id), Is.EqualTo(new[] { "ragvalod", "velimir", "chernobog" }));
             Assert.That(_data.Decks.Select(deck => deck.DeckId), Is.EqualTo(new[]
             {
-                "sample-warrior", "sample-warlock", "sample-necro", "D_START_MILITIA", "D_TRAINING_WARRIOR"
+                "sample-warrior", "sample-warlock", "sample-necro", "D_TUTORIAL_WARRIOR", "D_TUTORIAL_CHERNOBOG", "D_START_MILITIA", "D_TRAINING_WARRIOR", "D_FORGE", "D_PEASANTS", "D_VARGIN", "D_HILL_WARLOCK", "D_FINAL_CHERNOBOG", "D_WARRIOR_BOGATYR_TEST"
             }));
         }
 
@@ -66,7 +66,7 @@ namespace MythicalWars.Engine.Tests
             Assert.That(quest.HeroProfiles, Is.EqualTo(new[] { "campaign", "campaign" }));
             Assert.That(quest.PlayerDeck, Is.SameAs(_data.Decks.Single(deck => deck.DeckId == "D_START_MILITIA")));
             Assert.That(quest.EnemyDeck, Is.SameAs(_data.Decks.Single(deck => deck.DeckId == "D_TRAINING_WARRIOR")));
-            Assert.That(quest.EnemyHeroName, Is.EqualTo("Міраслаў, настаўнік дружыны"));
+            Assert.That(quest.EnemyHeroName, Is.EqualTo("Іван-Дараган"));
             Assert.That(quest.EnemyClassId, Is.EqualTo("Воин"));
             Assert.That(quest.EnemyClass, Is.EqualTo(CardClass.Warrior));
             Assert.That(quest.EnemyHealth, Is.EqualTo(30));
@@ -78,9 +78,9 @@ namespace MythicalWars.Engine.Tests
         {
             Assert.That(_data.Decks.Select(deck => deck.HeroName), Is.EqualTo(new[]
             {
-                null, null, null, "Свой персонаж", "Міраслаў, настаўнік дружыны"
+                null, null, null, "Рагвалод", "Чернобог", "Пакацігарошак", "Іван-Дараган", "Кузьма-Каваль", "Іван-Прастачок", "Варгін", "Велімір", "Чернобог", null
             }));
-            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, null, null, "Q010", "Q010" }));
+            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, null, null, "Q000", "Q000", "Q005", "Q010", "Q020", "Q030", "Q070", "Q080", "Q130", null }));
         }
 
         [Test]
@@ -146,7 +146,7 @@ namespace MythicalWars.Engine.Tests
             Assert.That(_data.CardsById["CHR-013"].CreatureType, Is.EqualTo(CreatureType.Myartsvyak));
             Assert.That(_data.CardsById["CHR-027"].CreatureType, Is.EqualTo(CreatureType.Nyachystsik));
 
-            var token = _data.Tokens[0];
+            var token = _data.Tokens.Single(entry => entry.CardId == "TKN-001");
             Assert.That(token.Subtype, Is.EqualTo(CardSubtype.Druzhina));
             Assert.That(token.Class, Is.Null);
             Assert.That(token.Rarity, Is.Null);

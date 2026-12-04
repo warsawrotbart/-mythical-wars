@@ -70,7 +70,7 @@ namespace MythicalWars.Game
                     x += gap;
                     Ui.Text("Detail", view.transform, option.Detail, 16, 0, view.Rect.sizeDelta.y, view.Rect.sizeDelta.x, 40, Ui.Gold);
                     views.Add(option.Id, view);
-                    var locked = step.Min == step.Options.Count;
+                    var locked = step.Key != "fernOrder" && step.Min == step.Options.Count;
                     if (locked)
                         Toggle(step, selected[step.Key], option, views);
                     view.Pointer.Clicked = () =>
@@ -110,7 +110,15 @@ namespace MythicalWars.Game
                     chosen.Add(option.Id);
             }
             foreach (var view in views)
-                view.Value.Glow(chosen.Contains(view.Key) ? Ui.Green : (Color?)null);
+            {
+                var index = chosen.IndexOf(view.Key);
+                view.Value.Glow(index >= 0 ? Ui.Green : (Color?)null);
+                if (step.Key == "fernOrder")
+                {
+                    var detail = view.Value.transform.Find("Detail").GetComponent<TMPro.TextMeshProUGUI>();
+                    detail.text = index < 0 ? "" : (index + 1).ToString();
+                }
+            }
         }
 
         public static void Result(RectTransform stage, BattleArt art, BattleWinner winner, Action onAgain, Action onExit, BattleExit exit)

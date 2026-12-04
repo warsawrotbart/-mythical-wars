@@ -11,6 +11,11 @@ namespace MythicalWars.Engine.Battle
     {
         public const string CoinId = "__coin__";
         public const string CampaignProfile = "campaign";
+        public const string PakaciharoshakProfile = "pakaciharoshak";
+        public const string PeasantsProfile = "ivan-prastachok";
+        public const string TrainingProfile = "ivan-darahan";
+        public const string ForgeProfile = "kuzma-kaval";
+        public const string VarginProfile = "vargin";
         public const string ApprovedProfile = "approved-three-decks";
         public const string DemoProfile = "demo-unlocked";
         public const int MaxHeroHealth = 30;
@@ -181,6 +186,12 @@ namespace MythicalWars.Engine.Battle
         private bool HasSwarm(int owner, Minion minion)
         {
             return P(owner).BoardList.Any(other => other != minion && other.IsKasna);
+        }
+
+        private bool HasPrintedRush(Minion minion)
+        {
+            var ability = _s.Card(minion.CardId)?.Ability?.Trim();
+            return !minion.Silenced && (ability == "Націск" || ability == "Націск." || minion.CardId == "KNZ-040");
         }
 
         private bool HasKasnaRush(int owner, Minion minion)
@@ -382,6 +393,7 @@ namespace MythicalWars.Engine.Battle
             player.TurnAttackReduction = player.NextTurnAttackReduction;
             player.NextTurnAttackReduction = 0;
             player.HeroAttacked = false;
+            player.HeroProtectedFromAttacks = false;
             player.HeroPowerUsed = false;
             foreach (var minion in player.BoardList)
             {
@@ -441,6 +453,8 @@ namespace MythicalWars.Engine.Battle
                     minion.TimedList.RemoveAll(effect => effect.Remaining <= 0);
                 }
             player.TurnAttackReduction = 0;
+            player.TemporaryHeroAttack = 0;
+            player.ForestIgnoresTaunt = false;
             player.NextSpellDiscount = 0;
             player.SpiritDiscountThisTurn = 0;
             if (player.EnemySpellTax > 0)

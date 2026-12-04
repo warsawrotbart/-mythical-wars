@@ -12,6 +12,7 @@ namespace MythicalWars.Game
         private static Sprite _ring;
         private static Sprite _line;
         private static Sprite _shade;
+        private static Sprite _disc;
         private static Sprite _star;
         private static Sprite _streak;
         private static Sprite _smoke;
@@ -29,6 +30,9 @@ namespace MythicalWars.Game
 
         // Opaque on the left, clear on the right.
         public static Sprite Shade => _shade != null ? _shade : _shade = Strip(share => Mathf.SmoothStep(1, 0, share));
+
+        // A round mask: the portrait of a creature drawn from its illustration.
+        public static Sprite Disc => _disc != null ? _disc : _disc = Round(128, distance => Mathf.Clamp01((1 - distance) * 40));
 
         // A glint with four rays.
         public static Sprite Star => _star != null ? _star : _star = Draw(256, 256, point =>

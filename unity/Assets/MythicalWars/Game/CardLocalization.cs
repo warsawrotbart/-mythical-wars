@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using MythicalWars.Engine.Cards;
 using UnityEngine;
 
@@ -42,6 +43,7 @@ namespace MythicalWars.Game
             "Воин" => Text("Воин", "Воін", "Wojownik", "Warrior"),
             "Чернокнижник" => Text("Чернокнижник", "Чарнакніжнік", "Czarnoksiężnik", "Warlock"),
             "Некромант" => Text("Некромант", "Некрамант", "Nekromanta", "Necromancer"),
+            "Хранитель леса" => Text("Хранитель леса", "Ахоўнік лесу", "Strażnik lasu", "Forest Keeper"),
             "Нейтральные" => Text("Нейтральные", "Нейтральныя", "Neutralne", "Neutral"),
             "Все типы" => Text("Все типы", "Усе тыпы", "Wszystkie typy", "All types"),
             "Существа" => Text("Существа", "Істоты", "Stworzenia", "Creatures"),
@@ -94,6 +96,16 @@ namespace MythicalWars.Game
             "Призыв мертвеца" => Text("Призыв мертвеца", "Прызыў нябожчыка", "Przywołanie umarłego", "Summon undead"),
             "Броня Веліміра" => Text("Броня Веліміра", "Браня Веліміра", "Pancerz Wielimira", "Velimir’s armor"),
             "Тёмный удар Веліміра" => Text("Тёмный удар Веліміра", "Цёмны ўдар Веліміра", "Mroczne uderzenie Wielimira", "Velimir’s dark strike"),
+            "Гартаванне зброі" => Text("Закалка оружия", "Гартаванне зброі", "Hartowanie broni", "Weapon tempering"),
+            "Гартаванне" => Text("Закалка", "Гартаванне", "Hartowanie", "Tempering"),
+            "Маскіроўка" => Text("Маскировка", "Маскіроўка", "Maskowanie", "Stealth"),
+            "Усім мірам!" => Text("Всем миром!", "Усім мірам!", "Całą wsią!", "All Together!"),
+            "Покліч продкаў" => Text("Зов предков", "Покліч продкаў", "Zew przodków", "Call of the Ancestors"),
+            "Трымай строй!" => Text("Держи строй!", "Трымай строй!", "Trzymaj szyk!", "Hold Formation!"),
+            "Начная варта" => Text("Ночная стража", "Начная варта", "Nocna straż", "Night Watch"),
+            "Кіпцюр" => Text("Коготь", "Кіпцюр", "Pazur", "Claw"),
+            "Призыв Апалчэнца" => Text("Призыв ополченца", "Прызыў апалчэнца", "Przywołanie pospolitego ruszenia", "Summon Militia"),
+            "Призыв Барыкады" => Text("Призыв баррикады", "Прызыў барыкады", "Przywołanie barykady", "Summon Barricade"),
             "Сила героя" => Text("Сила героя", "Сіла героя", "Moc bohatera", "Hero power"),
             _ => name
         };
@@ -109,6 +121,40 @@ namespace MythicalWars.Game
 
         public static string Title(CardDefinition card) => Find(card.CardId)?.title ?? card.Name;
         public static string Effect(CardDefinition card) => Find(card.CardId)?.effect ?? card.Ability ?? "";
+        private static readonly Regex EffectHeadings = new Regex(
+            @"(^|(?<=[.!?;])[^\S\r\n]*|^\s*)(Баявы\s+кліч|Боевой\s+клич|Okrzyk\s+bojowy|Battlecry|Перадсмяротны\s+хрып|Предсмертный\s+хрип|Agonia|Deathrattle|Правакацыя|Провокация|Prowokacja|Taunt|Маскіроўка|Маскировка|Maskowanie|Stealth|Націск|Натиск|Natarcie|Rush|Рывок|Szarża|Charge|Перараджэнне|Перерождение|Odrodzenie|Reborn)(?=\s*:|[.!?;]|$)",
+            RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.CultureInvariant);
+
+        public static string FormatEffect(string effect) =>
+            EffectHeadings.Replace(effect ?? "", match =>
+                (match.Index == 0 || effect[match.Index - 1] == '\n' ? "" : "\n") + "<color=#751C12><b>" + match.Groups[2].Value + "</b></color>");
+
+        private static readonly Regex DamageNumbers = new Regex(
+            @"\b\d+(?=\s+(?:урон\w*|damage\b|obraże\w*))", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex AlternateDamageNumber = new Regex(
+            @"(?<=\()5(?=,?\s)|(?<=(?:instead of |вместо |замест\s|zamiast ))3\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        public static string ApplySpellDamage(string text, string cardId, int bonus)
+        {
+            if (bonus == 0 || string.IsNullOrEmpty(text))
+                return text;
+            var updated = DamageNumbers.Replace(text, match => (int.Parse(match.Value) + bonus).ToString());
+            return cardId is "CHR-010" or "KNZ-014"
+                ? AlternateDamageNumber.Replace(updated, match => (int.Parse(match.Value) + bonus).ToString())
+                : updated;
+        }
+
+        public static void SetFaceEffect(TMPro.TextMeshProUGUI label, string effect)
+        {
+            var formatted = FormatEffect(effect);
+            var centered = !formatted.Contains('\n') &&
+                label.GetPreferredValues(formatted, float.PositiveInfinity, float.PositiveInfinity).x <= label.rectTransform.rect.width;
+            label.alignment = centered ? TMPro.TextAlignmentOptions.Center : TMPro.TextAlignmentOptions.TopLeft;
+            label.text = centered ? formatted : string.Join("\n", Array.ConvertAll(formatted.Split('\n'),
+                line => "<indent=4%><pos=0>" + line.Trim() + "</indent>"));
+        }
+
         public static string Flavor(CardDefinition card) => Find(card.CardId)?.flavor ?? "";
 
         public static bool TryReadFace(string id, out (string Title, string Effect, string Flavor) text)

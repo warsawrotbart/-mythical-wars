@@ -24,7 +24,7 @@ namespace MythicalWars.Engine.Battle
         {
             "classId", "deckName", "heroName", "heroProfile", "health", "armor", "heroPowerUsed", "heroAttacked", "maxMana", "mana",
             "corpses", "fatigue", "lastDamageTurn", "nextSpiritDiscount", "spiritDiscountThisTurn", "nextSpellDiscount", "enemySpellTax",
-            "turnAttackReduction", "nextTurnAttackReduction", "deck", "hand", "board", "weapon", "discarded", "graveyard",
+            "turnAttackReduction", "nextTurnAttackReduction", "forestIgnoresTaunt", "heroProtectedFromAttacks", "deck", "hand", "board", "weapon", "discarded", "graveyard",
             "graveyardHistory", "corpseLedger"
         };
 
@@ -33,8 +33,8 @@ namespace MythicalWars.Engine.Battle
         private static readonly string[] MinionFields =
         {
             "uid", "cardId", "name", "attack", "health", "maxHealth", "affinity", "creatureType", "subtype", "taunt", "charge", "stealth",
-            "silenced", "reborn", "ready", "attacked", "infected", "noDeathrattle", "unsupported", "token", "summonedWithCorpses",
-            "auraHealth", "summonedTurn", "healTriggeredTurn", "damageTriggeredTurn", "heroPowerToken", "expiresEndTurn", "timed"
+            "silenced", "reborn", "ready", "attacked", "infected", "cursed", "noDeathrattle", "unsupported", "token", "summonedWithCorpses",
+            "auraHealth", "summonedTurn", "healTriggeredTurn", "damageTriggeredTurn", "heroPowerToken", "expiresEndTurn", "timed", "swallowed"
         };
 
         private static readonly string[] TimedFields = { "kind", "amount", "untilOwner", "remaining", "source" };
@@ -61,7 +61,8 @@ namespace MythicalWars.Engine.Battle
             (null, BattleWinner.None), ("player", BattleWinner.Player), ("opponent", BattleWinner.Opponent), ("draw", BattleWinner.Draw));
 
         private static readonly SaveTable<TimedKind> TimedKinds = new SaveTable<TimedKind>(
-            ("day", TimedKind.Day), ("night", TimedKind.Night), ("attack", TimedKind.Attack), ("frozen", TimedKind.Frozen));
+            ("day", TimedKind.Day), ("night", TimedKind.Night), ("attack", TimedKind.Attack), ("frozen", TimedKind.Frozen),
+            ("zeroAttack", TimedKind.ZeroAttack));
 
         private static readonly SaveTable<ScheduledKind> ScheduledKinds = new SaveTable<ScheduledKind>(
             ("remove-hp", ScheduledKind.RemoveHealth), ("second-turn", ScheduledKind.SecondTurn));
@@ -204,6 +205,9 @@ namespace MythicalWars.Engine.Battle
                 ["armor"] = p.Armor,
                 ["heroPowerUsed"] = p.HeroPowerUsed,
                 ["heroAttacked"] = p.HeroAttacked,
+                ["temporaryHeroAttack"] = p.TemporaryHeroAttack,
+                ["forestIgnoresTaunt"] = p.ForestIgnoresTaunt,
+                ["heroProtectedFromAttacks"] = p.HeroProtectedFromAttacks,
                 ["maxMana"] = p.MaxMana,
                 ["mana"] = p.Mana,
                 ["corpses"] = p.Corpses,
@@ -266,6 +270,7 @@ namespace MythicalWars.Engine.Battle
                 ["ready"] = m.Ready,
                 ["attacked"] = m.Attacked,
                 ["infected"] = m.Infected,
+                ["cursed"] = m.Cursed,
                 ["noDeathrattle"] = m.NoDeathrattle,
                 ["unsupported"] = m.Unsupported,
                 ["token"] = m.Token,
@@ -276,6 +281,11 @@ namespace MythicalWars.Engine.Battle
                 ["damageTriggeredTurn"] = SaveJson.Value(m.DamageTriggeredTurn),
                 ["heroPowerToken"] = SaveJson.Value(HeroPowerTokens.Name(m.HeroPowerToken)),
                 ["expiresEndTurn"] = SaveJson.Value(m.ExpiresEndTurn),
+                ["swallowed"] = m.Swallowed == null ? null : new JArray(m.Swallowed.Select(entry => new JObject
+                {
+                    ["owner"] = entry.Owner,
+                    ["minion"] = WriteMinion(entry.Minion)
+                })),
                 ["timed"] = timed
             };
         }
@@ -440,7 +450,7 @@ namespace MythicalWars.Engine.Battle
 
         private static PlayerState ReadPlayer(BattleState s, JObject item, string path)
         {
-            SaveJson.CheckFields(item, path, PlayerFields);
+            SaveJson.CheckFields(item, path, PlayerFields, "temporaryHeroAttack");
             var classId = SaveJson.Id(item, path, "classId");
             if (!CardVocabulary.Classes.TryGetValue(classId, out var playerClass))
                 throw SaveJson.Error(SaveJson.Field(path, "classId"), $"unknown class \"{classId}\"");
@@ -455,6 +465,9 @@ namespace MythicalWars.Engine.Battle
                 Armor = SaveJson.Number(item, path, "armor", MinInt, MaxInt),
                 HeroPowerUsed = SaveJson.Flag(item, path, "heroPowerUsed"),
                 HeroAttacked = SaveJson.Flag(item, path, "heroAttacked"),
+                ForestIgnoresTaunt = item["forestIgnoresTaunt"] != null && SaveJson.Flag(item, path, "forestIgnoresTaunt"),
+                HeroProtectedFromAttacks = item["heroProtectedFromAttacks"] != null && SaveJson.Flag(item, path, "heroProtectedFromAttacks"),
+                TemporaryHeroAttack = item["temporaryHeroAttack"] == null ? 0 : SaveJson.Number(item, path, "temporaryHeroAttack", 0, 1),
                 MaxMana = SaveJson.Number(item, path, "maxMana", MinInt, MaxInt),
                 Mana = SaveJson.Number(item, path, "mana", MinInt, MaxInt),
                 Corpses = SaveJson.Number(item, path, "corpses", MinInt, MaxInt),
@@ -595,6 +608,7 @@ namespace MythicalWars.Engine.Battle
                 Ready = SaveJson.Flag(item, path, "ready"),
                 Attacked = SaveJson.Flag(item, path, "attacked"),
                 Infected = SaveJson.Flag(item, path, "infected"),
+                Cursed = item["cursed"] != null && SaveJson.Flag(item, path, "cursed"),
                 NoDeathrattle = SaveJson.Flag(item, path, "noDeathrattle"),
                 Unsupported = SaveJson.Flag(item, path, "unsupported"),
                 Token = SaveJson.Flag(item, path, "token"),
@@ -616,6 +630,19 @@ namespace MythicalWars.Engine.Battle
                 {
                     Source = SaveJson.NullableText(entry, where, "source")
                 });
+            }
+            if (item["swallowed"] != null && item["swallowed"].Type != JTokenType.Null)
+            {
+                minion.Swallowed = new List<(int Owner, Minion Minion)>();
+                var swallowed = SaveJson.List(item, path, "swallowed");
+                for (var index = 0; index < swallowed.Count; index++)
+                {
+                    var where = SaveJson.Index(path + ".swallowed", index);
+                    var entry = Entry(swallowed[index], where, new[] { "owner", "minion" });
+                    var owner = SaveJson.Number(entry, where, "owner", 0, 1);
+                    var creature = ReadMinion(s, Entry(entry["minion"], where + ".minion", MinionFields), where + ".minion");
+                    minion.Swallowed.Add((owner, creature));
+                }
             }
             return minion;
         }

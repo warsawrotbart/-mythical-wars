@@ -16,8 +16,8 @@ namespace MythicalWars.Game
     {
         private const float X = 1370;
         private const float Width = 490;
-        private const float RowStep = 88;
-        private const float RowHeight = 80;
+        private const float RowStep = 76;
+        private const float RowHeight = 69;
         private const float GroupHeight = 40;
         private const float ListView = 736;
         private const float LineStep = 46;
@@ -38,7 +38,8 @@ namespace MythicalWars.Game
         {
             ("Воин", CardClass.Warrior),
             ("Чернокнижник", CardClass.Warlock),
-            ("Некромант", CardClass.Necromancer)
+            ("Некромант", CardClass.Necromancer),
+            ("Хранитель леса", CardClass.ForestKeeper)
         };
 
         private readonly RectTransform _stage;
@@ -72,7 +73,8 @@ namespace MythicalWars.Game
             _onCards = onCards;
             Ui.Window("Decks", stage, art["Board/panel"], 1350, 136, 530, 932);
             _panel = Ui.Rect("Deck Panel", stage, 0, 0, Ui.Width, Ui.Height);
-            _ready = data.Decks.Select(deck => new Deck(deck, false)).ToList();
+            _ready = data.Decks.OrderBy(deck => DeckScreen.Presentation(art, deck.DeckId).Name == null)
+                .Select(deck => new Deck(deck, false)).ToList();
             _own = store.LoadDecks().Select(deck => new Deck(deck, true)).ToList();
             List();
         }
@@ -153,11 +155,15 @@ namespace MythicalWars.Game
         {
             var check = DeckRules.Check(deck.ClassId, deck.Cards, _data);
             var button = Ui.Button(deck.DeckId, rows, _art["Board/panel"], Ui.Dark, "", 28, 0, y, Width, RowHeight, () => Open(deck));
-            Ui.Image("Hero", button.transform, HeroArt.Portrait(_art, deck.Class, false), 12, 10, 60, 60);
-            Plain(Ui.Text("Name", button.transform, deck.Name, 28, 86, 6, Width - 100, 40, Ui.Pale, TextAlignmentOptions.Left));
-            var state = deck.ClassId + " · " + check.Total + "/" + DeckRules.DeckSize;
-            Ui.Text("State", button.transform, check.Ok ? state : state + CardLocalization.Label(" · не готова"), 22, 86, 46, Width - 100, 28, check.Ok ? Ui.Pale : Ui.Red,
-                TextAlignmentOptions.Left);
+            var presentation = DeckScreen.Presentation(_art, deck.DeckId);
+            var portrait = presentation.Portrait ?? HeroArt.Portrait(_art, deck.Class, false);
+            Ui.Image("Hero", button.transform, portrait, 13, 7, 55, 55).preserveAspect = true;
+            Plain(Ui.Text("Name", button.transform, presentation.Name ?? deck.Name, 26, 82, 4, Width - 98, 34, Ui.Pale, TextAlignmentOptions.Left));
+            var description = presentation.Quest ?? CardLocalization.Label(deck.ClassId);
+            Plain(Ui.Text("State", button.transform, description, 20, 82, 36, Width - 165, 27,
+                check.Ok ? Ui.Gold : Ui.Red, TextAlignmentOptions.Left));
+            Ui.Text("Count", button.transform, check.Total + "/" + DeckRules.DeckSize, 20, Width - 79, 36, 63, 27,
+                check.Ok ? Ui.Pale : Ui.Red, TextAlignmentOptions.Right);
         }
 
         // A name is shown as typed: tags in it are not markup.
@@ -172,7 +178,7 @@ namespace MythicalWars.Game
             var shade = Ui.Panel("New Deck", _stage, null, new Color(0, 0, 0, .72f), 0, 0, Ui.Width, Ui.Height, true);
             EscapeClose.Add(shade.gameObject, () => UnityEngine.Object.Destroy(shade.gameObject));
             var window = Ui.Rect("Window", shade.transform, 0, 0, Ui.Width, Ui.Height);
-            Ui.Window("Panel", window, _art["Board/panel"], 610, 300, 700, 480);
+            Ui.Window("Panel", window, _art["Board/panel"], 610, 300, 700, 575);
             Ui.Title("Title", window, CardLocalization.Text("Класс новой колоды", "Клас новай калоды", "Klasa nowej talii", "New deck class"), 44, 650, 314, 620, 70);
             for (var i = 0; i < NewClasses.Length; i++)
             {
@@ -182,9 +188,9 @@ namespace MythicalWars.Game
                     UnityEngine.Object.Destroy(shade.gameObject);
                     Create(item.ClassId, item.Class);
                 });
-                Ui.Image("Hero", button.transform, HeroArt.Portrait(_art, item.Class, false), 12, 10, 64, 64);
+                Ui.Image("Hero", button.transform, HeroArt.Portrait(_art, item.Class, false), 12, 10, 64, 64).preserveAspect = true;
             }
-            Ui.Button("Cancel", window, _art["Board/panel"], Ui.Dark, CardLocalization.Text("Отмена", "Скасаваць", "Anuluj", "Cancel"), 32, 810, 700, 300, 64,
+            Ui.Button("Cancel", window, _art["Board/panel"], Ui.Dark, CardLocalization.Text("Отмена", "Скасаваць", "Anuluj", "Cancel"), 32, 810, 800, 300, 64,
                 () => UnityEngine.Object.Destroy(shade.gameObject));
             Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
         }

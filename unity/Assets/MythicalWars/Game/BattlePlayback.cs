@@ -259,7 +259,6 @@ namespace MythicalWars.Game
             Sound.Play(Sfx.HeroPower);
             var hero = _table.Hero(step.Owner);
             var color = ColorOf(step);
-            hero.UsePower();
             _effects.Rune(hero.PowerAt, color, 300, .7f);
             _effects.Ring(hero.PowerAt, color, 280);
             _effects.Glint(hero.PowerAt, color, 300);

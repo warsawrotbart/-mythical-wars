@@ -46,7 +46,8 @@ namespace MythicalWars.Engine.Battle
         OwnMinion,
         OwnPeasant,
         EnemyMinion,
-        EnemyWeak
+        EnemyWeak,
+        EnemyAttackAtMostThree
     }
 
     public enum AbilitySupport
@@ -173,7 +174,17 @@ namespace MythicalWars.Engine.Battle
         NecroIdol,
         NecroUndead,
         WarlockArmor,
-        WarlockDrain
+        WarlockDrain,
+        ForgeWeapon,
+        ForgeArmor,
+        VarginStealth,
+        PeasantCall,
+        AncestorCall,
+        TrainingFormation,
+        TrainingNightWatch,
+        VarginClaw,
+        PakRecruit,
+        PakBarricade
     }
 
     public sealed class HeroPowerStatus

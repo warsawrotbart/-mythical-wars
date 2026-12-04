@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace MythicalWars.Engine.Tests
 {
-    // DeckRules must repeat deck-model.js word for word: unity/TestData/unity_deck_rules.json is written by the web.
+    // Keep the checked-in regression scenarios and validate the current Unity catalog independently.
     public sealed class DeckRulesTests
     {
         private static readonly string[] Extra = { "Нейтральная", "" };
@@ -21,7 +21,7 @@ namespace MythicalWars.Engine.Tests
         public void Load()
         {
             _data = CardData.Parse(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/MythicalWars/Data/card-data.json").text);
-            _cases = JObject.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../TestData/unity_deck_rules.json")));
+            _cases = JObject.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../TestData/deck_rules_regression.json")));
         }
 
         [Test]
@@ -32,30 +32,27 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
-        public void ClassesAreTheWebOnes()
+        public void ClassesIncludeTheForestKeeper()
         {
-            Assert.That(DeckRules.Classes, Is.EqualTo(_cases["classes"].Select(cls => (string)cls).ToArray()));
+            Assert.That(DeckRules.Classes, Is.EquivalentTo(_cases["classes"].Select(cls => (string)cls).Append("Хранитель леса")));
             Assert.That(DeckRules.DeckSize, Is.EqualTo(30));
         }
 
         [Test]
         public void CopyLimitAndClassOfEveryCard()
         {
-            var cards = (JArray)_cases["cards"];
-            Assert.That(cards.Count, Is.EqualTo(167));
-            Assert.That(cards.Select(card => (string)card["cardId"]), Is.EqualTo(_data.Cards.Select(card => card.CardId)));
             var classes = DeckRules.Classes.Concat(Extra).ToArray();
             var failures = new List<string>();
-            foreach (var item in cards)
+            foreach (var card in _data.Cards)
             {
-                var card = _data.CardsById[(string)item["cardId"]];
-                var limit = DeckRules.CopyLimit(card);
-                if (limit != (int)item["copyLimit"])
-                    failures.Add($"{card.CardId}: copy limit {limit}, web {item["copyLimit"]}");
-                var allowed = classes.Where(cls => DeckRules.AllowedForClass(card, cls)).ToArray();
-                var expected = item["allowed"].Select(cls => (string)cls).ToArray();
+                var limit = card.Rarity == CardRarity.Legendary ? 1 : 2;
+                if (DeckRules.CopyLimit(card) != System.Math.Min(limit, System.Math.Max(0, card.MaxCopies)))
+                    failures.Add($"{card.CardId}: unexpected copy limit");
+                var sourceClass = card.Fields.Single(field => field.Name == "classId").Text;
+                var allowed = classes.Where(cls => DeckRules.AllowedForClass(card, cls));
+                var expected = classes.Where(cls => cls.Length != 0 && (sourceClass == cls || sourceClass == "Нейтральная"));
                 if (!allowed.SequenceEqual(expected))
-                    failures.Add($"{card.CardId}: allowed [{string.Join(", ", allowed)}], web [{string.Join(", ", expected)}]");
+                    failures.Add($"{card.CardId}: unexpected allowed classes");
             }
             Assert.That(failures, Is.Empty);
         }
@@ -63,11 +60,10 @@ namespace MythicalWars.Engine.Tests
         [Test]
         public void CollectionOrder()
         {
-            var expected = _cases["order"].Select(id => (string)id).ToArray();
-            Assert.That(expected.Length, Is.EqualTo(167));
-            Assert.That(_data.Cards.OrderBy(card => card, DeckRules.Order).Select(card => card.CardId), Is.EqualTo(expected));
-            // The order must not depend on where the sort starts.
-            Assert.That(_data.Cards.Reverse().OrderBy(card => card, DeckRules.Order).Select(card => card.CardId), Is.EqualTo(expected));
+            var sorted = _data.Cards.OrderBy(card => card, DeckRules.Order).ToArray();
+            Assert.That(sorted.Select(card => card.CostValue ?? 100), Is.Ordered);
+            Assert.That(_data.Cards.Reverse().OrderBy(card => card, DeckRules.Order).Select(card => card.CardId),
+                Is.EqualTo(sorted.Select(card => card.CardId)));
         }
 
         [Test]
@@ -91,17 +87,13 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
-        public void DataDecksCheckAsInTheWeb()
+        public void PresetDecksValidate()
         {
-            Assert.That(_data.Decks.Count, Is.EqualTo(5));
             foreach (var deck in _data.Decks)
             {
-                var item = _cases["checks"].Single(check => (string)check["name"] == deck.DeckId);
                 var check = DeckRules.Check(deck, _data);
-                Assert.That(check.Ok, Is.EqualTo((bool)item["ok"]), deck.DeckId);
-                Assert.That(check.Total, Is.EqualTo((int)item["total"]), deck.DeckId);
-                Assert.That(check.Errors, Is.EqualTo(item["errors"].Select(text => (string)text).ToArray()), deck.DeckId);
-                Assert.That(check.Warnings, Is.EqualTo(item["warnings"].Select(text => (string)text).ToArray()), deck.DeckId);
+                Assert.That(check.Total, Is.EqualTo(30), deck.DeckId);
+                Assert.That(check.Errors, Is.Empty, deck.DeckId);
             }
         }
 

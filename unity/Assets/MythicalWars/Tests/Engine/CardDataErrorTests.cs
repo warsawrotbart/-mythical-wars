@@ -61,7 +61,7 @@ namespace MythicalWars.Engine.Tests
         }
 
         [TestCase("\"cardType\":\"creature\"", "\"cardType\":\"hero\"", "cardType", "hero")]
-        [TestCase("\"classId\":\"Воин\"", "\"classId\":\"Чародей\"", "classId", "Чародей")]
+        [TestCase("\"classId\":\"Воин\"", "\"classId\":\"Несуществующий класс\"", "classId", "Несуществующий класс")]
         [TestCase("\"classId\":\"Воин\"", "\"classId\":\"Воин \"", "classId", "Воин ")]
         [TestCase("\"rarityId\":\"common\"", "\"rarityId\":\"Common\"", "rarityId", "Common")]
         [TestCase("\"costType\":\"mana\"", "\"costType\":\"blood\"", "costType", "blood")]

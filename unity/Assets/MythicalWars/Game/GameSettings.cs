@@ -14,6 +14,17 @@ namespace MythicalWars.Game
         private static bool _paused;
         private static int _volume = 100;
 
+        public static bool MusicEnabled { get; private set; } = true;
+        public static int MusicVolume { get; private set; } = 65;
+
+        public static void SetMusic(bool enabled, int volume)
+        {
+            MusicEnabled = enabled;
+            MusicVolume = Mathf.Clamp(volume, 0, 100);
+            Sound.SetMusic(MusicEnabled, MusicVolume);
+            Save();
+        }
+
         public static bool ReducedMotion
         {
             get => _reducedMotion;
@@ -65,6 +76,9 @@ namespace MythicalWars.Game
             _fast = settings.Fast;
             _reducedMotion = settings.ReducedMotion;
             _volume = settings.Volume;
+            MusicEnabled = settings.MusicEnabled;
+            MusicVolume = settings.MusicVolume;
+            Sound.SetMusic(MusicEnabled, MusicVolume);
             _paused = false;
             Apply();
         }
@@ -72,7 +86,8 @@ namespace MythicalWars.Game
         // A failed write keeps the choice for this session.
         private static void Save()
         {
-            _store?.SaveSettings(new SettingsData { Fast = _fast, ReducedMotion = _reducedMotion, Volume = _volume });
+            _store?.SaveSettings(new SettingsData { Fast = _fast, ReducedMotion = _reducedMotion, Volume = _volume,
+                MusicEnabled = MusicEnabled, MusicVolume = MusicVolume });
         }
 
         // The pace and the pause are the scale of the game time; windows and buttons use the real time.

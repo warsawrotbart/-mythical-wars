@@ -27,16 +27,16 @@ namespace MythicalWars.Engine.Tests
         [Test]
         public void EverySectionIsRead()
         {
-            Assert.That(_data.Cards.Count, Is.EqualTo(184));
-            Assert.That(_data.CardsById.Count, Is.EqualTo(184));
+            Assert.That(_data.Cards.Count, Is.EqualTo(206));
+            Assert.That(_data.CardsById.Count, Is.EqualTo(206));
             Assert.That(_data.Tokens.Select(token => token.CardId), Is.EqualTo(new[]
             {
-                "TKN-015", "TKN-016", "TKN-014", "TKN-001", "TKN-002", "TKN-003", "TKN-004", "TKN-006", "TKN-005", "TKN-007", "TKN-008", "TKN-009", "TKN-010", "TKN-011", "TKN-013", "TKN-012"
+                "TKN-015", "TKN-016", "TKN-014", "TKN-001", "TKN-002", "TKN-003", "TKN-004", "TKN-006", "TKN-005", "TKN-007", "TKN-008", "TKN-009", "TKN-010", "TKN-011", "TKN-013", "TKN-012", "TKN-017", "TKN-018", "TKN-019", "TKN-020"
             }));
-            Assert.That(_data.Heroes.Select(hero => hero.Id), Is.EqualTo(new[] { "ragvalod", "velimir", "chernobog" }));
+            Assert.That(_data.Heroes.Select(hero => hero.Id), Is.EqualTo(new[] { "ragvalod", "velimir", "chernobog", "HERO-DRAGON" }));
             Assert.That(_data.Decks.Select(deck => deck.DeckId), Is.EqualTo(new[]
             {
-                "sample-warrior", "sample-warlock", "sample-necro", "D_TUTORIAL_WARRIOR", "D_TUTORIAL_CHERNOBOG", "D_START_MILITIA", "D_TRAINING_WARRIOR", "D_FORGE", "D_PEASANTS", "D_VARGIN", "D_HILL_WARLOCK", "D_FINAL_CHERNOBOG", "D_WARRIOR_BOGATYR_TEST"
+                "sample-necro", "D_TUTORIAL_WARRIOR", "D_TUTORIAL_CHERNOBOG", "D_START_MILITIA", "D_TRAINING_WARRIOR", "D_FORGE", "D_MILL", "D_PEASANTS", "D_VARGIN", "D_HILL_WARLOCK", "D_FINAL_CHERNOBOG", "D_WARRIOR_BOGATYR_TEST", "D_DRAGON"
             }));
         }
 
@@ -78,9 +78,9 @@ namespace MythicalWars.Engine.Tests
         {
             Assert.That(_data.Decks.Select(deck => deck.HeroName), Is.EqualTo(new[]
             {
-                null, null, null, "Рагвалод", "Чернобог", "Пакацігарошак", "Іван-Дараган", "Кузьма-Каваль", "Іван-Прастачок", "Варгін", "Велімір", "Чернобог", null
+                null, "Рагвалод", "Чернобог", "Пакацігарошак", "Іван-Дараган", "Кузьма-Каваль", "Менеск", "Іван-Прастачок", "Варгін", "Велімір", "Чернобог", null, "Азёрны Цмок"
             }));
-            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, null, null, "Q000", "Q000", "Q005", "Q010", "Q020", "Q030", "Q070", "Q080", "Q130", null }));
+            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, "Q000", "Q000", "Q005", "Q010", "Q020", "Q050", "Q030", "Q070", "Q080", "Q130", null, "Q120" }));
         }
 
         [Test]
@@ -139,8 +139,8 @@ namespace MythicalWars.Engine.Tests
             Assert.That(spell.MaxCopies, Is.EqualTo(2));
 
             Assert.That(_data.CardsById["NEU-001"].TimeAffinity, Is.EqualTo(TimeAffinity.DayAndNight));
-            Assert.That(_data.CardsById["NCR-028"].CostType, Is.EqualTo(CostType.Corpses));
-            Assert.That(_data.CardsById["NCR-028"].CostValue, Is.EqualTo(10));
+            Assert.That(_data.CardsById["NCR-028"].CostType, Is.EqualTo(CostType.Mana));
+            Assert.That(_data.CardsById["NCR-028"].CostValue, Is.EqualTo(2));
             Assert.That(_data.CardsById["ZAV-001"].CostValue, Is.Null);
             Assert.That(_data.CardsById["ZAV-001"].MaxCopies, Is.EqualTo(0));
             Assert.That(_data.CardsById["CHR-013"].CreatureType, Is.EqualTo(CreatureType.Myartsvyak));
@@ -166,11 +166,12 @@ namespace MythicalWars.Engine.Tests
         {
             foreach (var deck in _data.Decks)
                 Assert.That(deck.Cards.Sum(entry => entry.Count), Is.EqualTo(30), deck.DeckId);
-            Assert.That(_data.Decks[0].Class, Is.EqualTo(CardClass.Warrior));
-            Assert.That(_data.Decks[0].Cards[0].CardId, Is.EqualTo("KNZ-002"));
-            Assert.That(_data.Decks[0].Cards[0].Count, Is.EqualTo(2));
-            Assert.That(_data.Decks[2].Class, Is.EqualTo(CardClass.Necromancer));
-            Assert.That(_data.Decks[2].Cards.Count, Is.EqualTo(30));
+            var warrior = _data.Decks.Single(deck => deck.DeckId == "D_TUTORIAL_WARRIOR");
+            Assert.That(warrior.Class, Is.EqualTo(CardClass.Warrior));
+            Assert.That(warrior.Cards.Single(entry => entry.CardId == "KNZ-002").Count, Is.EqualTo(2));
+            var necromancer = _data.Decks.Single(deck => deck.DeckId == "sample-necro");
+            Assert.That(necromancer.Class, Is.EqualTo(CardClass.Necromancer));
+            Assert.That(necromancer.Cards.Count, Is.EqualTo(30));
         }
 
         [Test]

@@ -23,6 +23,58 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 95ab38f525f03e2499c8aeb9a78bad14, type: 3}
   - Name: Board/clock_frame
     Sprite: {fileID: 21300000, guid: 6ae34b9e3e0c0f041bb56c85ff860204, type: 3}
+  - Name: Board/water_cleave_sweep
+    Sprite: {fileID: 21300000, guid: eecf345ecfdd4a37b85c1fdd88ba258e, type: 3}
+  - Name: Board/water_freeze_card_active
+    Sprite: {fileID: 21300000, guid: f9f37e6370694d9f8dc8f9bf33a86ca8, type: 3}
+  - Name: Board/water_freeze_hero_active
+    Sprite: {fileID: 21300000, guid: 318fc4e73d2a47e48448f79cd17d3a0a, type: 3}
+  - Name: Board/water_hatch_reveal
+    Sprite: {fileID: 21300000, guid: ca3892819d8948a99979ddf62d75b966, type: 3}
+  - Name: Board/water_mist_active
+    Sprite: {fileID: 21300000, guid: e63412dc2a4c456a9ab76974004cc544, type: 3}
+  - Name: Board/water_trap_armor_start
+    Sprite: {fileID: 21300000, guid: 722ced7df7624898931be5dde37d45ab, type: 3}
+  - Name: Board/water_trap_guard_summon_ring
+    Sprite: {fileID: 21300000, guid: 74153591f3a04c848ba7821c2ad91494, type: 3}
+  - Name: Board/water_trap_reveal_burst
+    Sprite: {fileID: 21300000, guid: 3d08ceb3071a448b924105302021b975, type: 3}
+  - Name: Board/water_whirlpool_active
+    Sprite: {fileID: 21300000, guid: 02827cecc4734f4b95a72cd16b2c5b90, type: 3}
+  - Name: Board/time_mask_horizon
+    Sprite: {fileID: 21300000, guid: 3011f6ac45dc41a89df2aa6891c18b8f, type: 3}
+  - Name: Board/time_mask_window
+    Sprite: {fileID: 21300000, guid: 41cbad2d580f44f79abcecf709fae050, type: 3}
+  - Name: Board/time_celestial_moon
+    Sprite: {fileID: 21300000, guid: ede4a0b52e0a4974962fc3b8026fbf9a, type: 3}
+  - Name: Board/time_celestial_sun
+    Sprite: {fileID: 21300000, guid: 1f8b558e3a6348c3983193a8b0500a7d, type: 3}
+  - Name: Board/time_frame_dark
+    Sprite: {fileID: 21300000, guid: ad3eb75e53ad4defb9b298e48f6d814b, type: 3}
+  - Name: Board/time_frame_light
+    Sprite: {fileID: 21300000, guid: d7c1bf8fb36a4e39ab8c3e87720e16b4, type: 3}
+  - Name: Board/time_hand
+    Sprite: {fileID: 21300000, guid: ea8c1a8590bd4b51be2999ef32f0e68d, type: 3}
+  - Name: Board/time_landscape_day
+    Sprite: {fileID: 21300000, guid: 4360465d40cc432fa55e6ebbb5f0484d, type: 3}
+  - Name: Board/time_landscape_evening
+    Sprite: {fileID: 21300000, guid: 8513500bc92246b1ad8e0d0137fed7f8, type: 3}
+  - Name: Board/time_landscape_morning
+    Sprite: {fileID: 21300000, guid: bf246c9696f74c7aac81017850c17aa3, type: 3}
+  - Name: Board/time_landscape_night
+    Sprite: {fileID: 21300000, guid: 91590d1c13a44895929ce4f166b35481, type: 3}
+  - Name: Board/time_mark_dark_active
+    Sprite: {fileID: 21300000, guid: b4e23c8322a747b0888b58f110b290c1, type: 3}
+  - Name: Board/time_mark_dark_off
+    Sprite: {fileID: 21300000, guid: e32be672a75d4e02a2344b4adfa7dd88, type: 3}
+  - Name: Board/time_mark_dark_passed
+    Sprite: {fileID: 21300000, guid: 17863cd9cf4f474b8e4b10eee64eb1c8, type: 3}
+  - Name: Board/time_mark_light_active
+    Sprite: {fileID: 21300000, guid: b495690be9c640c9b794f1beb6ca6ad8, type: 3}
+  - Name: Board/time_mark_light_off
+    Sprite: {fileID: 21300000, guid: f8dd22fadce14a9b87f036303cecdc5a, type: 3}
+  - Name: Board/time_mark_light_passed
+    Sprite: {fileID: 21300000, guid: afeb0e4840c248f7b88a0fcc3537732d, type: 3}
   - Name: Board/clock_night
     Sprite: {fileID: 21300000, guid: 32645f5d8198ea64ea2a5bc96c0b4459, type: 3}
   - Name: Board/clock_pointer
@@ -73,6 +125,8 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 13be827338266f043803708cbebc400a, type: 3}
   - Name: Board/poison
     Sprite: {fileID: 21300000, guid: 068fd3f12c3346db89356b475075b24c, type: 3}
+  - Name: Board/poisoned_aura
+    Sprite: {fileID: 21300000, guid: ac495815dacf40b4adbc78de974243b8, type: 3}
   - Name: Board/power_frame
     Sprite: {fileID: 21300000, guid: 0e0f3236220fbc148a18b7df41648af2, type: 3}
   - Name: Board/sun
@@ -1157,6 +1211,8 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: cb76363a5a092f84192f0731d704db5e, type: 3}
   - Name: Illustrations/KNZ-042
     Sprite: {fileID: 21300000, guid: 7afaff674ec5c2f44948c219bb5aeb58, type: 3}
+  - Name: Illustrations/NEU-028
+    Sprite: {fileID: 21300000, guid: f6526376769e4facb3f299f71ab96189, type: 3}
   - Name: Illustrations/KNZ-043
     Sprite: {fileID: 21300000, guid: eda405f9f3539e740857c7df4023caf9, type: 3}
   - Name: Illustrations/KNZ-044
@@ -1205,6 +1261,62 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 99504d2a751504f4285f3638406fe2ee, type: 3}
   - Name: HeroPortraits/H-04
     Sprite: {fileID: 21300000, guid: 78385fc8dddb74544bd91e0796549190, type: 3}
+  - Name: Illustrations/ARC-001
+    Sprite: {fileID: 21300000, guid: 98c951942d9c48cda157b7e02b82f959, type: 3}
+  - Name: Illustrations/ARC-002
+    Sprite: {fileID: 21300000, guid: 7758bd85d66444069e3dbfe840d9265a, type: 3}
+  - Name: Illustrations/ARC-003
+    Sprite: {fileID: 21300000, guid: a71db367333f4ecc921c80f93dfc0aa2, type: 3}
+  - Name: Illustrations/ARC-004
+    Sprite: {fileID: 21300000, guid: e5db6fe5010845ea82266136b5b6998d, type: 3}
+  - Name: Illustrations/ARC-005
+    Sprite: {fileID: 21300000, guid: 7a95098a37794881bc6078d952f4628f, type: 3}
+  - Name: Illustrations/ARC-006
+    Sprite: {fileID: 21300000, guid: dcb87aadc467463a86cc453be2fdcb53, type: 3}
+  - Name: Illustrations/ARC-007
+    Sprite: {fileID: 21300000, guid: b2935b84781e47fc86b323d17469fd9d, type: 3}
+  - Name: Illustrations/ARC-008
+    Sprite: {fileID: 21300000, guid: 15e350e4d55a4da8bd423fcfdeb2f292, type: 3}
+  - Name: Illustrations/ARC-009
+    Sprite: {fileID: 21300000, guid: 28d9a7861c3a4b819eea7f7fe967ae12, type: 3}
+  - Name: Illustrations/ARC-010
+    Sprite: {fileID: 21300000, guid: b06244a5ca684c99859dc6b64d8d95f1, type: 3}
+  - Name: Illustrations/ARC-011
+    Sprite: {fileID: 21300000, guid: 49298d06213c4ee68caa8b5cdd7e0d8b, type: 3}
+  - Name: Illustrations/ARC-012
+    Sprite: {fileID: 21300000, guid: 10827ccf10ed406d8653f6b6266ceb76, type: 3}
+  - Name: Illustrations/ARC-013
+    Sprite: {fileID: 21300000, guid: 7fd2bfef6ce04f59a1d5f78018962cc4, type: 3}
+  - Name: Illustrations/ARC-014
+    Sprite: {fileID: 21300000, guid: a435b7ad409049fea3da6286e42118dd, type: 3}
+  - Name: Illustrations/ARC-015
+    Sprite: {fileID: 21300000, guid: 30d96a814b1e463f9e973b5672ccd1bd, type: 3}
+  - Name: Illustrations/ARC-016
+    Sprite: {fileID: 21300000, guid: 2c816b16bde64985b749c606e215ebf9, type: 3}
+  - Name: Illustrations/ARC-017
+    Sprite: {fileID: 21300000, guid: d16c405d2faf446bafec678ca48281b0, type: 3}
+  - Name: Illustrations/ARC-018
+    Sprite: {fileID: 21300000, guid: 14ff08ef145b485e87b6797f10a4b693, type: 3}
+  - Name: Illustrations/ARC-019
+    Sprite: {fileID: 21300000, guid: f7a8b04baa3546c2ac0df12033196449, type: 3}
+  - Name: Illustrations/ARC-020
+    Sprite: {fileID: 21300000, guid: db4bb6afc6bb45e7aee7612a639925be, type: 3}
+  - Name: Illustrations/ARC-021
+    Sprite: {fileID: 21300000, guid: 8bd2ac9ef2cd4467b4f264b0e37ba8ab, type: 3}
+  - Name: Illustrations/ARC-022
+    Sprite: {fileID: 21300000, guid: 7962c4317ff54078b4e5e48df07e97eb, type: 3}
+  - Name: Illustrations/TKN-017
+    Sprite: {fileID: 21300000, guid: 2f64011990024a91988a8757893d92c0, type: 3}
+  - Name: Illustrations/TKN-018
+    Sprite: {fileID: 21300000, guid: 27af3280afc04881869eb865af05b457, type: 3}
+  - Name: Illustrations/TKN-019
+    Sprite: {fileID: 21300000, guid: 2b2686d0f9e149e691159fdb9e45ea4a, type: 3}
+  - Name: Illustrations/TKN-020
+    Sprite: {fileID: 21300000, guid: f6f1168512284cd7a347f8fe9a52d443, type: 3}
+  - Name: HeroPortraits/HERO-DRAGON
+    Sprite: {fileID: 21300000, guid: 44ecc3ad740c44b9b878f576838e2067, type: 3}
+  - Name: AbilityIcons/HP-DRAGON-EGG
+    Sprite: {fileID: 21300000, guid: 963ceecc977a46098454788fb1096888, type: 3}
   - Name: HeroPortraits/H-06
     Sprite: {fileID: 21300000, guid: f89a78f3e2e7caa4295a9ee9b3d2615a, type: 3}
   - Name: HeroPortraits/Vargin

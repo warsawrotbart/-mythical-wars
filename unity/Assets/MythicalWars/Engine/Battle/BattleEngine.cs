@@ -13,6 +13,7 @@ namespace MythicalWars.Engine.Battle
         public const string CampaignProfile = "campaign";
         public const string PakaciharoshakProfile = "pakaciharoshak";
         public const string PeasantsProfile = "ivan-prastachok";
+        public const string MeneskProfile = "menesk";
         public const string TrainingProfile = "ivan-darahan";
         public const string ForgeProfile = "kuzma-kaval";
         public const string VarginProfile = "vargin";
@@ -393,6 +394,7 @@ namespace MythicalWars.Engine.Battle
             player.TurnAttackReduction = player.NextTurnAttackReduction;
             player.NextTurnAttackReduction = 0;
             player.HeroAttacked = false;
+            player.LakeMist = false;
             player.HeroProtectedFromAttacks = false;
             player.HeroPowerUsed = false;
             foreach (var minion in player.BoardList)
@@ -439,6 +441,8 @@ namespace MythicalWars.Engine.Battle
         private void ExpireTurn(int owner)
         {
             var player = P(owner);
+            if (player.FrozenThroughTurn is int frozenUntil && _s.Turns >= frozenUntil)
+                player.FrozenThroughTurn = null;
             var before = player.HandList.Count;
             foreach (var card in player.HandList.ToList())
                 Burn(owner, card);
@@ -540,7 +544,7 @@ namespace MythicalWars.Engine.Battle
 
         private sealed class DeathContext
         {
-            public readonly Queue<(int Owner, Minion Minion)> Queue = new Queue<(int, Minion)>();
+            public readonly Queue<(int Owner, Minion Minion, Minion Next)> Queue = new Queue<(int, Minion, Minion)>();
             public int Waves;
         }
     }

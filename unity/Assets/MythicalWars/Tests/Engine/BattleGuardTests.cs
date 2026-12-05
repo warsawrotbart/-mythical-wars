@@ -117,7 +117,7 @@ namespace MythicalWars.Engine.Tests
 
         [TestCase(12, true)]
         [TestCase(22, false)]
-        public void LesavikGrantsDayStealthOnlyToBeastsAndShowsDeathrattle(int hour, bool stealth)
+        public void LesavikGrantsDayStealthToOtherAlliesAndShowsDeathrattle(int hour, bool stealth)
         {
             var engine = Start("HLS-008", hour);
             var player = engine.State.Players[0];
@@ -131,8 +131,9 @@ namespace MythicalWars.Engine.Tests
             Assert.That(engine.PlayCard(0, card.Uid).Ok, Is.True);
 
             Assert.That(beast.Stealth, Is.EqualTo(stealth));
-            Assert.That(human.Stealth, Is.False);
+            Assert.That(human.Stealth, Is.EqualTo(stealth));
             var lesavik = engine.Snapshot().Sides[0].Board.Single(minion => minion.CardId == "HLS-008");
+            Assert.That(lesavik.Stealth, Is.False);
             Assert.That(lesavik.Deathrattle, Is.True);
         }
 
@@ -304,6 +305,33 @@ namespace MythicalWars.Engine.Tests
                 Assert.That(enemy.Hand.Count, Is.EqualTo(before + 1));
                 Assert.That(enemy.GraveyardList, Is.Empty);
             }
+        }
+
+        [TestCase(12)]
+        [TestCase(22)]
+        public void MeneskPowersSpendTwoMana(int hour)
+        {
+            var engine = Start("CHR-002", hour);
+            var player = engine.State.Players[0];
+            player.HeroProfile = BattleEngine.MeneskProfile;
+            player.Mana = 2;
+            if (hour == 12)
+            {
+                var enemy = new Minion { Uid = "enemy", CardId = "CHR-002", Health = 2, MaxHealth = 2 };
+                engine.State.Players[1].BoardList.Add(enemy);
+                Assert.That(engine.IsHeroPowerTarget(0, Target.Hero(1)), Is.False);
+                Assert.That(engine.UseHeroPower(0, Target.Minion(1, enemy.Uid)).Ok, Is.True);
+                Assert.That(enemy.Health, Is.EqualTo(1));
+            }
+            else
+            {
+                Assert.That(engine.UseHeroPower(0, null).Ok, Is.True);
+                var token = player.BoardList.Single();
+                Assert.That(token.CardId, Is.EqualTo("TKN-002"));
+                Assert.That(token.Attack, Is.EqualTo(1));
+                Assert.That(token.Health, Is.EqualTo(1));
+            }
+            Assert.That(player.Mana, Is.Zero);
         }
 
         private BattleEngine Start(string cardId, int hour)

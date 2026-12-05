@@ -92,12 +92,16 @@ namespace MythicalWars.Engine.Saves
         {
             if (settings.Volume < 0 || settings.Volume > FullVolume)
                 throw new ArgumentOutOfRangeException(nameof(settings), settings.Volume, $"volume from 0 to {FullVolume} expected");
+            if (settings.MusicVolume < 0 || settings.MusicVolume > FullVolume)
+                throw new ArgumentOutOfRangeException(nameof(settings), settings.MusicVolume, "Music volume must be between 0 and 100.");
             var root = new JObject
             {
                 ["format"] = SettingsFormat,
                 ["version"] = SettingsVersion,
                 ["fast"] = settings.Fast,
                 ["reducedMotion"] = settings.ReducedMotion,
+                ["musicEnabled"] = settings.MusicEnabled,
+                ["musicVolume"] = settings.MusicVolume,
                 ["volume"] = settings.Volume
             };
             return Write(SettingsPath, SaveJson.Write(root));
@@ -271,11 +275,18 @@ namespace MythicalWars.Engine.Saves
             // The header first: the fields depend on the version.
             var legacy = root["version"] is JValue { Value: long number } && number == LegacySettingsVersion;
             SaveJson.CheckHeader(root, SettingsFormat, legacy ? LegacySettingsVersion : SettingsVersion);
-            SaveJson.CheckFields(root, "", legacy ? LegacySettingsFields : SettingsFields);
+            var fields = legacy ? LegacySettingsFields : SettingsFields;
+            if (!legacy && root["musicEnabled"] != null)
+                fields = fields.Append("musicEnabled").ToArray();
+            if (!legacy && root["musicVolume"] != null)
+                fields = fields.Append("musicVolume").ToArray();
+            SaveJson.CheckFields(root, "", fields);
             return new SettingsData
             {
                 Fast = SaveJson.Flag(root, "", "fast"),
                 ReducedMotion = SaveJson.Flag(root, "", "reducedMotion"),
+                MusicEnabled = root["musicEnabled"] == null || SaveJson.Flag(root, "", "musicEnabled"),
+                MusicVolume = root["musicVolume"] == null ? 65 : SaveJson.Number(root, "", "musicVolume", 0, FullVolume),
                 Volume = legacy ? FullVolume : SaveJson.Number(root, "", "volume", 0, FullVolume)
             };
         }

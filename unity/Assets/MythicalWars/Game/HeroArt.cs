@@ -28,6 +28,8 @@ namespace MythicalWars.Game
                 "Пакацігарошак" => "HeroPortraits/H-06",
                 "Іван-Дараган" => "HeroPortraits/H-01",
                 "Кузьма-Каваль" => "HeroPortraits/H-02",
+                "Азёрны Цмок" => "HeroPortraits/HERO-DRAGON",
+                "Менеск" => "HeroPortraits/H-04",
                 "Іван-Прастачок" => "HeroPortraits/H-03",
                 "Варгін" => "HeroPortraits/Vargin",
                 _ => null
@@ -42,6 +44,9 @@ namespace MythicalWars.Game
                 HeroPowerId.Unavailable => null,
                 HeroPowerId.ForgeWeapon => art.Find("AbilityIcons/A-08"),
                 HeroPowerId.ForgeArmor => art.Find("AbilityIcons/A-09"),
+                HeroPowerId.DragonEgg => art.Find("AbilityIcons/HP-DRAGON-EGG"),
+                HeroPowerId.MeneskMillstone => art.Find("AbilityIcons/A-05"),
+                HeroPowerId.MeneskNightHarvest => art.Find("AbilityIcons/A-12"),
                 HeroPowerId.VarginStealth => art.Find("AbilityIcons/Vargin-day"),
                 HeroPowerId.VarginClaw => art.Find("AbilityIcons/Vargin-night"),
                 HeroPowerId.PakRecruit => art.Find("AbilityIcons/A-01"),

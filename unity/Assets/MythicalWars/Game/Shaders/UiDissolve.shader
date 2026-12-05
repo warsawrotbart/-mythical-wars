@@ -183,7 +183,9 @@ Shader "MythicalWars/UI Dissolve"
                     half light = dot(frame, half3(.2126, .7152, .0722));
                     // Keep the frame's texture in the midtones without lifting the whole surface.
                     half gray = .24 + .38 * smoothstep(.035, .43, light);
-                    half3 matte = gray + (_MatteGray > 1.5
+                    half3 matte = _MatteGray > 2.5
+                        ? lerp(half3(.06, .12, .23), half3(.22, .44, .72), saturate((gray - .24) / .38))
+                        : gray + (_MatteGray > 1.5
                         ? half3(-.052, .025, -.075)
                         : half3(.009, .004, -.004));
                     #ifndef UNITY_COLORSPACE_GAMMA

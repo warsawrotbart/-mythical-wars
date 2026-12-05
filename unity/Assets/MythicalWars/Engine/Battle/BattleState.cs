@@ -228,6 +228,9 @@ namespace MythicalWars.Engine.Battle
     public sealed class PlayerState
     {
         internal List<string> DeckList = new List<string>();
+        internal readonly List<string> SpellHistory = new List<string>();
+        internal bool LakeMist { get; set; }
+        internal readonly List<string> Traps = new List<string>();
         internal List<HandCard> HandList = new List<HandCard>();
         internal List<Minion> BoardList = new List<Minion>();
         internal readonly List<DiscardedCard> DiscardedList = new List<DiscardedCard>();
@@ -246,6 +249,7 @@ namespace MythicalWars.Engine.Battle
         public bool HeroAttacked { get; internal set; }
         internal int TemporaryHeroAttack { get; set; }
         internal bool ForestIgnoresTaunt { get; set; }
+        internal int? FrozenThroughTurn { get; set; }
         internal bool HeroProtectedFromAttacks { get; set; }
         public Weapon Weapon { get; internal set; }
         public int MaxMana { get; internal set; }

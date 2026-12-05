@@ -26,6 +26,9 @@ namespace MythicalWars.Game
         private Image _deathrattle;
         private Image _lifesteal;
         private Image _poison;
+        private Image _poisonedAura;
+        private Image _infection;
+        private Image _curse;
         private TextMeshProUGUI _attack;
         private TextMeshProUGUI _health;
         private Image _flash;
@@ -59,25 +62,33 @@ namespace MythicalWars.Game
             view._taunt = Ui.Image("Taunt", view.Body, art["Board/armor"], -9, -5, 156, 198);
             view._glow = MythicalWars.Game.Glow.Create("Glow", view.Body, art["Board/glow_oval"], -30, -18, 198, 228);
             view._rebornGlow = MythicalWars.Game.Glow.Create("Reborn aura", view.Body, EffectSprites.Ring, -12, -9, 162, 200);
-            view._frozenGlow = MythicalWars.Game.Glow.Create("Frozen aura", view.Body, art["Board/glow_oval"], -20, -9, 178, 200);
             view._stealthGlow = MythicalWars.Game.Glow.Create("Stealth aura", view.Body, art["Board/glow_oval"], -24, -12, 186, 212);
-            var portrait = art.Portrait(minion.CardId);
-            var portraitParent = view.Body;
-            var portraitY = 9;
-            if (portrait == null)
+            var illustration = art.Find("Illustrations/" + minion.CardId);
+            var portrait = illustration ?? art.Portrait(minion.CardId);
+            var aperture = Ui.Image("Portrait mask", view.Body, EffectSprites.Disc, 1, 10, 136, 162);
+            aperture.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            // Enlarge pre-rendered portraits under the aperture to hide their baked-in rim.
+            var opening = aperture.rectTransform.sizeDelta;
+            var size = opening + Vector2.one * 16;
+            if (illustration != null)
             {
-                portrait = art.Find("Illustrations/" + minion.CardId);
-                if (portrait != null)
-                {
-                    var aperture = Ui.Image("Portrait mask", view.Body, EffectSprites.Disc, 0, 9, 138, 164);
-                    aperture.gameObject.AddComponent<Mask>().showMaskGraphic = false;
-                    portraitParent = aperture.rectTransform;
-                    portraitY = 0;
-                }
+                var source = illustration.rect.size;
+                size = minion.CardId == "TKN-020"
+                    ? new Vector2(opening.x, opening.y - 8)
+                    : source * Mathf.Max(opening.x / source.x, opening.y / source.y);
             }
-            view._portrait = Ui.Image("Portrait", portraitParent, portrait, 0, portraitY, 138, 164, true);
+            var offset = (opening - size) / 2;
+            if (minion.CardId == "TKN-020")
+                offset.y += 4;
+            view._portrait = Ui.Image("Portrait", aperture.transform, portrait,
+                offset.x, offset.y, size.x, size.y, true);
             if (portrait == null)
                 view._portrait.color = Color.clear;
+            var frame = Ui.Image("Portrait frame", view.Body, EffectSprites.PortraitRim, -3, 5, 144, 172);
+            frame.color = new Color(.86f, .68f, .31f);
+            view._frozenGlow = MythicalWars.Game.Glow.Around("Frozen aura", frame.rectTransform, art["Board/water_freeze_card_active"]);
+            view._poisonedAura = Ui.Image("Poisoned aura", view.Body, art.Find("Board/poisoned_aura"), -16, -12, 170, 207);
+            view._poisonedAura.enabled = false;
             view._flash = Ui.Light("Flash", view.Body, EffectSprites.Dot, Color.clear, -51, -26, 240, 240);
             var marks = Ui.Rect("Marks", view.Body, 0, 0, Width, Height);
             view._marks = marks.gameObject.AddComponent<CanvasGroup>();
@@ -87,6 +98,10 @@ namespace MythicalWars.Game
             view._deathrattle = EffectIcon(marks, "Deathrattle", art["Board/deathrattle"]);
             view._lifesteal = EffectIcon(marks, "Lifesteal", art["Board/lifesteal"]);
             view._poison = EffectIcon(marks, "Poison", art["Board/poison"]);
+            view._infection = EffectIcon(marks, "Infection", EffectSprites.Rune);
+            view._infection.color = new Color(.89f, .67f, .26f);
+            view._curse = EffectIcon(marks, "Curse", EffectSprites.Crescent);
+            view._curse.color = new Color(.76f, .45f, 1f);
             view.Pointer = rect.gameObject.AddComponent<PointerRelay>();
             return view;
         }
@@ -102,7 +117,7 @@ namespace MythicalWars.Game
             _health.color = minion.Health < minion.MaxHealth ? Ui.Red : minion.MaxHealth > minion.BaseHealth ? Ui.Green : Color.white;
             _taunt.enabled = minion.Taunt;
             ShowEffects(minion);
-            _frozenGlow.Set(minion.Frozen ? new Color(.25f, .75f, 1f, 1f) : (Color?)null);
+            _frozenGlow.Set(minion.Frozen ? Color.white : (Color?)null);
             _stealthGlow.Set(minion.Stealth ? new Color(.65f, .68f, .72f, .8f) : (Color?)null);
             _portrait.color = _portrait.sprite == null ? Color.clear : minion.Stealth ? new Color(.78f, .8f, .82f, .26f) : Color.white;
             _time.enabled = minion.Affinity != TimeAffinity.None;
@@ -160,6 +175,16 @@ namespace MythicalWars.Game
             Tween.Alpha(_group, 1, Motion.Summon * .6f);
         }
 
+        public void ShowPoisoned()
+        {
+            if (_poisonedAura.sprite == null)
+                return;
+            Tween.StopAll(_poisonedAura);
+            _poisonedAura.enabled = true;
+            _poisonedAura.color = Color.white;
+            Tween.Alpha(_poisonedAura, 0, .45f);
+        }
+
         public void Hurt()
         {
             Flash(new Color(1, .16f, .08f), .4f);
@@ -214,11 +239,13 @@ namespace MythicalWars.Game
 
         private void ShowEffects(MinionSnapshot minion)
         {
-            var count = (minion.Deathrattle ? 1 : 0) + (minion.Lifesteal ? 1 : 0) + (minion.Infected ? 1 : 0);
+            var count = (minion.Deathrattle ? 1 : 0) + (minion.Lifesteal ? 1 : 0) + (minion.Infected ? 1 : 0) + (minion.Cursed ? 1 : 0) + (minion.Poison ? 1 : 0);
             var left = (Width - EffectSize - (count - 1) * EffectSpacing) / 2;
             PlaceEffect(_deathrattle, minion.Deathrattle, ref left);
             PlaceEffect(_lifesteal, minion.Lifesteal, ref left);
-            PlaceEffect(_poison, minion.Infected, ref left);
+            PlaceEffect(_poison, minion.Poison, ref left);
+            PlaceEffect(_infection, minion.Infected, ref left);
+            PlaceEffect(_curse, minion.Cursed, ref left);
         }
 
         private static void PlaceEffect(Image icon, bool active, ref float left)

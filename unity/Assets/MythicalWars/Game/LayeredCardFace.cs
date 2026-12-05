@@ -12,8 +12,7 @@ namespace MythicalWars.Game
     {
         private const float BannerIconSize = 102;
         private const float EffectTop = 1060;
-        private const float EffectHeight = 248;
-        private const float EffectHeightWithFlavor = 217;
+        private const float EffectHeight = 306;
         private const float RarityCenterX = 512;
         private const float RarityCenterY = 1020;
         private const float RarityIconSize = 70;
@@ -30,7 +29,6 @@ namespace MythicalWars.Game
         private readonly Image _banner;
         private readonly Image _attackBadge;
         private readonly Image _healthBadge;
-        private readonly Image _divider;
         private readonly Image _mana;
         private readonly Image _dragon;
         private readonly Image _rarity;
@@ -39,7 +37,6 @@ namespace MythicalWars.Game
         private readonly TextMeshProUGUI _effect;
         private string _printedEffect;
         private string _printedCardId;
-        private readonly TextMeshProUGUI _flavor;
         private readonly TextMeshProUGUI _cost;
         private readonly TextMeshProUGUI _attack;
         private readonly TextMeshProUGUI _health;
@@ -48,6 +45,8 @@ namespace MythicalWars.Game
         private Material _dragonBurn;
         private Material _embroideryBurn;
         private int? _baseCost;
+        private bool _costsCorpses;
+        private readonly TextMeshProUGUI _costResource;
         private int _iconCount;
 
         public LayeredCardFace(Transform parent, BattleArt art, float width)
@@ -65,7 +64,6 @@ namespace MythicalWars.Game
             Layer("parchment", 111, 953, 804, 478);
             _banner = Layer("banner", 61, 158, 136, 718);
             _ribbon = Layer("ribbon", 36, 893, 952, 152);
-            _divider = Layer("divider", 214, 1288, 596, 24);
             _mana = Layer("mana-silver", 20, 24, 218, 234);
             _dragon = Layer("dragon", 102, 3, 204, 254);
             _dragon.material = Fx.SilverDragon;
@@ -87,12 +85,13 @@ namespace MythicalWars.Game
             _title.textWrappingMode = TextWrappingModes.NoWrap;
             _title.OnPreRenderText += CurveTitle;
             var ink = new Color(.095f, .058f, .033f);
-            _effect = Label("Effect", 125, EffectTop, 774, EffectHeight, 68, ink);
+            _effect = Label("Effect", 145, EffectTop, 734, EffectHeight, 68, ink);
+            _costResource = Label("Cost resource", 185, 51, 205, 56, 35, Ui.Pale);
+            _costResource.fontStyle = FontStyles.Bold;
+            _costResource.alignment = TextAlignmentOptions.MidlineLeft;
             _effect.richText = true;
             _effect.lineSpacing = 0;
             _effect.lineSpacingAdjustment = -14;
-            _flavor = Label("Flavor", 254, 1319, 516, 69, 32, ink);
-            _flavor.fontStyle = FontStyles.Italic;
             _cost = Number("Cost", 77, 87, 104, 108, 110);
             const float combatNumberY = 1350;
             _attack = Number("Attack", 89, combatNumberY, 120, 114, 113);
@@ -123,8 +122,9 @@ namespace MythicalWars.Game
 
             var cardClass = card?.Class ?? CardClass.Neutral;
             var forestCard = cardClass == CardClass.ForestKeeper;
-            var palette = forestCard ? "neutral" : Key(cardClass);
-            _ribbon.color = forestCard ? new Color(.55f, .68f, .50f) : Color.white;
+            var sorcererCard = cardClass == CardClass.Sorcerer;
+            var palette = forestCard || sorcererCard ? "neutral" : Key(cardClass);
+            _ribbon.color = forestCard ? new Color(.55f, .68f, .50f) : sorcererCard ? new Color(.22f, .44f, .72f) : Color.white;
             _ribbon.sprite = Sprite("ribbon-" + palette);
             _frame.sprite = Sprite("frame-" + palette);
             _frame.material = Fx.CardFrame(Sprite("frame").texture, cardClass);
@@ -148,7 +148,10 @@ namespace MythicalWars.Game
                 var ratio = (opening.x * imported.texture.height) / (opening.y * imported.texture.width);
                 var width = Mathf.Min(1, ratio);
                 var height = Mathf.Min(1, 1 / ratio);
-                _portrait.uvRect = new Rect((1 - width) / 2, (1 - height) / 2, width, height);
+                // Keep the full-height figure visible in the guard's oval.
+                _portrait.uvRect = id == "TKN-020"
+                    ? new Rect((1 - ratio) / 2, 0, ratio, 1)
+                    : new Rect((1 - width) / 2, (1 - height) / 2, width, height);
             }
 
             if (!CardLocalization.TryReadFace(id, out var text))
@@ -156,11 +159,10 @@ namespace MythicalWars.Game
             _title.text = text.Title;
             _printedEffect = text.Effect;
             _printedCardId = id;
-            _flavor.text = text.Flavor;
-            _divider.enabled = !string.IsNullOrWhiteSpace(text.Flavor);
-            Place(_effect.rectTransform, 125, EffectTop, 774, _divider.enabled ? EffectHeightWithFlavor : EffectHeight);
 
             _baseCost = card == null ? 0 : card.CostValue;
+            _costsCorpses = card?.CostType == CostType.Corpses;
+            _costResource.text = CardLocalization.Text("Трупы", "Трупы", "Zwłoki", "Corpses");
             var legendary = card?.Rarity == CardRarity.Legendary;
             _mana.sprite = Sprite(legendary ? "mana-gold" : "mana-silver");
             _dragon.enabled = legendary;
@@ -212,6 +214,8 @@ namespace MythicalWars.Game
             var value = card?.Cost ?? _baseCost;
             _mana.enabled = _cost.enabled = value.HasValue;
             _cost.text = value?.ToString() ?? "";
+            _costResource.enabled = _costsCorpses && value.HasValue;
+            _mana.color = _costsCorpses ? new Color(.80f, .68f, .51f) : Color.white;
             _cost.color = card == null || card.Cost == card.BaseCost
                 ? Color.white
                 : card.Cost < card.BaseCost ? Ui.Green : Ui.Red;

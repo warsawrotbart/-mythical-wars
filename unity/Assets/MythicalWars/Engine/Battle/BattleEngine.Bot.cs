@@ -14,14 +14,21 @@ namespace MythicalWars.Engine.Battle
 
         private static readonly HashSet<string> BotBuffs = new HashSet<string>
         {
-            "KNZ-001", "KNZ-004", "KNZ-011", "KNZ-015", "NCR-018", "NCR-023", "NCR-028", "CHR-008", "CHR-025"
+            "KNZ-001", "KNZ-004", "KNZ-011", "KNZ-015", "NCR-018", "NCR-023", "NCR-028", "CHR-025"
+        };
+
+        private static readonly Dictionary<string, int> BotSummons = new Dictionary<string, int>
+        {
+            { "ARC-018", 2 }, { "CHR-005", 2 }, { "CHR-044", 3 }, { "KNZ-026", 3 },
+            { "KNZ-036", 7 }, { "NEU-016", 3 }, { "CHR-014", 2 }, { "CHR-021", 3 },
+            { "NEU-017", 2 }, { "NCR-021", 1 }, { "NCR-027", 1 }, { "TKN-007", 1 }
         };
 
         private static readonly HashSet<string> BotWeakens = new HashSet<string> { "NEU-015", "CHR-024", "CHR-036" };
 
         private static readonly Dictionary<string, int> BotDamage = new Dictionary<string, int>
         {
-            { "CHR-001", 1 }, { "NCR-020", 3 }, { "NCR-010", 2 }, { "KNZ-014", 3 }, { "KNZ-038", 4 }, { "NEU-023", 1 }
+            { "CHR-001", 1 }, { "NCR-020", 3 }, { "NCR-010", 2 }, { "KNZ-014", 3 }, { "KNZ-038", 4 }, { "NEU-023", 1 }, { "ARC-001", 2 }, { "ARC-002", 3 }, { "ARC-003", 3 }
         };
 
         public ActionResult RunBotTurn(int owner)
@@ -50,6 +57,8 @@ namespace MythicalWars.Engine.Battle
                 if (played == null)
                     break;
                 yield return played;
+                foreach (var action in BotLethal(owner))
+                    yield return action;
             }
             if (_s.Phase == BattlePhase.Battle)
             {
@@ -70,12 +79,11 @@ namespace MythicalWars.Engine.Battle
             var enemy = P(Other(owner));
             var face = Target.Hero(Other(owner));
             var attackers = player.BoardList
-                .Where(minion => minion.Ready && !minion.Attacked && EffectiveAttack(minion) > 0 && !minion.Has(TimedKind.Frozen) &&
-                    minion.CardId != "NCR-009")
+                .Where(minion => AttackStatus(owner, minion.Uid, face).Ok)
                 .ToList();
-            var damage = attackers.Sum(EffectiveAttack) +
-                (HeroAttackValue(owner) > 0 && !player.HeroAttacked ? HeroAttackValue(owner) : 0);
-            if (enemy.BoardList.Any(minion => IsTaunting(minion) && !minion.Stealth) || damage < enemy.Health + enemy.Armor)
+            var heroCanAttack = AttackStatus(owner, null, face).Ok;
+            var damage = attackers.Sum(EffectiveAttack) + (heroCanAttack ? HeroAttackValue(owner) : 0);
+            if (damage < enemy.Health + enemy.Armor)
                 yield break;
             foreach (var minion in attackers)
             {
@@ -84,7 +92,7 @@ namespace MythicalWars.Engine.Battle
                 if (Attack(owner, minion.Uid, face).Ok)
                     yield return new BotAction(BotActionKind.Attack, null, minion.Uid, face);
             }
-            if (_s.Phase == BattlePhase.Battle && HeroAttackValue(owner) > 0 && !player.HeroAttacked && Attack(owner, null, face).Ok)
+            if (_s.Phase == BattlePhase.Battle && heroCanAttack && Attack(owner, null, face).Ok)
                 yield return new BotAction(BotActionKind.Attack, null, null, face);
         }
 
@@ -98,15 +106,28 @@ namespace MythicalWars.Engine.Battle
                 if (!status.Ok || card == null)
                     continue;
                 var target = BotTarget(owner, card);
-                if (status.TargetMode == TargetMode.None || target != null)
-                    options.Add(new BotOption { Hand = hand, Card = card, Status = status, Target = target, Score = BotPlayScore(owner, card, status.Cost) });
+                if (status.TargetMode != TargetMode.None && target == null)
+                    continue;
+                var score = BotPlayScore(owner, card, status.Cost, target);
+                if (score > 0)
+                    options.Add(new BotOption { Hand = hand, Card = card, Status = status, Target = target, Score = score });
             }
             foreach (var option in options
                 .OrderByDescending(option => option.Score)
                 .ThenByDescending(option => option.Card.CostValue ?? 0)
                 .ThenBy(option => option.Hand.Uid, StringComparer.Ordinal))
+            {
+                if (option.Card.Type == CardType.Weapon && P(owner).Weapon?.Durability == 1)
+                {
+                    var existingAttack = EligibleAttackTargets(owner, null)
+                        .OrderByDescending(target => BotAttackScore(owner, null, target))
+                        .FirstOrDefault(target => AttackStatus(owner, null, target).Ok && BotAttackScore(owner, null, target) > 0);
+                    if (existingAttack != null && Attack(owner, null, existingAttack).Ok)
+                        return new BotAction(BotActionKind.Attack, null, null, existingAttack);
+                }
                 if (PlayCard(owner, option.Hand.Uid, option.Target, BotChoices(option.Status.Choice)).Ok)
                     return new BotAction(BotActionKind.Play, option.Card.CardId, null, option.Target);
+            }
             return null;
         }
 
@@ -115,15 +136,16 @@ namespace MythicalWars.Engine.Battle
             var power = HeroPower(owner);
             if (!power.Ok)
                 return null;
-            var ally = power.Targeted && power.Id != HeroPowerId.WarlockDrain
-                ? P(owner).BoardList
-                    .Where(minion => IsHeroPowerTarget(owner, Target.Minion(owner, minion.Uid)))
+            var targetOwner = power.Id == HeroPowerId.MeneskMillstone ? Other(owner) : owner;
+            var candidate = power.Targeted && power.Id != HeroPowerId.WarlockDrain
+                ? P(targetOwner).BoardList
+                    .Where(minion => IsHeroPowerTarget(owner, Target.Minion(targetOwner, minion.Uid)))
                     .OrderBy(minion => minion.Stealth)
                     .ThenByDescending(EffectiveAttack)
                     .FirstOrDefault()
                 : null;
             var target = power.Id == HeroPowerId.WarlockDrain ? Target.Hero(Other(owner))
-                : ally != null ? Target.Minion(owner, ally.Uid)
+                : candidate != null ? Target.Minion(targetOwner, candidate.Uid)
                 : null;
             return UseHeroPower(owner, target).Ok ? new BotAction(BotActionKind.HeroPower, null, null, target) : null;
         }
@@ -162,8 +184,9 @@ namespace MythicalWars.Engine.Battle
                 .Select(entry => Target.Minion(entry.Owner, entry.Minion.Uid))
                 .Where(target => IsCardTarget(owner, card.CardId, target))
                 .ToList();
-            if (mode == TargetMode.Any && (P(Other(owner)).Health <= 1 || options.Count == 0))
-                return Target.Hero(Other(owner));
+            var face = Target.Hero(Other(owner));
+            if (mode == TargetMode.Any && IsCardTarget(owner, card.CardId, face))
+                options.Add(face);
             return options
                 .OrderByDescending(target => BotTargetScore(owner, card.CardId, target))
                 .ThenBy(target => target.Uid, StringComparer.Ordinal)
@@ -172,29 +195,83 @@ namespace MythicalWars.Engine.Battle
 
         private double BotTargetScore(int owner, string cardId, Target target)
         {
+            var damage = BotDamage.TryGetValue(cardId, out var baseDamage) ? baseDamage + SpellPower(owner) : 0;
+            if (target.IsHero)
+            {
+                var enemy = P(target.Owner);
+                var remaining = enemy.Health + enemy.Armor;
+                return damage > 0 && damage + BotFaceAttackDamage(owner, target) >= remaining
+                    ? 1000 : damage + (remaining <= 8 ? 4 : 0);
+            }
             var minion = FindMinion(target.Owner, target.Uid);
             double attack = EffectiveAttack(minion);
             if (BotHeals.Contains(cardId))
                 return Math.Max(0, minion.MaxHealth - minion.Health) * 4 + attack * .3 + (minion.IsSpirit ? 2 : 0);
             if (BotBuffs.Contains(cardId))
-                return attack * 1.3 + minion.Health * .25 + (minion.Ready && !minion.Attacked ? 2 : 0);
+                return (target.Owner == owner ? 0 : -100) + attack * 1.3 + minion.Health * .25 +
+                    (minion.Ready && !minion.Attacked ? 2 : 0);
+            if (cardId == "CHR-008")
+                return 8 - attack - minion.Health;
             if (target.Owner == owner)
                 return -(attack * 1.2 + minion.Health);
-            BotDamage.TryGetValue(cardId, out var damage);
             var lethal = damage > 0 && minion.Health <= damage ? 12 : 0;
             return lethal + attack * 1.2 + (minion.Taunt ? 2 : 0) + (BotWeakens.Contains(cardId) ? attack * 2 : 0) -
                 Math.Max(0, damage - minion.Health) * .15;
         }
 
-        private double BotPlayScore(int owner, CardDefinition card, int cost)
+        private double BotPlayScore(int owner, CardDefinition card, int cost, Target target)
         {
             var player = P(owner);
+            var enemy = P(Other(owner));
+            var freeSlots = MaxBoard - player.BoardList.Count;
+            if (target?.IsHero == true && BotDamage.TryGetValue(card.CardId, out var damage) &&
+                damage + SpellPower(owner) + BotFaceAttackDamage(owner, target) >= enemy.Health + enemy.Armor)
+                return 1000;
+            if (target != null && !target.IsHero && BotTargetScore(owner, card.CardId, target) < 0 && card.Type == CardType.Spell)
+                return 0;
+            if (BotSummons.TryGetValue(card.CardId, out var summons))
+                return Math.Min(freeSlots, summons) * 2.5;
+            if (card.CardId == "HLS-005")
+                return player.BoardList.Count(minion => minion.CreatureType == CreatureType.Beast && !minion.Stealth) * 2.2;
+            if (card.CardId == "KNZ-031")
+            {
+                var humans = player.BoardList.Count(minion => minion.IsHuman);
+                if (humans == 0)
+                    return 0;
+                var ready = player.BoardList.Count(minion => minion.IsHuman && minion.Ready && !minion.Attacked && !minion.Has(TimedKind.Frozen));
+                var face = Target.Hero(Other(owner));
+                var faceDamage = player.BoardList.Where(minion => AttackStatus(owner, minion.Uid, face).Ok)
+                    .Sum(minion => EffectiveAttack(minion) + (minion.IsHuman ? 2 : 0));
+                if (AttackStatus(owner, null, face).Ok)
+                    faceDamage += HeroAttackValue(owner);
+                return faceDamage >= enemy.Health + enemy.Armor ? 900 : humans * 2.2 + ready;
+            }
+            if (card.CardId is "ARC-004" or "ARC-005" or "ARC-006" or "ARC-020")
+            {
+                var areaDamage = card.CardId switch
+                {
+                    "ARC-004" => 3 + SpellPower(owner),
+                    "ARC-005" => 1 + SpellPower(owner),
+                    "ARC-006" => 5 + SpellPower(owner),
+                    _ => int.MaxValue
+                };
+                double Impact(Minion minion) => areaDamage >= minion.Health ? 2 + EffectiveAttack(minion) + minion.Health * .5
+                    : areaDamage * .5;
+                return enemy.BoardList.Sum(Impact) - (card.CardId == "ARC-005" ? 0 : player.BoardList.Sum(Impact));
+            }
             double value;
             if (card.Type == CardType.Creature)
             {
                 value = 4 + (card.Attack ?? 0) * .65 + (card.Health ?? 0) * .55 + Math.Min(cost, 8) * .2;
                 if (player.BoardList.Count == 0)
                     value += 1.5;
+                if (card.CardId == "ARC-016")
+                {
+                    if (enemy.Health + enemy.Armor <= 5)
+                        return 1000;
+                    value += enemy.BoardList.Sum(minion => Math.Min(5, minion.Health)) * .8
+                        - player.BoardList.Sum(minion => Math.Min(5, minion.Health)) * .9;
+                }
                 if (card.Ability.Contains("Правакацыя"))
                     value += 2;
                 if (player.BoardList.Count >= 6)
@@ -203,8 +280,25 @@ namespace MythicalWars.Engine.Battle
             else if (card.Type == CardType.Weapon)
             {
                 value = 3 + (card.Attack ?? 0) * .75 + (card.Durability ?? 0) * .5;
-                if (player.Weapon != null)
-                    value -= 4;
+                var weapon = player.Weapon;
+                if (weapon != null)
+                {
+                    var battlecryValue = card.CardId switch
+                    {
+                        "KNZ-006" => player.BoardList.Count(minion => minion.IsDruzhina) * 2,
+                        "CHR-015" when target != null => EffectiveAttack(FindMinion(target.Owner, target.Uid)),
+                        _ => 0
+                    };
+                    var replacesWithLethal = !player.HeroAttacked && !player.FrozenThroughTurn.HasValue &&
+                        (card.Attack ?? 0) >= enemy.Health + enemy.Armor &&
+                        !enemy.BoardList.Any(minion => IsTaunting(minion) && !minion.Stealth);
+                    var upgrade = (card.Attack ?? 0) - weapon.Attack;
+                    if (replacesWithLethal)
+                        return 1000;
+                    if (battlecryValue < 4 && upgrade < 2)
+                        return 0;
+                    value += battlecryValue - weapon.Attack * weapon.Durability * .6;
+                }
             }
             else
             {
@@ -217,10 +311,20 @@ namespace MythicalWars.Engine.Battle
                     value += 4;
                 if (card.CardId == "CHR-038" || card.CardId == "NCR-022")
                     value += P(Other(owner)).BoardList.Count * 1.4 - player.BoardList.Count * .7;
-                if (card.CardId == "CHR-044")
-                    value += Math.Min(3, MaxBoard - player.BoardList.Count) * 1.5;
+                if (BotBuffs.Contains(card.CardId) && target != null)
+                {
+                    var recipient = FindMinion(target.Owner, target.Uid);
+                    if (recipient != null && recipient.Ready && !recipient.Attacked && !recipient.Has(TimedKind.Frozen))
+                        value += 2;
+                }
             }
             return value - cost * .1;
+        }
+
+        private int BotFaceAttackDamage(int owner, Target face)
+        {
+            var minions = P(owner).BoardList.Where(minion => AttackStatus(owner, minion.Uid, face).Ok);
+            return minions.Sum(EffectiveAttack) + (AttackStatus(owner, null, face).Ok ? HeroAttackValue(owner) : 0);
         }
 
         private double BotAttackScore(int owner, Minion attacker, Target target)
@@ -229,7 +333,7 @@ namespace MythicalWars.Engine.Battle
             var enemy = P(Other(owner));
             var damage = attacker == null ? HeroAttackValue(owner) : EffectiveAttack(attacker);
             if (target.IsHero)
-                return enemy.Health <= damage ? 1000 : 5 + damage * .9 + (enemy.BoardList.Count > 0 ? -.5 : 1);
+                return enemy.Health + enemy.Armor <= damage ? 1000 : 5 + damage * .9 + (enemy.BoardList.Count > 0 ? -.5 : 1);
             var defender = FindMinion(target.Owner, target.Uid);
             var dealt = damage * IncomingMultiplier(defender);
             var retaliation = EffectiveAttack(defender);

@@ -18,6 +18,16 @@ namespace MythicalWars.Game
             return glow;
         }
 
+        public static Glow Around(string name, RectTransform anchor, Sprite sprite, float padding = 0)
+        {
+            var size = anchor.sizeDelta + Vector2.one * (2 * padding);
+            var glow = Create(name, anchor.parent, sprite, 0, 0, size.x, size.y);
+            var rect = (RectTransform)glow.transform;
+            rect.anchoredPosition = anchor.anchoredPosition;
+            rect.SetSiblingIndex(anchor.GetSiblingIndex() + 1);
+            return glow;
+        }
+
         public void Set(Color? color)
         {
             enabled = _image.enabled = color != null;

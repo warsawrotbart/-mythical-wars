@@ -182,6 +182,9 @@ namespace MythicalWars.Engine.Battle
         AncestorCall,
         TrainingFormation,
         TrainingNightWatch,
+        MeneskMillstone,
+        MeneskNightHarvest,
+        DragonEgg,
         VarginClaw,
         PakRecruit,
         PakBarricade

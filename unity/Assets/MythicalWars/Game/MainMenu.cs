@@ -41,8 +41,8 @@ namespace MythicalWars.Game
             }
             var main = Ui.Rect("Main", stage, 0, 0, Ui.Width, Ui.Height);
             var settings = Ui.Rect("Settings", stage, 0, 0, Ui.Width, Ui.Height);
-            SettingsPanel.Create(settings, art, X, 410, Width, RefreshLanguage);
-            AddItem(settings, () => CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 410 + SettingsPanel.Height, 0, () =>
+            SettingsPanel.Create(settings, art, X, 446, Width, RefreshLanguage);
+            AddItem(settings, () => CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 446 + SettingsPanel.Height, 0, () =>
             {
                 settings.gameObject.SetActive(false);
                 main.gameObject.SetActive(true);

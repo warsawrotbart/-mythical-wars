@@ -81,6 +81,14 @@ namespace MythicalWars.Game
                 DropPlayed();
             switch (step.Kind)
             {
+                case BattleStepKind.TrapReveal:
+                    Apply(step);
+                    WaterSprite("trap_reveal_burst", _table.Hero(step.Owner).TrapAt(step.Amount), 155, .4f);
+                    if (step.CardId == "ARC-021")
+                        WaterSprite("trap_armor_start", step.Owner == Me ? new Vector2(960, -830) : new Vector2(960, -170), 220, .65f);
+                    return null;
+                case BattleStepKind.TrapSet:
+                    return SetTrap(step);
                 case BattleStepKind.CardPlayed:
                     return CardPlayed(step);
                 case BattleStepKind.HeroPower:
@@ -110,6 +118,35 @@ namespace MythicalWars.Game
             }
         }
 
+        private IEnumerator SetTrap(BattleStep step)
+        {
+            var slot = step.After.Sides[step.Owner].TrapCount - 1;
+            var destination = _table.Hero(step.Owner).TrapAt(slot);
+            if (!GameSettings.ReducedMotion)
+            {
+                var from = BattleTable.HandCenter(step.Owner);
+                var back = Ui.Image("Hidden trap placement", _effects.Layer, _art["Board/card_back"], from.x - 42, -from.y - 63, 84, 126);
+                var center = new Vector2(960, -540);
+                yield return Tween.UIAnchoredPosition(back.rectTransform, center, .22f, Ease.OutCubic).ToYieldInstruction();
+                _effects.Ring(center, new Color(.38f, .7f, 1f), 105, .24f);
+                yield return Tween.UIAnchoredPosition(back.rectTransform, destination, .26f, Ease.OutCubic).ToYieldInstruction();
+                UnityEngine.Object.Destroy(back.gameObject);
+            }
+            Apply(step);
+            Sound.Play(Sfx.CardPlay);
+            _effects.Ring(destination, new Color(.38f, .7f, 1f), 90, .28f);
+        }
+
+        private void WaterSprite(string key, Vector2 center, float size, float duration)
+        {
+            var sprite = _art.Find("Board/water_" + key);
+            if (sprite == null)
+                return;
+            var image = Ui.Image(key, _effects.Layer, sprite, center.x - size / 2, -center.y - size / 2, size, size);
+            image.preserveAspect = true;
+            Tween.Alpha(image, 0, duration).OnComplete(image.gameObject, UnityEngine.Object.Destroy);
+        }
+
         private void Apply(BattleStep step)
         {
             _table.Show(step.After, BattleHighlights.None);
@@ -120,6 +157,8 @@ namespace MythicalWars.Game
         {
             switch (step.After.Sides[step.Owner].Class)
             {
+                case CardClass.Sorcerer:
+                    return new Color(.22f, .44f, .72f);
                 case CardClass.Warlock:
                     return new Color(.66f, .34f, 1);
                 case CardClass.Necromancer:
@@ -137,6 +176,8 @@ namespace MythicalWars.Game
             card.transform.SetParent(_effects.Layer, true);
             card.transform.SetAsLastSibling();
             _played = card;
+            if (step.PlayedCard != null)
+                card.Show(step.PlayedCard);
             Apply(step);
             Sound.Play(Sfx.CardPlay);
             var type = _cards.TryGetValue(step.CardId, out var definition) ? definition.Type : CardType.Spell;
@@ -145,7 +186,12 @@ namespace MythicalWars.Game
             {
                 yield return _effects.Fly(card, Reveal, RevealScale, Motion.PlayTravel, true);
                 if (type == CardType.Spell)
+                {
                     Circle(card, color, 760, Motion.OpponentReveal + .3f);
+                    var bonus = step.PlayedCard?.SpellDamageBonus ?? 0;
+                    if (bonus > 0)
+                        _effects.Number(Reveal + new Vector2(220, 30), "+" + bonus, new Color(.4f, .8f, 1f));
+                }
                 yield return new WaitForSeconds(Motion.OpponentReveal);
             }
             if (type == CardType.Creature)
@@ -165,6 +211,8 @@ namespace MythicalWars.Game
                 Circle(card, color, 640, Motion.PlayHold + .35f);
                 yield return new WaitForSeconds(Motion.PlayHold);
             }
+            if (step.CardId == "ARC-020")
+                WaterSprite("whirlpool_active", new Vector2(960, -520), 860, .85f);
             var from = card.Rect.anchoredPosition;
             _played = null;
             _effects.Dissolve(card, color);
@@ -277,6 +325,8 @@ namespace MythicalWars.Game
             if (!(_table.At(step.Target) is Vector2 to))
                 yield break;
             Sound.Play(Sfx.Attack);
+            if (step.CardId == "ARC-019" && !step.Target.IsHero)
+                WaterSprite("cleave_sweep", to + new Vector2(70, -75), 380, .45f);
             if (GameSettings.ReducedMotion)
                 yield break;
             var minion = _table.Minion(step.Uid);
@@ -353,6 +403,10 @@ namespace MythicalWars.Game
             _effects.Smoke(at, new Color(.36f, .02f, .02f, .8f), 4 + Math.Min(8, step.Amount), 220 + step.Amount * 20, 46, 600);
             _effects.Number(at, "−" + step.Amount, BattleEffects.Harm);
             _effects.Burst(at, BattleEffects.Ember, 8 + Math.Min(24, step.Amount * 3), 320 + step.Amount * 30, 18);
+            if (step.DamageVisual == DamageVisual.Fire)
+                _effects.Glint(at, new Color(1f, .48f, .12f), 235, .3f);
+            else if (step.DamageVisual == DamageVisual.Infection)
+                _effects.Glint(at, new Color(.89f, .67f, .26f), 130, .25f);
             if (step.Target.IsHero && step.Owner == Me)
                 _effects.Edge(new Color(.75f, .04f, .02f, Mathf.Min(.7f, .3f + step.Amount * .06f)));
             var minion = _table.Minion(step.Target.Uid);
@@ -365,6 +419,8 @@ namespace MythicalWars.Game
             }
             else if (minion != null)
             {
+                if (step.DamageVisual == DamageVisual.Poison)
+                    minion.ShowPoisoned();
                 minion.Hurt();
                 minion.Knock(blow);
             }
@@ -405,6 +461,10 @@ namespace MythicalWars.Game
                 _played = null;
                 UnityEngine.Object.Destroy(card.gameObject);
             }
+            if (step.CardId == "TKN-018")
+                WaterSprite("hatch_reveal", place + new Vector2(70, -75), 205, .6f);
+            else if (step.CardId == "TKN-020")
+                WaterSprite("trap_guard_summon_ring", place + new Vector2(70, -75), 230, .55f);
             view.Appear();
             Sound.Play(Sfx.Summon);
             if (!GameSettings.ReducedMotion)

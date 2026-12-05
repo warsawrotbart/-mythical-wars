@@ -15,7 +15,9 @@ namespace MythicalWars.Game
 
         private readonly BattleArt _art;
         private readonly Image _night;
-        private readonly Image _dial;
+        private readonly Image _mist;
+        private readonly Image _dial, _oldDial, _rim, _oldRim, _sun, _moon;
+        private readonly Image[] _marks = new Image[12];
         private readonly RectTransform _pointer;
         private readonly TextMeshProUGUI _clock;
         private readonly TextMeshProUGUI _log;
@@ -41,18 +43,34 @@ namespace MythicalWars.Game
             field.gameObject.AddComponent<PointerRelay>().Clicked = onEmptyClick;
             _night = Ui.Image("FieldNight", stage, art["Board/field_night"], 0, 0, Ui.Width, Ui.Height);
             _ambience = Ambience.Create(stage);
+            _mist = Ui.Image("Lake mist", stage, art["Board/water_mist_active"], 350, 265, 1220, 545);
+            _mist.color = new Color(1, 1, 1, .32f);
+            _mist.enabled = false;
             Ui.Image("Divider", stage, art["Board/divider"], 350, 462, 1220, 102);
             for (var owner = 0; owner < 2; owner++)
                 CreateSide(stage, owner);
 
             var clock = Ui.Rect("Clock", stage, 8, 347, 336, 336);
-            _dial = Ui.Image("Dial", clock, art["Board/clock_day"], 68, 69, 199, 199);
-            Ui.Image("Frame", clock, art["Board/clock_frame"], 0, 0, 336, 336);
-            _pointer = Ui.Image("Pointer", clock, art["Board/clock_pointer"], 0, 0, 32, 120).rectTransform;
-            _pointer.pivot = new Vector2(.49f, .067f);
-            _pointer.anchoredPosition = new Vector2(167.5f, -168.5f);
-            Ui.Panel("ClockPanel", clock, art["Board/panel"], Ui.Dark, 98, 222, 140, 42).type = Image.Type.Sliced;
-            _clock = Ui.Text("ClockText", clock, "", 24, 98, 222, 140, 42, Ui.Gold);
+            var window = Ui.Image("Clock window", clock, art["Board/time_mask_window"], 0, 0, 336, 336);
+            window.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            _oldDial = Ui.Image("Previous landscape", window.transform, null, 34, 34, 268, 268);
+            _dial = Ui.Image("Landscape", window.transform, null, 34, 34, 268, 268);
+            var skyline = Ui.Image("Skyline", window.transform, art["Board/time_mask_horizon"], 0, 0, 336, 336);
+            skyline.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            _sun = Ui.Image("Sun", skyline.transform, art["Board/time_celestial_sun"], 0, 0, 42, 42);
+            _moon = Ui.Image("Moon", skyline.transform, art["Board/time_celestial_moon"], 0, 0, 42, 42);
+            _oldRim = Ui.Image("Previous rim", clock, null, 0, 0, 336, 336);
+            _rim = Ui.Image("Rim", clock, null, 0, 0, 336, 336);
+            for (var n = 0; n < _marks.Length; n++)
+            {
+                var angle = (n + 6) * Mathf.PI / 6;
+                _marks[n] = Ui.Image("Hour " + n, clock, null,
+                    154 + 141 * Mathf.Sin(angle), 154 - 141 * Mathf.Cos(angle), 28, 28);
+            }
+            _pointer = Ui.Image("Pointer", clock, art["Board/time_hand"], 0, 0, 22, 145).rectTransform;
+            _pointer.pivot = new Vector2(.5068f, .0725f);
+            _pointer.anchoredPosition = new Vector2(168, -168);
+            _clock = Ui.Text("ClockText", clock, "", 24, 0, 338, 336, 42, Ui.Gold);
 
             _endTurnGlow = Glow.Create("EndTurnGlow", stage, EffectSprites.Dot, 1504, 275, 480, 480);
             var endTurn = Ui.Image("EndTurn", stage, art["Board/end_turn"], 1600, 371, 288, 288, true);
@@ -114,16 +132,51 @@ namespace MythicalWars.Game
         {
             var bright = BattleEngine.IsBright(state.Time);
             _ambience.Night = !bright;
+            _mist.enabled = state.LakeMist;
             if (Mathf.Approximately(_night.color.a, bright ? 1 : 0))
                 Tween.Alpha(_night, bright ? 0 : 1, .8f);
-            _dial.sprite = _art[bright ? "Board/clock_day" : "Board/clock_night"];
+            var phase = state.Time switch
+            {
+                >= 6 and < 12 => "morning",
+                >= 12 and < 18 => "day",
+                >= 18 and < 22 => "evening",
+                _ => "night"
+            };
+            var finish = bright ? "light" : "dark";
+            SetClockLayer(_dial, _oldDial, _art["Board/time_landscape_" + phase]);
+            SetClockLayer(_rim, _oldRim, _art["Board/time_frame_" + finish]);
+            if (_shownTime != state.Time)
+            {
+                var mark = (state.Time + 18) % 12;
+                for (var n = 0; n < _marks.Length; n++)
+                {
+                    var image = _marks[n];
+                    Tween.StopAll(image);
+                    image.sprite = _art["Board/time_mark_" + finish + "_" + (n == mark ? "active" : n < mark ? "passed" : "off")];
+                    image.color = Color.white;
+                    if (n == mark && _shownTime.HasValue && !GameSettings.ReducedMotion)
+                    {
+                        image.color = new Color(1, 1, 1, .2f);
+                        Tween.Alpha(image, 1, Motion.HourStep);
+                    }
+                }
+                MoveClockLight(_sun, (state.Time + 18) % 24);
+                MoveClockLight(_moon, (state.Time + 6) % 24);
+            }
             var angle = Quaternion.Euler(0, 0, -30 * (state.Time % 12));
             if (_shownTime != state.Time && (_shownTime == null || GameSettings.ReducedMotion))
                 _pointer.localRotation = angle;
             else if (_shownTime != state.Time)
                 Tween.LocalRotation(_pointer, angle, Motion.HourStep, Ease.InOutCubic);
             _shownTime = state.Time;
-            _clock.text = state.Time.ToString("00") + ":00";
+            var phaseLabel = phase switch
+            {
+                "morning" => CardLocalization.Text("Утро", "Раніца", "Rano", "Morning"),
+                "day" => CardLocalization.Text("День", "Дзень", "Dzień", "Day"),
+                "evening" => CardLocalization.Text("Вечер", "Вечар", "Wieczór", "Evening"),
+                _ => CardLocalization.Text("Ночь", "Ноч", "Noc", "Night")
+            };
+            _clock.text = $"<b>{state.Time:00}:00</b> · {phaseLabel}";
             for (var owner = 0; owner < 2; owner++)
                 ShowSide(state.Sides[owner], owner);
             _endTurn.interactable = canAct;
@@ -132,6 +185,34 @@ namespace MythicalWars.Game
             _endTurnLabel.color = canAct && !hasMoves ? Ui.Green : Ui.Gold;
             _endTurnGlow.Set(canAct ? hasMoves ? new Color(1, .7f, .3f, .35f) : new Color(.45f, 1, .35f, .8f) : (Color?)null);
             _log.text = string.Join("\n", state.Journal);
+        }
+
+        private static void SetClockLayer(Image front, Image back, Sprite next)
+        {
+            if (front.sprite == next)
+                return;
+            Tween.StopAll(front);
+            back.sprite = front.sprite;
+            back.enabled = back.sprite != null;
+            front.sprite = next;
+            var fade = back.enabled && !GameSettings.ReducedMotion;
+            front.color = new Color(1, 1, 1, fade ? 0 : 1);
+            if (fade)
+                Tween.Alpha(front, 1, Motion.HourStep);
+        }
+
+        private void MoveClockLight(Image light, int age)
+        {
+            light.enabled = age <= 12;
+            if (!light.enabled)
+                return;
+            var angle = Mathf.PI * age / 12;
+            var destination = new Vector2(147 - 92 * Mathf.Cos(angle), -167 + 118 * Mathf.Sin(angle));
+            Tween.StopAll(light.rectTransform);
+            if (!_shownTime.HasValue || age == 0 || GameSettings.ReducedMotion)
+                light.rectTransform.anchoredPosition = destination;
+            else
+                Tween.UIAnchoredPosition(light.rectTransform, destination, Motion.HourStep, Ease.InOutCubic);
         }
 
         private void ShowSide(SideSnapshot player, int owner)

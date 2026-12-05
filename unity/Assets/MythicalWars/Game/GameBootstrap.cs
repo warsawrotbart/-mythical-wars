@@ -101,6 +101,7 @@ namespace MythicalWars.Game
         // The saved battle is read again each time: the menu offers it while the file is there.
         private void OpenMenu()
         {
+            Sound.PlayMusic(false);
             Flush();
             var save = _store.LoadBattle(_data);
             var onContinue = save == null ? (Action)null : () => ContinueBattle(save);
@@ -150,6 +151,7 @@ namespace MythicalWars.Game
         {
             return deck.DeckId switch
             {
+                "D_MILL" => BattleEngine.MeneskProfile,
                 "D_FORGE" => BattleEngine.ForgeProfile,
                 "D_VARGIN" => BattleEngine.VarginProfile,
                 "D_PEASANTS" => BattleEngine.PeasantsProfile,
@@ -177,6 +179,7 @@ namespace MythicalWars.Game
         // A new battle, "again" and "continue" all open a save.
         private void OpenBattle(BattleSave save)
         {
+            Sound.PlayMusic(true, restart: true);
             string notice = null;
             if (save.QuestId != null)
             {

@@ -44,6 +44,7 @@ namespace MythicalWars.Game
             "Чернокнижник" => Text("Чернокнижник", "Чарнакніжнік", "Czarnoksiężnik", "Warlock"),
             "Некромант" => Text("Некромант", "Некрамант", "Nekromanta", "Necromancer"),
             "Хранитель леса" => Text("Хранитель леса", "Ахоўнік лесу", "Strażnik lasu", "Forest Keeper"),
+            "Чародей" => Text("Чародей", "Чарадзей", "Czarodziej", "Sorcerer"),
             "Нейтральные" => Text("Нейтральные", "Нейтральныя", "Neutralne", "Neutral"),
             "Все типы" => Text("Все типы", "Усе тыпы", "Wszystkie typy", "All types"),
             "Существа" => Text("Существа", "Істоты", "Stworzenia", "Creatures"),
@@ -147,12 +148,8 @@ namespace MythicalWars.Game
 
         public static void SetFaceEffect(TMPro.TextMeshProUGUI label, string effect)
         {
-            var formatted = FormatEffect(effect);
-            var centered = !formatted.Contains('\n') &&
-                label.GetPreferredValues(formatted, float.PositiveInfinity, float.PositiveInfinity).x <= label.rectTransform.rect.width;
-            label.alignment = centered ? TMPro.TextAlignmentOptions.Center : TMPro.TextAlignmentOptions.TopLeft;
-            label.text = centered ? formatted : string.Join("\n", Array.ConvertAll(formatted.Split('\n'),
-                line => "<indent=4%><pos=0>" + line.Trim() + "</indent>"));
+            label.alignment = TMPro.TextAlignmentOptions.Center;
+            label.text = FormatEffect(effect).Trim();
         }
 
         public static string Flavor(CardDefinition card) => Find(card.CardId)?.flavor ?? "";

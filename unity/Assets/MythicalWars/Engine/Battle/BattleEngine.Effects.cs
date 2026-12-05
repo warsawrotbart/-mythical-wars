@@ -32,12 +32,21 @@ namespace MythicalWars.Engine.Battle
                 ? trigger
                 : null;
 
+        private static bool IsDragonEgg(Minion minion) => minion.CardId is "ARC-010" or "TKN-017";
+
         private static bool HasDeathrattle(Minion minion) =>
             ActiveDeathrattle(minion) != null ||
-            minion.CardId == "NEU-032" && !minion.Silenced && !minion.NoDeathrattle;
+            (minion.CardId == "NEU-032" || IsDragonEgg(minion)) && !minion.Silenced && !minion.NoDeathrattle;
 
-        private void OnDeathrattle(int owner, Minion minion)
+        private void OnDeathrattle(int owner, Minion minion, Minion next)
         {
+            if (IsDragonEgg(minion) && HasDeathrattle(minion))
+            {
+                var board = P(owner).BoardList;
+                var position = next == null ? -1 : board.IndexOf(next);
+                Summon(owner, _tokens["TKN-018"], position: position < 0 ? board.Count : position);
+                return;
+            }
             ActiveDeathrattle(minion)?.Invoke(this, owner);
             if (minion.CardId != "NEU-032" || !HasDeathrattle(minion) || minion.Swallowed == null)
                 return;
@@ -100,6 +109,64 @@ namespace MythicalWars.Engine.Battle
             }
             switch (card.CardId)
             {
+                case "ARC-001":
+                case "ARC-002":
+                case "ARC-003":
+                    var amount = (card.CardId == "ARC-001" ? 2 : 3) + spellPower;
+                    if (target.IsHero)
+                        DamageHero(target.Owner, amount);
+                    else
+                        DamageMinion(target.Owner, target.Uid, amount, batch: true);
+                    if (card.CardId == "ARC-003")
+                    {
+                        if (target.IsHero && P(target.Owner).Health > 0)
+                            FreezeHero(target.Owner);
+                        else if (minion != null && minion.Health > 0)
+                            AddTimed(minion, TimedKind.Frozen, 0, target.Owner);
+                    }
+                    RemoveDead();
+                    break;
+                case "ARC-004":
+                    AreaDamage(AllMinions(), 3 + spellPower);
+                    break;
+                case "ARC-005":
+                    AreaDamage(Side(enemy), 1 + spellPower);
+                    break;
+                case "ARC-006":
+                    AreaDamage(AllMinions(), 5 + spellPower);
+                    break;
+                case "ARC-007":
+                case "ARC-008":
+                    Draw(owner);
+                    if (card.CardId == "ARC-008")
+                        Draw(owner);
+                    break;
+                case "ARC-009":
+                    var previousId = player.SpellHistory.LastOrDefault(id => id != "ARC-009");
+                    var previous = previousId == null ? null : _s.Card(previousId);
+                    if (previous != null && previous.Form != SpellForm.Trap && !NeedsSpellChoice(previousId))
+                    {
+                        var needsTarget = ModeOf(owner, previousId) != TargetMode.None;
+                        var repeatedTarget = needsTarget ? RandomSpellTarget(owner, previousId) : null;
+                        if (!needsTarget || repeatedTarget != null)
+                            CastSpell(owner, previous, repeatedTarget, null);
+                    }
+                    else if (previous?.Form == SpellForm.Trap && player.Traps.Count < 3 && !player.Traps.Contains(previousId))
+                        player.Traps.Add(previousId);
+                    break;
+                case "ARC-014":
+                    player.LakeMist = true;
+                    break;
+                case "ARC-020":
+                    P(owner).BoardList.Clear();
+                    P(enemy).BoardList.Clear();
+                    break;
+                case "ARC-015":
+                    FreezeDragonTargets(enemy);
+                    break;
+                case "ARC-018":
+                    SummonTokens(owner, "TKN-019", 2, taunt: true);
+                    break;
                 // "Вазьміце з калоды" is an automatic random draw, the player never picks.
                 case "HLS-011":
                     player.ForestIgnoresTaunt = true;
@@ -252,7 +319,8 @@ namespace MythicalWars.Engine.Battle
                         cat.Reborn = true;
                     break;
                 case "NEU-021":
-                    DrawRandomWhere(owner, other => other.Type == CardType.Creature && other.Subtype == CardSubtype.Cat);
+                    for (var i = 0; i < 2; i++)
+                        DrawRandomWhere(owner, other => other.Type == CardType.Creature && other.Subtype == CardSubtype.Cat);
                     break;
                 case "NCR-017":
                     AdjustCorpses(owner, 2, "Заклинание NCR-017");
@@ -309,7 +377,7 @@ namespace MythicalWars.Engine.Battle
                         CardId = card.CardId,
                         IsRitual = true,
                         Owner = owner,
-                        RemainingStarts = 2
+                        RemainingStarts = 1
                     });
                     break;
                 default:
@@ -370,8 +438,8 @@ namespace MythicalWars.Engine.Battle
                     break;
                 case "HLS-008":
                     if (IsDay)
-                        foreach (var beast in player.BoardList.Where(ally => ally.CreatureType == CreatureType.Beast))
-                            beast.Stealth = true;
+                        foreach (var ally in player.BoardList.Where(other => other != played))
+                            ally.Stealth = true;
                     break;
                 case "HLS-009":
                     for (var bear = 0; bear < 2 && player.BoardList.Count < MaxBoard; bear++)
@@ -405,8 +473,8 @@ namespace MythicalWars.Engine.Battle
                     {
                         foreach (var duel in opponents)
                         {
-                            var dealt = DamageMinion(duel.Owner, duel.Minion.Uid, strength, true);
-                            var returned = DamageMinion(owner, played.Uid, duel.Counter, true);
+                            var dealt = DamageMinion(duel.Owner, duel.Minion.Uid, strength, true, source: played);
+                            var returned = DamageMinion(owner, played.Uid, duel.Counter, true, source: duel.Minion);
                             Lifesteal(owner, played, dealt);
                             Lifesteal(duel.Owner, duel.Minion, returned);
                         }
@@ -423,13 +491,26 @@ namespace MythicalWars.Engine.Battle
                         Record(BattleStepKind.Buff, owner, played.Uid, played.CardId, Target.Minion(owner, played.Uid));
                     }
                     break;
+                case "ARC-016":
+                    var dragonTargets = AllMinions(creature => creature != played);
+                    FreezeHero(enemy);
+                    foreach (var (side, creature) in dragonTargets)
+                        AddTimed(creature, TimedKind.Frozen, 0, side);
+                    Together(() =>
+                    {
+                        foreach (var (side, creature) in dragonTargets)
+                            DamageMinion(side, creature.Uid, 5, true, source: played);
+                        DamageHero(enemy, 5);
+                    });
+                    RemoveDead();
+                    break;
                 case "NEU-028":
                     Together(() =>
                     {
                         foreach (var (side, minion) in AllMinions(other => other.Uid != played.Uid))
-                            DamageMinion(side, minion.Uid, 5, true);
-                        DamageHero(0, 5);
-                        DamageHero(1, 5);
+                            DamageMinion(side, minion.Uid, 5, true, DamageVisual.Fire, played);
+                        DamageHero(0, 5, DamageVisual.Fire);
+                        DamageHero(1, 5, DamageVisual.Fire);
                     });
                     RemoveDead();
                     IgniteHands();
@@ -733,6 +814,13 @@ namespace MythicalWars.Engine.Battle
                     continue;
                 switch (source.CardId)
                 {
+                    case "ARC-017":
+                        var position = player.BoardList.IndexOf(source);
+                        if (player.BoardList.Count < MaxBoard)
+                            Summon(owner, _tokens["TKN-017"], position: position);
+                        if (player.BoardList.Count < MaxBoard)
+                            Summon(owner, _tokens["TKN-017"], position: position + 2);
+                        break;
                     case "CHR-045":
                         SummonTokens(owner, "TKN-009", MaxBoard - player.BoardList.Count);
                         break;
@@ -773,6 +861,19 @@ namespace MythicalWars.Engine.Battle
             }
         }
 
+        private void FreezeHero(int owner)
+        {
+            P(owner).FrozenThroughTurn = _s.Turns + (_s.Turn == owner ? 2 : 1);
+        }
+
+        private void FreezeDragonTargets(int owner)
+        {
+            var player = P(owner);
+            FreezeHero(owner);
+            foreach (var creature in player.BoardList)
+                AddTimed(creature, TimedKind.Frozen, 0, owner);
+        }
+
         private void HealAll(int owner, Func<Minion, bool> filter, int amount)
         {
             foreach (var minion in P(owner).BoardList.Where(filter).ToList())
@@ -789,7 +890,7 @@ namespace MythicalWars.Engine.Battle
             }
             foreach (var minion in player.BoardList.Where(other => other.Infected).ToList())
                 if (FindMinion(owner, minion.Uid) != null && _s.Phase == BattlePhase.Battle)
-                    DamageMinion(owner, minion.Uid, 1);
+                    DamageMinion(owner, minion.Uid, 1, visual: DamageVisual.Infection);
             foreach (var task in _s.ScheduledList.ToList())
             {
                 if (task.Owner != owner)

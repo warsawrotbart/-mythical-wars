@@ -31,6 +31,7 @@ namespace MythicalWars.Game
 
         private static Material _bronzeFrame;
         private static Material _forestFrame;
+        private static Material _sorcererFrame;
 
         public static void Use(Shader glow, Shader dissolve)
         {
@@ -43,6 +44,8 @@ namespace MythicalWars.Game
             MatteFrame.SetFloat(MatteGrayId, 1);
             _forestFrame = new Material(MatteFrame) { hideFlags = HideFlags.DontSave };
             _forestFrame.SetFloat(MatteGrayId, 2);
+            _sorcererFrame = new Material(MatteFrame) { hideFlags = HideFlags.DontSave };
+            _sorcererFrame.SetFloat(MatteGrayId, 3);
             SilverDragon = new Material(dissolve) { hideFlags = HideFlags.DontSave };
             SilverDragon.SetFloat(SilverId, 1);
             Embroidery = new Material(dissolve) { hideFlags = HideFlags.DontSave };
@@ -76,6 +79,7 @@ namespace MythicalWars.Game
             var material = cardClass switch
             {
                 CardClass.ForestKeeper => _forestFrame,
+                CardClass.Sorcerer => _sorcererFrame,
                 CardClass.Neutral => MatteFrame,
                 _ => _bronzeFrame
             };

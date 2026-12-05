@@ -117,6 +117,9 @@ namespace MythicalWars.Game
             };
             hero.Pointer.DragEnded = Drop;
             hero.PowerPointer.Hovered = over => HoverPower(owner, over);
+            if (owner == Me)
+                hero.TrapHovered = (index, over) => HoverCardMarker(hero.OwnTrapId(index), hero.TrapAt(index), over);
+                hero.RitualHovered = (index, over) => HoverCardMarker(hero.RitualId(index), hero.RitualAt(index), over);
             hero.WeaponPointer.Hovered = over => HoverFace(_engine.State.Players[owner].Weapon?.CardId, hero.Rect, over);
             if (owner != Me)
                 return;
@@ -755,6 +758,27 @@ namespace MythicalWars.Game
             Tween.Scale(_preview.Rect, 1, .14f, Ease.OutCubic);
         }
 
+        private void HoverCardMarker(string id, Vector2 anchor, bool over)
+        {
+            HidePreview();
+            if (!over || Closed || _selection != null)
+                return;
+            if (id == null || !_engine.State.Cards.TryGetValue(id, out var card))
+                return;
+            const float width = 430;
+            const float height = 190;
+            var x = Mathf.Clamp(anchor.x + 24, 16, Ui.Width - width - 16);
+            var y = Mathf.Clamp(-anchor.y - height - 18, 16, Ui.Height - height - 16);
+            _powerTooltip = Ui.Rect("Card marker tooltip", _effects.Layer, x, y, width, height);
+            Ui.Panel("Background", _powerTooltip, null, new Color(.075f, .046f, .028f, .98f), 0, 0, width, height);
+            Ui.Panel("Frame", _powerTooltip, _art["Board/frame"], Ui.Gold, 0, 0, width, height);
+            Ui.Title("Card name", _powerTooltip, CardLocalization.Title(card), 26, 28, 18, 374, 46).alignment = TMPro.TextAlignmentOptions.MidlineLeft;
+            var description = Ui.Text("Effect", _powerTooltip, CardLocalization.Effect(card), 23, 28, 70, 374, 96, Ui.Pale, TMPro.TextAlignmentOptions.TopLeft);
+            description.enableAutoSizing = true;
+            description.fontSizeMin = 18;
+            description.fontSizeMax = 23;
+        }
+
         private void HoverPower(int owner, bool over)
         {
             HidePreview();
@@ -792,6 +816,8 @@ namespace MythicalWars.Game
         {
             var tokenId = id switch
             {
+                HeroPowerId.DragonEgg => "TKN-017",
+                HeroPowerId.MeneskNightHarvest => "TKN-002",
                 HeroPowerId.WarriorRecruit => "TKN-001",
                 HeroPowerId.PakRecruit => "TKN-015",
                 HeroPowerId.PakBarricade => "TKN-016",
@@ -806,6 +832,7 @@ namespace MythicalWars.Game
                 var summon = CardLocalization.Text("Призыв", "Прызыў", "Przywołanie", "Summon");
                 var extra = id switch
                 {
+                    HeroPowerId.DragonEgg => CardLocalization.Effect(token),
                     HeroPowerId.PakBarricade or HeroPowerId.NecroIdol =>
                         CardLocalization.Text("Провокация.", "Правакацыя.", "Prowokacja.", "Taunt."),
                     HeroPowerId.NecroUndead =>
@@ -816,6 +843,7 @@ namespace MythicalWars.Game
             }
             return id switch
             {
+                HeroPowerId.MeneskMillstone => CardLocalization.Text("Наносит 1 урон выбранному вражескому существу.", "Наносіць 1 страту выбранай варожай істоце.", "Zadaje 1 obrażenie wybranemu wrogiemu stworzeniu.", "Deals 1 damage to a chosen enemy minion."),
                 HeroPowerId.WarriorTorch => CardLocalization.Text("Делает день для выбранного своего существа.", "Робіць дзень для выбранай сваёй істоты.", "Zapewnia dzień wybranemu sojusznikowi.", "Makes it day for a chosen friendly minion."),
                 HeroPowerId.ForgeWeapon => CardLocalization.Text("Твоё оружие получает +1 к атаке и прочности.", "Твая зброя атрымлівае +1 да атакі і трываласці.", "Twoja broń zyskuje +1 ataku i trwałości.", "Your weapon gains +1 Attack and Durability."),
                 HeroPowerId.ForgeArmor or HeroPowerId.WarlockArmor => CardLocalization.Text("Твой герой получает 2 брони.", "Твой герой атрымлівае 2 брані.", "Twój bohater zyskuje 2 pancerza.", "Your hero gains 2 Armor."),

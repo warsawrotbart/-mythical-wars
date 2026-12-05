@@ -19,12 +19,13 @@ namespace MythicalWars.Game
 
         private static readonly (string Text, CardClass? Class, float X, float Width)[] ClassFilters =
         {
-            ("Все классы", null, 60, 180),
-            ("Воин", CardClass.Warrior, 250, 136),
-            ("Чернокнижник", CardClass.Warlock, 396, 222),
-            ("Некромант", CardClass.Necromancer, 628, 180),
-            ("Хранитель леса", CardClass.ForestKeeper, 818, 274),
-            ("Нейтральные", CardClass.Neutral, 1102, 208)
+            ("Все классы", null, 60, 163),
+            ("Воин", CardClass.Warrior, 231, 110),
+            ("Чернокнижник", CardClass.Warlock, 349, 206),
+            ("Некромант", CardClass.Necromancer, 563, 162),
+            ("Хранитель леса", CardClass.ForestKeeper, 733, 229),
+            ("Чародей", CardClass.Sorcerer, 970, 130),
+            ("Нейтральные", CardClass.Neutral, 1108, 202)
         };
 
         private static readonly (string Text, CardType? Type, float X, float Width)[] TypeFilters =

@@ -220,6 +220,10 @@ namespace MythicalWars.Engine.Battle
                 ["turnAttackReduction"] = p.TurnAttackReduction,
                 ["nextTurnAttackReduction"] = p.NextTurnAttackReduction,
                 ["deck"] = Strings(p.DeckList),
+                ["traps"] = Strings(p.Traps),
+                ["spellHistory"] = Strings(p.SpellHistory),
+                ["lakeMist"] = p.LakeMist,
+                ["frozenThroughTurn"] = SaveJson.Value(p.FrozenThroughTurn),
                 ["hand"] = hand,
                 ["board"] = board,
                 ["weapon"] = p.Weapon == null
@@ -450,7 +454,8 @@ namespace MythicalWars.Engine.Battle
 
         private static PlayerState ReadPlayer(BattleState s, JObject item, string path)
         {
-            SaveJson.CheckFields(item, path, PlayerFields, "temporaryHeroAttack");
+            var fields = PlayerFields.Concat(new[] { "traps", "frozenThroughTurn", "spellHistory", "lakeMist" }.Where(name => item[name] != null)).ToArray();
+            SaveJson.CheckFields(item, path, fields, "temporaryHeroAttack");
             var classId = SaveJson.Id(item, path, "classId");
             if (!CardVocabulary.Classes.TryGetValue(classId, out var playerClass))
                 throw SaveJson.Error(SaveJson.Field(path, "classId"), $"unknown class \"{classId}\"");
@@ -465,6 +470,8 @@ namespace MythicalWars.Engine.Battle
                 Armor = SaveJson.Number(item, path, "armor", MinInt, MaxInt),
                 HeroPowerUsed = SaveJson.Flag(item, path, "heroPowerUsed"),
                 HeroAttacked = SaveJson.Flag(item, path, "heroAttacked"),
+                LakeMist = item["lakeMist"] != null && SaveJson.Flag(item, path, "lakeMist"),
+                FrozenThroughTurn = item["frozenThroughTurn"] == null ? null : SaveJson.NullableNumber(item, path, "frozenThroughTurn", 0, MaxInt),
                 ForestIgnoresTaunt = item["forestIgnoresTaunt"] != null && SaveJson.Flag(item, path, "forestIgnoresTaunt"),
                 HeroProtectedFromAttacks = item["heroProtectedFromAttacks"] != null && SaveJson.Flag(item, path, "heroProtectedFromAttacks"),
                 TemporaryHeroAttack = item["temporaryHeroAttack"] == null ? 0 : SaveJson.Number(item, path, "temporaryHeroAttack", 0, 1),
@@ -481,6 +488,30 @@ namespace MythicalWars.Engine.Battle
                 NextTurnAttackReduction = SaveJson.Number(item, path, "nextTurnAttackReduction", MinInt, MaxInt)
             };
 
+            if (item["spellHistory"] != null)
+            {
+                var spells = SaveJson.List(item, path, "spellHistory");
+                for (var i = 0; i < spells.Count; i++)
+                {
+                    var where = SaveJson.Index(path + ".spellHistory", i);
+                    var spellId = CardRefItem(s, spells[i], where);
+                    if (s.Card(spellId).Type != CardType.Spell)
+                        throw SaveJson.Error(where, "spell expected");
+                    player.SpellHistory.Add(spellId);
+                }
+            }
+            if (item["traps"] != null)
+            {
+                var traps = SaveJson.List(item, path, "traps", 3);
+                for (var i = 0; i < traps.Count; i++)
+                {
+                    var where = SaveJson.Index(path + ".traps", i);
+                    var trapId = CardRefItem(s, traps[i], where);
+                    if (s.Card(trapId).Form != SpellForm.Trap || player.Traps.Contains(trapId))
+                        throw SaveJson.Error(where, "invalid or duplicate trap");
+                    player.Traps.Add(trapId);
+                }
+            }
             var deck = SaveJson.List(item, path, "deck");
             for (var i = 0; i < deck.Count; i++)
                 player.DeckList.Add(CardRefItem(s, deck[i], SaveJson.Index(path + ".deck", i)));

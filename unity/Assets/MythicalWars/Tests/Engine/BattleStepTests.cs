@@ -49,6 +49,27 @@ namespace MythicalWars.Engine.Tests
             Assert.That(engine.TakeSteps(), Is.Empty);
         }
 
+        [TestCase(1, false, true)]
+        [TestCase(0, false, false)]
+        [TestCase(1, true, false)]
+        public void PoisonDestroysOnlyAfterPositiveDamageFromAnActiveSource(int attack, bool silenced, bool destroys)
+        {
+            var engine = Start(true);
+            var definition = _data.CardsById["KNZ-002"];
+            engine.State.CardTable[definition.CardId] = new CardDefinition(definition.Fields
+                .Where(field => field.Name != "keywords")
+                .Append(new CardField("keywords", "Яд", null)).ToArray());
+            engine.State.Players[0].BoardList.Add(new Minion
+                { Uid = "poison", CardId = definition.CardId, Attack = attack, Health = 2, MaxHealth = 2, Ready = true, Silenced = silenced });
+            engine.State.Players[1].BoardList.Add(new Minion
+                { Uid = "target", CardId = "KNZ-004", Health = 6, MaxHealth = 6 });
+
+            Assert.That(engine.Snapshot().Sides[0].Board.Single().Poison, Is.EqualTo(!silenced));
+            Assert.That(engine.Attack(0, "poison", Target.Minion(1, "target")).Ok, Is.EqualTo(attack > 0));
+            Assert.That(engine.State.Players[1].BoardList.Count, Is.EqualTo(destroys ? 0 : 1));
+            Assert.That(engine.TakeSteps().Any(step => step.DamageVisual == DamageVisual.Poison), Is.EqualTo(destroys));
+        }
+
         [Test]
         public void SnapshotShowsOnlyActiveDeathrattleAndLifesteal()
         {
@@ -278,6 +299,84 @@ namespace MythicalWars.Engine.Tests
             torch.Silenced = false;
             row.Remove(torch);
             Assert.That(engine.EffectiveAttack(left), Is.EqualTo(2));
+        }
+
+        [TestCase("ARC-021")]
+        [TestCase("ARC-022")]
+        public void DragonTrapsAreHiddenUntilAnAttackOnTheHero(string id)
+        {
+            var deck = _data.Decks.Single(entry => entry.DeckId == "D_DRAGON");
+            var engine = BattleEngine.Create(_data, deck, deck, Options(1));
+            engine.ConfirmMulligan();
+            engine.RecordsSteps = true;
+            var caster = engine.State.Players[0];
+            caster.Mana = 10;
+            caster.HandList.Add(new HandCard("test-trap", id));
+
+            Assert.That(engine.PlayCard(0, "test-trap").Ok, Is.True);
+            Assert.That(engine.TakeSteps().Any(step => step.CardId == id), Is.False);
+            Assert.That(engine.Snapshot().Sides[0].TrapCount, Is.EqualTo(1));
+            engine.EndTurn(0);
+            engine.State.Players[1].BoardList.Add(new Minion
+                { Uid = "test-attacker", CardId = "ARC-011", Attack = 2, Health = 3, MaxHealth = 3, Ready = true });
+
+            Assert.That(engine.Attack(1, "test-attacker", Target.Hero(0)).Ok, Is.True);
+            Assert.That(engine.Snapshot().Sides[0].TrapCount, Is.Zero);
+            Assert.That(caster.Health, Is.EqualTo(30));
+            if (id == "ARC-021")
+                Assert.That(caster.Armor, Is.EqualTo(6));
+            else
+                Assert.That(caster.BoardList.Single().CardId, Is.EqualTo("TKN-020"));
+        }
+
+        [Test]
+        public void OpponentSpellPowerIsRevealedOnlyWhenTheSpellIsPlayed()
+        {
+            var engine = Start(true);
+            engine.EndTurn(0);
+            engine.TakeSteps();
+            var enemy = engine.State.Players[1];
+            enemy.Mana = 10;
+            engine.State.CardTable["ARC-001"] = _data.CardsById["ARC-001"];
+            enemy.HandList.Add(new HandCard("test-water-jet", "ARC-001"));
+            enemy.BoardList.Add(new Minion { Uid = "test-cat", CardId = "NEU-022", Health = 2, MaxHealth = 2 });
+            var target = new Minion { Uid = "test-victim", CardId = "KNZ-002", Health = 6, MaxHealth = 6 };
+            engine.State.Players[0].BoardList.Add(target);
+
+            Assert.That(engine.Snapshot().Sides[1].Hand, Is.Empty);
+            Assert.That(engine.PlayCard(1, "test-water-jet", Target.Minion(0, target.Uid)).Ok, Is.True);
+
+            var steps = engine.TakeSteps();
+            Assert.That(steps.Single(step => step.Kind == BattleStepKind.CardPlayed).PlayedCard.SpellDamageBonus, Is.EqualTo(2));
+            Assert.That(steps.Single(step => step.Kind == BattleStepKind.Damage).Amount, Is.EqualTo(4));
+            Assert.That(target.Health, Is.EqualTo(2));
+            Assert.That(steps.All(step => step.After.Sides[1].Hand.Count == 0), Is.True);
+        }
+
+        [Test]
+        public void GreatVigilIsPublicAndBuffsTheBoardOnTheNextOwnTurn()
+        {
+            var engine = Start(true);
+            var player = engine.State.Players[0];
+            player.Mana = 2;
+            player.Corpses = 7;
+            engine.State.CardTable["NCR-028"] = _data.CardsById["NCR-028"];
+            player.HandList.Add(new HandCard("vigil", "NCR-028"));
+            var ally = new Minion { Uid = "ally", CardId = "KNZ-002", Attack = 1, Health = 2, MaxHealth = 2 };
+            player.BoardList.Add(ally);
+
+            Assert.That(engine.PlayCard(0, "vigil").Ok, Is.True);
+            Assert.That(player.Mana, Is.Zero);
+            Assert.That(player.Corpses, Is.EqualTo(7));
+            Assert.That(engine.Snapshot().Sides[0].PublicRituals, Is.EqualTo(new[] { "NCR-028" }));
+            engine.EndTurn(0);
+            Assert.That(ally.Health, Is.EqualTo(2));
+            var laterAlly = new Minion { Uid = "later", CardId = "KNZ-002", Attack = 1, Health = 2, MaxHealth = 2 };
+            player.BoardList.Add(laterAlly);
+            engine.EndTurn(1);
+            Assert.That(ally.Health, Is.EqualTo(4));
+            Assert.That(laterAlly.Health, Is.EqualTo(4));
+            Assert.That(engine.Snapshot().Sides[0].PublicRituals, Is.Empty);
         }
 
         private BattleEngine Start(bool recordsSteps)

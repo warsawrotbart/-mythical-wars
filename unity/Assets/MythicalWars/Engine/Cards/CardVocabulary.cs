@@ -17,7 +17,8 @@ namespace MythicalWars.Engine.Cards
         Warlock,
         Necromancer,
         Neutral,
-        ForestKeeper
+        ForestKeeper,
+        Sorcerer
     }
 
     public enum CardRarity
@@ -99,7 +100,9 @@ namespace MythicalWars.Engine.Cards
     public enum SpellForm
     {
         None,
-        Ritual
+        Ritual,
+        Summon,
+        Trap
     }
 
     // The only place where source strings of the card library turn into values of the engine.
@@ -115,7 +118,8 @@ namespace MythicalWars.Engine.Cards
             ("Чернокнижник", CardClass.Warlock),
             ("Некромант", CardClass.Necromancer),
             ("Нейтральная", CardClass.Neutral),
-            ("Хранитель леса", CardClass.ForestKeeper));
+            ("Хранитель леса", CardClass.ForestKeeper),
+            ("Чародей", CardClass.Sorcerer));
 
         internal static readonly IReadOnlyDictionary<string, CardRarity> Rarities = Table(
             ("common", CardRarity.Common),
@@ -183,7 +187,9 @@ namespace MythicalWars.Engine.Cards
 
         internal static readonly IReadOnlyDictionary<string, SpellForm> Forms = Table(
             ("", SpellForm.None),
-            ("Ритуал", SpellForm.Ritual));
+            ("Ритуал", SpellForm.Ritual),
+            ("Призыв", SpellForm.Summon),
+            ("Ловушка", SpellForm.Trap));
 
         private static IReadOnlyDictionary<string, T> Table<T>(params (string Source, T Target)[] entries)
         {

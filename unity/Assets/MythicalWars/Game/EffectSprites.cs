@@ -12,6 +12,7 @@ namespace MythicalWars.Game
         private static Sprite _shade;
         private static Sprite _disc;
         private static Sprite _rim;
+        private static Sprite _portraitRim;
         private static Sprite _star;
         private static Sprite _streak;
         private static Sprite _smoke;
@@ -36,6 +37,14 @@ namespace MythicalWars.Game
         // The border of the plate, lit from above.
         public static Sprite Rim => _rim != null ? _rim : _rim = Draw(128, 128, point =>
             Mathf.Clamp01((.105f - Mathf.Abs(point.magnitude - .88f)) * 40) * Mathf.Lerp(.55f, 1, point.y * .5f + .5f));
+
+        public static Sprite PortraitRim => _portraitRim != null ? _portraitRim : _portraitRim = Draw(256, 256, point =>
+        {
+            var radius = point.magnitude;
+            var edge = Mathf.Clamp01((.032f - Mathf.Abs(radius - .955f)) * 150);
+            var light = Mathf.Lerp(.55f, 1, point.y * .5f + .5f);
+            return edge * light;
+        });
 
         // A glint with four rays.
         public static Sprite Star => _star != null ? _star : _star = Draw(256, 256, point =>

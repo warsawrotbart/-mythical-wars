@@ -15,6 +15,7 @@ namespace MythicalWars.Game
 
         private static SoundBank _bank;
         private static GameObject _root;
+        private static AudioSource _music;
         private static SoundThrottle _throttle = new SoundThrottle();
         private static readonly AudioSource[][] Sources = new AudioSource[2][];
         private static readonly VoiceState[][] Voices = new VoiceState[2][];
@@ -35,8 +36,31 @@ namespace MythicalWars.Game
             LastVariant.Clear();
             _root = new GameObject("Sound");
             _root.transform.SetParent(host, false);
+            _music = _root.AddComponent<AudioSource>();
+            _music.playOnAwake = false;
+            _music.loop = true;
+            _music.ignoreListenerPause = true;
             Sources[(int)SoundChannel.Ui] = CreateVoices(SoundChannel.Ui, UiVoices);
             Sources[(int)SoundChannel.Battle] = CreateVoices(SoundChannel.Battle, BattleVoices);
+        }
+
+        public static void PlayMusic(bool battle, bool restart = false)
+        {
+            var track = Resources.Load<AudioClip>(battle ? "music_battle" : "music_menu");
+            if (_music == null || (!restart && _music.clip == track && _music.isPlaying))
+                return;
+            _music.Stop();
+            _music.clip = track;
+            if (track != null)
+                _music.Play();
+        }
+
+        public static void SetMusic(bool enabled, int volume)
+        {
+            if (_music == null)
+                return;
+            _music.mute = !enabled;
+            _music.volume = volume / 100f;
         }
 
         public static bool Play(Sfx sfx)

@@ -28,10 +28,10 @@ namespace MythicalWars.Game
             var camera = stage.GetComponentInParent<Canvas>().worldCamera;
 
             Backdrop.Create(stage, art);
-            Ui.Panel("Shade", stage, null, new Color(0, 0, 0, .48f), 120, 194, 1440, 673);
+            Ui.Panel("Shade", stage, null, new Color(0, 0, 0, .48f), 58, 174, 1018, 555);
             Ui.Title("Title", stage, CardLocalization.Text("Выбор колоды", "Выбар калоды", "Wybór talii", "Choose a deck"),
-                82, 150, 62, 1200, 120).alignment = TextAlignmentOptions.Left;
-            Ui.Line(stage, 40, 188, 1520);
+                72, 90, 62, 970, 104).alignment = TextAlignmentOptions.Left;
+            Ui.Line(stage, 65, 171, 1000);
             var sideLabels = new[]
             {
                 CardLocalization.Text("Ты", "Ты", "Ty", "You"),
@@ -40,37 +40,37 @@ namespace MythicalWars.Game
             for (var index = 0; index < slots.Length; index++)
             {
                 var side = index;
-                var x = 150 + side * 790;
-                Ui.Title(sideLabels[side], stage, sideLabels[side], 38, x, 207, 590, 52);
-                var slot = Ui.Button("Side " + side, stage, art["Board/panel"], Ui.Dark, "", 26, x, 260, 590, 117, () =>
+                var x = 90 + side * 498;
+                Ui.Title(sideLabels[side], stage, sideLabels[side], 32, x, 183, 406, 40);
+                var slot = Ui.Button("Side " + side, stage, art["Board/panel"], Ui.Dark, "", 26, x, 225, 406, 92, () =>
                 {
                     active = side;
                     Refresh();
                 });
                 slots[side] = (RectTransform)slot.transform;
-                slotFaces[side] = Ui.Rect("Selected deck", slot.transform, 0, 0, 590, 117);
+                slotFaces[side] = Ui.Rect("Selected deck", slot.transform, 0, 0, 406, 92);
             }
-            Ui.Title("Versus", stage, "VS", 42, 761, 270, 158, 95);
+            Ui.Title("Versus", stage, "VS", 33, 508, 233, 68, 70);
 
             Ui.Title("Available", stage, CardLocalization.Text("Доступные колоды", "Даступныя калоды", "Dostępne talie", "Available decks"),
-                38, 150, 408, 1380, 52).alignment = TextAlignmentOptions.Left;
+                33, 90, 335, 904, 44).alignment = TextAlignmentOptions.Left;
             Ui.Text("Instructions", stage,
                 CardLocalization.Text("Перетащи колоду наверх или выбери сторону и нажми на колоду.",
                     "Перацягні калоду ўверх або выберы бок і націсні на калоду.",
                     "Przeciągnij talię do góry lub wybierz stronę i kliknij talię.",
                     "Drag a deck up, or select a side and click a deck."),
-                23, 150, 463, 1380, 38, Ui.Pale, TextAlignmentOptions.Left);
+                20, 90, 378, 904, 32, Ui.Pale, TextAlignmentOptions.Left);
 
-            var tileHeight = decks.Count > 9 ? 82 : 96;
-            var rowStep = decks.Count > 9 ? 92 : 110;
+            var tileHeight = 68;
+            var rowStep = 76;
             for (var index = 0; index < decks.Count; index++)
             {
                 var deck = decks[index];
                 var allowed = valid.Contains(deck);
                 var tile = Ui.Button(deck.DeckId, stage, art["Board/panel"], Ui.Dark, "", 26,
-                    150 + index % 3 * 466, 520 + index / 3 * rowStep, 448, tileHeight, () => { });
+                    90 + index % 3 * 308, 417 + index / 3 * rowStep, 292, tileHeight, () => { });
                 tiles.Add(tile.GetComponent<Image>());
-                DrawDeck(tile.transform, art, deck, 448, tileHeight);
+                DrawDeck(tile.transform, art, deck, 292, tileHeight);
                 tile.interactable = allowed;
                 if (!allowed)
                     tile.gameObject.AddComponent<CanvasGroup>().alpha = .45f;
@@ -101,11 +101,11 @@ namespace MythicalWars.Game
             }
 
             var start = Ui.Button("Start", stage, art["Board/panel"], Ui.Chosen,
-                CardLocalization.Text("В бой", "У бой", "Do walki", "To battle"), 45, 940, 900, 590, 96,
+                CardLocalization.Text("В бой", "У бой", "Do walki", "To battle"), 36, 764, 737, 234, 72,
                 () => onStart(Find(valid, _deckId), Find(valid, _enemyDeckId)));
             start.interactable = valid.Count > 0;
             Ui.Button("Back", stage, art["Board/panel"], Ui.Dark,
-                CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 38, 150, 900, 300, 96, onBack);
+                CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 36, 90, 737, 234, 72, onBack);
             Refresh();
 
             void Assign(DeckDefinition deck, int side)
@@ -128,7 +128,7 @@ namespace MythicalWars.Game
                     var deck = Find(valid, side == 0 ? _deckId : _enemyDeckId);
                     Ui.Clear(slotFaces[side]);
                     if (deck != null)
-                        DrawDeck(slotFaces[side], art, deck, 590, 117);
+                        DrawDeck(slotFaces[side], art, deck, 406, 92);
                 }
                 var selected = active == 0 ? _deckId : _enemyDeckId;
                 for (var index = 0; index < tiles.Count; index++)
@@ -217,6 +217,12 @@ namespace MythicalWars.Game
                 "D_PEASANTS" => (art.Find("HeroPortraits/H-03"),
                     CardLocalization.Text("Иван-Простачок", "Іван-Прастачок", "Iwan-Prostaczek", "Ivan-Prastachok"),
                     CardLocalization.Text("Крестьяне", "Сяляне", "Chłopi", "Peasants")),
+                "D_DRAGON" => (art.Find("HeroPortraits/HERO-DRAGON"),
+                    CardLocalization.Text("Озёрный дракон", "Азёрны Цмок", "Smok Jeziorny", "Lake Dragon"),
+                    CardLocalization.Text("Лепельский дракон", "Лепельскі цмок", "Smok Lepelski", "Lepel Dragon")),
+                "D_MILL" => (art.Find("HeroPortraits/H-04"),
+                    CardLocalization.Text("Менеск", "Менеск", "Menesk", "Menesk"),
+                    CardLocalization.Text("Мельница", "Млын", "Młyn", "Mill")),
                 "D_VARGIN" => (art.Find("HeroPortraits/Vargin"),
                     CardLocalization.Text("Варгин", "Варгін", "Wargin", "Vargin"),
                     CardLocalization.Text("Варгин", "Варгін", "Wargin", "Vargin")),

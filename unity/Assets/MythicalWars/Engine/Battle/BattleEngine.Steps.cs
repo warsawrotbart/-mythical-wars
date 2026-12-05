@@ -26,7 +26,8 @@ namespace MythicalWars.Engine.Battle
         }
 
         private void Record(BattleStepKind kind, int owner, string uid = null, string cardId = null, Target target = null, int amount = 0,
-            string source = null, IReadOnlyList<Target> dead = null)
+            string source = null, IReadOnlyList<Target> dead = null, DamageVisual damageVisual = DamageVisual.Default,
+            CardSnapshot playedCard = null)
         {
             if (!RecordsSteps)
                 return;
@@ -38,6 +39,8 @@ namespace MythicalWars.Engine.Battle
                 CardId = cardId,
                 Target = target,
                 Amount = amount,
+                DamageVisual = damageVisual,
+                PlayedCard = playedCard,
                 Source = source,
                 Together = _together && _batchStarted,
                 Dead = dead ?? Array.Empty<Target>(),
@@ -76,6 +79,7 @@ namespace MythicalWars.Engine.Battle
             return new BattleSnapshot
             {
                 Time = _s.Time,
+                LakeMist = P(0).LakeMist || P(1).LakeMist,
                 Turn = _s.Turn,
                 Phase = _s.Phase,
                 Sides = new[] { SnapshotSide(0), SnapshotSide(1) },
@@ -95,12 +99,19 @@ namespace MythicalWars.Engine.Battle
                 Mana = player.Mana,
                 MaxMana = player.MaxMana,
                 Deck = player.DeckList.Count,
+                TrapCount = player.Traps.Count,
+                PublicRituals = _s.RitualList.Where(ritual => ritual.Owner == owner && !ritual.Done).Select(ritual => ritual.CardId)
+                    .Concat(_s.ScheduledList.Where(task => task.Owner == owner && task.IsRitual && !task.Done && task.RemainingStarts > 0)
+                        .Select(task => task.CardId)).ToArray(),
+                OwnTraps = owner == 0 ? player.Traps.ToArray() : Array.Empty<string>(),
                 HandCount = player.HandList.Count,
                 Graveyard = player.GraveyardList.Count,
                 Corpses = player.Corpses,
                 HeroName = player.HeroName,
                 PowerId = power.Id,
                 PowerCost = power.Cost,
+                HeroFrozen = player.FrozenThroughTurn.HasValue,
+                HeroProtectedFromAttacks = player.HeroProtectedFromAttacks,
                 PowerUsed = power.Used,
                 HeroAttacked = player.HeroAttacked,
                 TemporaryHeroAttack = player.TemporaryHeroAttack,
@@ -113,7 +124,12 @@ namespace MythicalWars.Engine.Battle
         }
 
         private int SpellPower(int owner) =>
-            2 * P(owner).BoardList.Count(ally => ally.CardId == "NEU-022" && !ally.Silenced && ally.Health > 0);
+            P(owner).BoardList.Where(ally => !ally.Silenced && ally.Health > 0).Sum(ally => ally.CardId switch
+            {
+                "NEU-022" => 2,
+                "ARC-012" or "ARC-013" => 1,
+                _ => 0
+            });
 
         private CardSnapshot SnapshotCard(int owner, HandCard card)
         {
@@ -123,9 +139,10 @@ namespace MythicalWars.Engine.Battle
                 CardId = card.CardId,
                 Cost = CurrentCost(owner, card),
                 BaseCost = _s.Card(card.CardId)?.CostValue ?? 0,
-                Burns = card.BurnTurnsLeft != null,
+                BurnTurnsLeft = card.BurnTurnsLeft,
                 SpellDamageBonus = card.CardId is "NEU-023" or "CHR-038" or "KNZ-014" or "KNZ-038" or "CHR-001" or
-                    "CHR-010" or "NCR-019" or "NCR-020" or "NCR-022" ? SpellPower(owner) : 0
+                    "CHR-010" or "NCR-019" or "NCR-020" or "NCR-022" or
+                    "ARC-001" or "ARC-002" or "ARC-003" or "ARC-004" or "ARC-005" or "ARC-006" ? SpellPower(owner) : 0
             };
         }
 
@@ -147,6 +164,8 @@ namespace MythicalWars.Engine.Battle
                 Stealth = minion.Stealth,
                 Frozen = minion.Has(TimedKind.Frozen),
                 Infected = minion.Infected,
+                Poison = HasPoison(minion),
+                Cursed = minion.Cursed,
                 Reborn = minion.Reborn,
                 Deathrattle = HasDeathrattle(minion),
                 Lifesteal = HasLifesteal(minion)

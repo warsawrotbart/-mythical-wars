@@ -46,7 +46,21 @@ namespace MythicalWars.Game
             _mist = Ui.Image("Lake mist", stage, art["Board/water_mist_active"], 350, 265, 1220, 545);
             _mist.color = new Color(1, 1, 1, .32f);
             _mist.enabled = false;
-            Ui.Image("Divider", stage, art["Board/divider"], 350, 492, 1220, 42);
+            var divider = art["Board/divider"].texture;
+            void DividerPart(string name, float x, float y, float width, float height, Rect crop)
+            {
+                var part = Ui.Rect(name, stage, x, y, width, height).gameObject.AddComponent<RawImage>();
+                part.texture = divider;
+                part.uvRect = crop;
+                part.raycastTarget = false;
+            }
+            // Sample the central medallion separately so thinning the rails cannot squash it.
+            var halfCut = 46f / divider.width;
+            var centerHeight = 92f / divider.height;
+            DividerPart("Divider left", 350, 492, 596, 42, new Rect(0, 0, .5f - halfCut, 1));
+            DividerPart("Divider right", 974, 492, 596, 42, new Rect(.5f + halfCut, 0, .5f - halfCut, 1));
+            DividerPart("Divider medallion", 946, 499, 28, 28,
+                new Rect(.5f - halfCut, .5f - centerHeight / 2, 2 * halfCut, centerHeight));
             for (var owner = 0; owner < 2; owner++)
                 CreateSide(stage, owner);
 
@@ -68,7 +82,7 @@ namespace MythicalWars.Game
             {
                 var angle = (n + 6) * Mathf.PI / 6;
                 _marks[n] = Ui.Image("Hour " + n, clock, null,
-                    154 + 141 * Mathf.Sin(angle), 154 - 141 * Mathf.Cos(angle), 28, 28);
+                    154 + 146 * Mathf.Sin(angle), 154 - 146 * Mathf.Cos(angle), 28, 28);
             }
             _pointer = Ui.Image("Pointer", clock, art["Board/time_hand"], 0, 0, 22, 145).rectTransform;
             _pointer.pivot = new Vector2(.5068f, .0725f);

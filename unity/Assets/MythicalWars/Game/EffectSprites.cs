@@ -38,10 +38,14 @@ namespace MythicalWars.Game
         public static Sprite Rim => _rim != null ? _rim : _rim = Draw(128, 128, point =>
             Mathf.Clamp01((.105f - Mathf.Abs(point.magnitude - .88f)) * 40) * Mathf.Lerp(.55f, 1, point.y * .5f + .5f));
 
+        private static Material _paleStatusIcon;
+        public static Material PaleStatusIcon => _paleStatusIcon != null ? _paleStatusIcon
+            : _paleStatusIcon = new Material(Resources.Load<Shader>("PaleStatusIcon"));
+
         public static Sprite PortraitRim => _portraitRim != null ? _portraitRim : _portraitRim = Draw(256, 256, point =>
         {
             var radius = point.magnitude;
-            var edge = Mathf.Clamp01((.032f - Mathf.Abs(radius - .955f)) * 150);
+            var edge = Mathf.Clamp01((.010f - Mathf.Abs(radius - .955f)) * 240);
             var light = Mathf.Lerp(.55f, 1, point.y * .5f + .5f);
             return edge * light;
         });

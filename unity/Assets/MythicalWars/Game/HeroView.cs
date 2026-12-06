@@ -80,7 +80,7 @@ namespace MythicalWars.Game
             _armorValue = Ui.Number("ArmorValue", armor, "", 40, -10, 11, 90, 60);
             var attack = Ui.Rect("Hero attack", rect, 180, 39, 62, 60);
             _attackBadge = attack.gameObject;
-            Ui.Image("Icon", attack, _art["Board/attack"], 0, 0, 62, 60);
+            Ui.Image("Icon", attack, _art["Board/attack"], -4, -4, 70, 68);
             _attackValue = Ui.Number("Attack value", attack, "", 34, -9, 6, 80, 50);
             _attackBadge.SetActive(false);
             _attackProtection = Ui.Image("Protected from attacks", rect, _art["Board/armor"], 313, 47, 42, 48);
@@ -122,7 +122,7 @@ namespace MythicalWars.Game
             _weaponArt = Ui.Rect("Art", mask, 16, 19, 93, 93).gameObject.AddComponent<RawImage>();
             _weaponArt.raycastTarget = false;
             Ui.Image("Frame", group, _art["Board/hud_weapon_frame"], 0, 0, 125, 130);
-            Ui.Image("Attack", group, _art["Board/attack"], -16, 80, 62, 60);
+            Ui.Image("Attack", group, _art["Board/attack"], -20, 76, 70, 68);
             _weaponAttack = Ui.Number("AttackValue", group, "", 34, -25, 86, 80, 50);
             Ui.Image("Durability", group, _art["Board/durability"], 84, 78, 50, 64);
             _weaponDurability = Ui.Number("DurabilityValue", group, "", 34, 69, 86, 80, 50);

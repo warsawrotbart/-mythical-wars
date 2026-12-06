@@ -73,8 +73,8 @@ namespace MythicalWars.Game
                 _icons[index] = Layer(null, 82, 0, BannerIconSize, BannerIconSize);
                 _icons[index].material = Fx.Embroidery;
             }
-            _attackBadge = Layer("attack", 23, 1272, 254, 258);
-            _healthBadge = Layer("health", 760, 1301, 218, 211);
+            _attackBadge = Layer("attack", -16, 1253, 281, 286);
+            _healthBadge = Layer("health", 790, 1301, 218, 211);
             _healthBadge.preserveAspect = true;
 
             _title = Ui.CardTitle(_root, _scale);
@@ -94,8 +94,8 @@ namespace MythicalWars.Game
             _effect.lineSpacingAdjustment = -14;
             _cost = Number("Cost", 77, 87, 104, 108, 110);
             const float combatNumberY = 1350;
-            _attack = Number("Attack", 89, combatNumberY, 120, 114, 113);
-            _health = Number("Health", 809, combatNumberY, 120, 114, 113);
+            _attack = Number("Attack", 62, combatNumberY, 120, 114, 116);
+            _health = Number("Health", 839, combatNumberY, 120, 114, 113);
             var statScale = Vector3.one * 1.08f;
             _cost.rectTransform.localScale = _mana.rectTransform.localScale = statScale;
             _attack.rectTransform.localScale = _attackBadge.rectTransform.localScale = statScale;

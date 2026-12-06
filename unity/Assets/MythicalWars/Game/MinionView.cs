@@ -12,10 +12,10 @@ namespace MythicalWars.Game
         public const float Width = 138;
         public const float Height = 207;
 
-        private const float EffectSize = 20;
-        private const float LargeEffectSize = 28;
+        private const float EffectSize = 24;
+        private const float LargeEffectSize = 31;
         private const float EffectGap = 2;
-        private const float EffectTop = 172;
+        private const float EffectTop = 151;
 
         private Glow _glow;
         private Glow _frozenGlow;
@@ -71,7 +71,7 @@ namespace MythicalWars.Game
             aperture.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             // Enlarge pre-rendered portraits under the aperture to hide their baked-in rim.
             var opening = aperture.rectTransform.sizeDelta;
-            var size = opening + Vector2.one * 16;
+            var size = opening + Vector2.one * 32;
             if (illustration != null)
             {
                 var source = illustration.rect.size;
@@ -88,7 +88,7 @@ namespace MythicalWars.Game
                 view._portrait.color = Color.clear;
             view._stealthMask = Ui.Image("Stealth mask", aperture.transform, art["Board/effect_stealth_mask"], -3, -3, 142, 168);
             view._stealthMask.color = new Color(1, 1, 1, .58f);
-            var frame = Ui.Image("Portrait frame", view.Body, EffectSprites.PortraitRim, -3, 5, 144, 172);
+            var frame = Ui.Image("Portrait frame", view.Body, EffectSprites.PortraitRim, -1, 7, 140, 168);
             frame.color = new Color(.86f, .68f, .31f);
             view._frozenGlow = MythicalWars.Game.Glow.Around("Frozen aura", frame.rectTransform, art["Board/water_freeze_card_active"]);
             view._rebornAura = Ui.Image("Reborn aura", view.Body, art["Board/effect_reborn"], -16, -12, 170, 207);
@@ -100,11 +100,14 @@ namespace MythicalWars.Game
             var marks = Ui.Rect("Marks", view.Body, 0, 0, Width, Height);
             view._marks = marks.gameObject.AddComponent<CanvasGroup>();
             view._time = Ui.Image("Time", marks, null, -8, -2, 42, 42);
-            view._attack = Badge(marks, art["Board/attack"], 32, 149);
-            view._health = Badge(marks, art["Board/health"], 106, 149);
+            view._attack = Badge(marks, art["Board/attack"], 24, 149, 49, 47);
+            view._health = Badge(marks, art["Board/health"], 114, 149);
             view._deathrattle = EffectIcon(marks, "Deathrattle", art["Board/effect_deathrattle"]);
             view._lifesteal = EffectIcon(marks, "Lifesteal", art["Board/effect_lifesteal"], LargeEffectSize);
             view._endOfTurn = EffectIcon(marks, "End of turn", art["Board/effect_end_turn"], LargeEffectSize);
+            view._deathrattle.material = EffectSprites.PaleStatusIcon;
+            view._endOfTurn.material = EffectSprites.PaleStatusIcon;
+            view._endOfTurn.color = new Color(.86f, .93f, 1f);
             view._poison = EffectIcon(marks, "Poison", art["Board/effect_poison"]);
             view._infection = EffectIcon(marks, "Infection", EffectSprites.Rune);
             view._infection.color = new Color(.89f, .67f, .26f);
@@ -251,24 +254,28 @@ namespace MythicalWars.Game
             var curse = minion.CurseSource || minion.Cursed;
             var small = (minion.Deathrattle ? 1 : 0) + (minion.Infected ? 1 : 0) + (curse ? 1 : 0) + (minion.Poison ? 1 : 0);
             var large = (minion.Lifesteal ? 1 : 0) + (minion.EndOfTurn ? 1 : 0);
-            var gap = small + large == 6 ? 0 : EffectGap;
-            var left = (Width - small * EffectSize - large * LargeEffectSize - Mathf.Max(0, small + large - 1) * gap) / 2;
-            PlaceEffect(_deathrattle, minion.Deathrattle, gap, ref left);
-            PlaceEffect(_lifesteal, minion.Lifesteal, gap, ref left);
-            PlaceEffect(_endOfTurn, minion.EndOfTurn, gap, ref left);
-            PlaceEffect(_poison, minion.Poison, gap, ref left);
-            PlaceEffect(_infection, minion.Infected, gap, ref left);
-            PlaceEffect(_curse, curse, gap, ref left);
+            var gap = small + large >= 5 ? 0 : EffectGap;
+            var rowWidth = small * EffectSize + large * LargeEffectSize + Mathf.Max(0, small + large - 1) * gap;
+            var scale = rowWidth > 62 ? 62 / rowWidth : 1;
+            var left = (Width - rowWidth * scale) / 2;
+            PlaceEffect(_deathrattle, minion.Deathrattle, gap, scale, ref left);
+            PlaceEffect(_lifesteal, minion.Lifesteal, gap, scale, ref left);
+            PlaceEffect(_endOfTurn, minion.EndOfTurn, gap, scale, ref left);
+            PlaceEffect(_poison, minion.Poison, gap, scale, ref left);
+            PlaceEffect(_infection, minion.Infected, gap, scale, ref left);
+            PlaceEffect(_curse, curse, gap, scale, ref left);
         }
 
-        private static void PlaceEffect(Image icon, bool active, float gap, ref float left)
+        private static void PlaceEffect(Image icon, bool active, float gap, float scale, ref float left)
         {
             icon.enabled = active;
             if (!active)
                 return;
-            var size = icon.rectTransform.sizeDelta.x;
-            Ui.Place(icon.rectTransform, left, EffectTop + (LargeEffectSize - size) / 2);
-            left += size + gap;
+            var fullSize = icon.rectTransform.sizeDelta.x;
+            var size = fullSize * scale;
+            icon.rectTransform.localScale = Vector3.one * scale;
+            Ui.Place(icon.rectTransform, left + (size - fullSize) / 2, EffectTop + (LargeEffectSize - fullSize) / 2);
+            left += size + gap * scale;
         }
 
         private static Image EffectIcon(Transform parent, string name, Sprite sprite, float size = EffectSize)
@@ -280,9 +287,9 @@ namespace MythicalWars.Game
         }
 
         // Draw the current value directly over its icon.
-        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY)
+        private static TextMeshProUGUI Badge(Transform parent, Sprite sprite, float centerX, float centerY, float width = 42, float height = 40)
         {
-            Ui.Image("Badge", parent, sprite, centerX - 21, centerY - 20, 42, 40);
+            Ui.Image("Badge", parent, sprite, centerX - width / 2, centerY - height / 2, width, height);
             return Ui.Number("Value", parent, "", 24, centerX - 26, centerY - 17, 52, 36);
         }
     }

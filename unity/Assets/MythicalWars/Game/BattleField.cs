@@ -46,11 +46,14 @@ namespace MythicalWars.Game
             _mist = Ui.Image("Lake mist", stage, art["Board/water_mist_active"], 350, 265, 1220, 545);
             _mist.color = new Color(1, 1, 1, .32f);
             _mist.enabled = false;
-            Ui.Image("Divider", stage, art["Board/divider"], 350, 462, 1220, 102);
+            Ui.Image("Divider", stage, art["Board/divider"], 350, 492, 1220, 42);
             for (var owner = 0; owner < 2; owner++)
                 CreateSide(stage, owner);
 
-            var clock = Ui.Rect("Clock", stage, 8, 347, 336, 336);
+            const float turnControlSize = 288;
+            const float clockDesignSize = 336;
+            var clock = Ui.Rect("Clock", stage, 8, 347, clockDesignSize, clockDesignSize);
+            clock.localScale = Vector3.one * (turnControlSize / clockDesignSize);
             var window = Ui.Image("Clock window", clock, art["Board/time_mask_window"], 0, 0, 336, 336);
             window.gameObject.AddComponent<Mask>().showMaskGraphic = false;
             _oldDial = Ui.Image("Previous landscape", window.transform, null, 34, 34, 268, 268);
@@ -73,7 +76,7 @@ namespace MythicalWars.Game
             _clock = Ui.Text("ClockText", clock, "", 24, 0, 338, 336, 42, Ui.Gold);
 
             _endTurnGlow = Glow.Create("EndTurnGlow", stage, EffectSprites.Dot, 1504, 275, 480, 480);
-            var endTurn = Ui.Image("EndTurn", stage, art["Board/end_turn"], 1600, 371, 288, 288, true);
+            var endTurn = Ui.Image("EndTurn", stage, art["Board/end_turn"], 1600, 371, turnControlSize, turnControlSize, true);
             _endTurn = endTurn.gameObject.AddComponent<Button>();
             _endTurn.navigation = new Navigation { mode = Navigation.Mode.None };
             _endTurn.transition = Selectable.Transition.SpriteSwap;

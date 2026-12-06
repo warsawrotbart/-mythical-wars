@@ -137,14 +137,15 @@ namespace MythicalWars.Engine.Battle
             if (!power.Ok)
                 return null;
             var targetOwner = power.Id == HeroPowerId.MeneskMillstone ? Other(owner) : owner;
-            var candidate = power.Targeted && power.Id != HeroPowerId.WarlockDrain
+            var strikes = power.Id is HeroPowerId.WarlockStrike or HeroPowerId.WarlockDrain;
+            var candidate = power.Targeted && !strikes
                 ? P(targetOwner).BoardList
                     .Where(minion => IsHeroPowerTarget(owner, Target.Minion(targetOwner, minion.Uid)))
                     .OrderBy(minion => minion.Stealth)
                     .ThenByDescending(EffectiveAttack)
                     .FirstOrDefault()
                 : null;
-            var target = power.Id == HeroPowerId.WarlockDrain ? Target.Hero(Other(owner))
+            var target = strikes ? Target.Hero(Other(owner))
                 : candidate != null ? Target.Minion(targetOwner, candidate.Uid)
                 : null;
             return UseHeroPower(owner, target).Ok ? new BotAction(BotActionKind.HeroPower, null, null, target) : null;

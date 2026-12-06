@@ -164,6 +164,9 @@ namespace MythicalWars.Engine.Battle
                 Stealth = minion.Stealth,
                 Frozen = minion.Has(TimedKind.Frozen),
                 Infected = minion.Infected,
+                EndOfTurn = !minion.Silenced && minion.CardId is "ARC-017" or "CHR-045" or "KNZ-023"
+                    or "NEU-006" or "NEU-031" or "NEU-037" or "NEU-040" or "NEU-041" or "CHR-035",
+                CurseSource = !minion.Silenced && minion.CardId is "CHR-027" or "CHR-028",
                 Poison = HasPoison(minion),
                 Cursed = minion.Cursed,
                 Reborn = minion.Reborn,

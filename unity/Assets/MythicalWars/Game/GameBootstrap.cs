@@ -147,7 +147,7 @@ namespace MythicalWars.Game
             return lines.Count == 0 ? null : string.Join("\n", lines);
         }
 
-        private static string SelectionProfile(DeckDefinition deck)
+        internal static string SelectionProfile(DeckDefinition deck)
         {
             return deck.DeckId switch
             {

@@ -63,12 +63,16 @@ namespace MythicalWars.Game
 
             var tileHeight = 68;
             var rowStep = 76;
+            const float gridTop = 417;
+            const int columns = 3;
+            var rows = (decks.Count + columns - 1) / columns;
+            var buttonsY = Mathf.Max(737, gridTop + (rows - 1) * rowStep + tileHeight + 28);
             for (var index = 0; index < decks.Count; index++)
             {
                 var deck = decks[index];
                 var allowed = valid.Contains(deck);
                 var tile = Ui.Button(deck.DeckId, stage, art["Board/panel"], Ui.Dark, "", 26,
-                    90 + index % 3 * 308, 417 + index / 3 * rowStep, 292, tileHeight, () => { });
+                    90 + index % columns * 308, gridTop + index / columns * rowStep, 292, tileHeight, () => { });
                 tiles.Add(tile.GetComponent<Image>());
                 DrawDeck(tile.transform, art, deck, 292, tileHeight);
                 tile.interactable = allowed;
@@ -101,11 +105,11 @@ namespace MythicalWars.Game
             }
 
             var start = Ui.Button("Start", stage, art["Board/panel"], Ui.Chosen,
-                CardLocalization.Text("В бой", "У бой", "Do walki", "To battle"), 36, 764, 737, 234, 72,
+                CardLocalization.Text("В бой", "У бой", "Do walki", "To battle"), 36, 764, buttonsY, 234, 72,
                 () => onStart(Find(valid, _deckId), Find(valid, _enemyDeckId)));
             start.interactable = valid.Count > 0;
             Ui.Button("Back", stage, art["Board/panel"], Ui.Dark,
-                CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 36, 90, 737, 234, 72, onBack);
+                CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 36, 90, buttonsY, 234, 72, onBack);
             Refresh();
 
             void Assign(DeckDefinition deck, int side)
@@ -217,6 +221,8 @@ namespace MythicalWars.Game
                 "D_PEASANTS" => (art.Find("HeroPortraits/H-03"),
                     CardLocalization.Text("Иван-Простачок", "Іван-Прастачок", "Iwan-Prostaczek", "Ivan-Prastachok"),
                     CardLocalization.Text("Крестьяне", "Сяляне", "Chłopi", "Peasants")),
+                "D_WARRIOR_MARCH" => (art.Find("Heroes/warrior_day"), CardLocalization.Text("Рагвалод", "Рагвалод", "Ragnvald", "Ragnvald"), CardLocalization.Text("Поход", "Паход", "Wyprawa", "March")),
+                "D_VELIMIR_TWILIGHT" => (art.Find("Heroes/warlock"), CardLocalization.Text("Велимир", "Велімір", "Welimir", "Velimir"), CardLocalization.Text("Сумеречный дозор", "Змяркальная варта", "Straż Zmierzchu", "Twilight Watch")),
                 "D_DRAGON" => (art.Find("HeroPortraits/HERO-DRAGON"),
                     CardLocalization.Text("Озёрный дракон", "Азёрны Цмок", "Smok Jeziorny", "Lake Dragon"),
                     CardLocalization.Text("Лепельский дракон", "Лепельскі цмок", "Smok Lepelski", "Lepel Dragon")),

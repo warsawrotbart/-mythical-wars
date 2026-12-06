@@ -1383,3 +1383,35 @@ MonoBehaviour:
     Sprite: {fileID: 21300000, guid: 60ecc6e3c12a44bd94fb065faf7fd915, type: 3}
   - Name: BoardIllustrations/TKN-006
     Sprite: {fileID: 21300000, guid: 3dfdc09c86d64f36b18a97ada6a8413d, type: 3}
+  - Name: Board/hero_power_cover
+    Sprite: {fileID: 21300000, guid: 20b44cff412f4d6e9b8e8a39288a13be, type: 3}
+  - Name: Board/hud_hero_frame
+    Sprite: {fileID: 21300000, guid: b2d616b04e664be4912d92eda527ad0d, type: 3}
+  - Name: Board/hud_hero_mask
+    Sprite: {fileID: 21300000, guid: f37accc70c324cc0b720d592f8cc74f9, type: 3}
+  - Name: Board/hud_power_frame
+    Sprite: {fileID: 21300000, guid: 3ef97fafb7c748ecbe58b77b270466c1, type: 3}
+  - Name: Board/hud_power_mask
+    Sprite: {fileID: 21300000, guid: a7cb4a3ce1c542fdafd1b7492331c0cf, type: 3}
+  - Name: Board/hud_weapon_frame
+    Sprite: {fileID: 21300000, guid: 8d207ea411ae445cbdaa6e7dc5323d8c, type: 3}
+  - Name: Board/hud_weapon_mask
+    Sprite: {fileID: 21300000, guid: 0eb4d849f3b7495e82e2852b86c913ab, type: 3}
+  - Name: Board/effect_deathrattle
+    Sprite: {fileID: 21300000, guid: fb4a3d6950524a199804495ba32a17ec, type: 3}
+  - Name: Board/effect_lifesteal
+    Sprite: {fileID: 21300000, guid: a8f1ffc1ee9546779401f15e7e65744c, type: 3}
+  - Name: Board/effect_poison
+    Sprite: {fileID: 21300000, guid: ef512a918c604d48af05ce988aa2407d, type: 3}
+  - Name: Board/effect_end_turn
+    Sprite: {fileID: 21300000, guid: 9144feb5c49b4ddba309951bc58de43d, type: 3}
+  - Name: Board/effect_curse
+    Sprite: {fileID: 21300000, guid: 77ae26558afe4ce9aca16b97f075b55a, type: 3}
+  - Name: Board/effect_poisoned
+    Sprite: {fileID: 21300000, guid: cecc247bf27b4016b7cd93156941b3dd, type: 3}
+  - Name: Board/effect_reborn
+    Sprite: {fileID: 21300000, guid: 8e0c0856cd334f9aadc62ca47b9a7e6f, type: 3}
+  - Name: Board/effect_stealth_outline
+    Sprite: {fileID: 21300000, guid: 08b3e7ef40e54c01bad4e7531e6be02e, type: 3}
+  - Name: Board/effect_stealth_mask
+    Sprite: {fileID: 21300000, guid: 304fd377f6524690ad6d5789c2019208, type: 3}

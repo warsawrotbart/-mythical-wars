@@ -376,7 +376,6 @@ namespace MythicalWars.Engine.Battle
                         var revived = Summon(owner, _s.Card(entry.CardId));
                         if (revived != null)
                         {
-                            revived.NoDeathrattle = true;
                             TakeFromGrave(owner, entry.Id.Substring(GravePrefix.Length), "Карта TKN-007");
                         }
                         break;
@@ -465,7 +464,7 @@ namespace MythicalWars.Engine.Battle
             status.TargetMode = ModeOf(owner, card.CardId);
             if (status.TargetMode != TargetMode.None && !HasTargets(owner, card.CardId))
             {
-                if (card.Type != CardType.Creature)
+                if (card.Type != CardType.Creature && card.CardId != "CHR-015")
                     return "Нет подходящей цели для карты.";
                 status.TargetMode = TargetMode.None;
             }

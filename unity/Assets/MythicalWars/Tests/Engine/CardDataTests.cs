@@ -36,7 +36,7 @@ namespace MythicalWars.Engine.Tests
             Assert.That(_data.Heroes.Select(hero => hero.Id), Is.EqualTo(new[] { "ragvalod", "velimir", "chernobog", "HERO-DRAGON" }));
             Assert.That(_data.Decks.Select(deck => deck.DeckId), Is.EqualTo(new[]
             {
-                "sample-necro", "D_TUTORIAL_WARRIOR", "D_TUTORIAL_CHERNOBOG", "D_START_MILITIA", "D_TRAINING_WARRIOR", "D_FORGE", "D_MILL", "D_PEASANTS", "D_VARGIN", "D_HILL_WARLOCK", "D_FINAL_CHERNOBOG", "D_WARRIOR_BOGATYR_TEST", "D_DRAGON"
+                "sample-necro", "D_TUTORIAL_WARRIOR", "D_TUTORIAL_CHERNOBOG", "D_START_MILITIA", "D_TRAINING_WARRIOR", "D_FORGE", "D_MILL", "D_PEASANTS", "D_VARGIN", "D_HILL_WARLOCK", "D_FINAL_CHERNOBOG", "D_WARRIOR_BOGATYR_TEST", "D_WARRIOR_MARCH", "D_VELIMIR_TWILIGHT", "D_DRAGON"
             }));
         }
 
@@ -78,9 +78,9 @@ namespace MythicalWars.Engine.Tests
         {
             Assert.That(_data.Decks.Select(deck => deck.HeroName), Is.EqualTo(new[]
             {
-                null, "Рагвалод", "Чернобог", "Пакацігарошак", "Іван-Дараган", "Кузьма-Каваль", "Менеск", "Іван-Прастачок", "Варгін", "Велімір", "Чернобог", null, "Азёрны Цмок"
+                null, "Рагвалод", "Чернобог", "Пакацігарошак", "Іван-Дараган", "Кузьма-Каваль", "Менеск", "Іван-Прастачок", "Варгін", "Велімір", "Чернобог", null, null, null, "Азёрны Цмок"
             }));
-            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, "Q000", "Q000", "Q005", "Q010", "Q020", "Q050", "Q030", "Q070", "Q080", "Q130", null, "Q120" }));
+            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, "Q000", "Q000", "Q005", "Q010", "Q020", "Q050", "Q030", "Q070", "Q080", "Q130", null, null, null, "Q120" }));
         }
 
         [Test]

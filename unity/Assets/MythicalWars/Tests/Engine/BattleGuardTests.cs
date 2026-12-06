@@ -45,20 +45,18 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
-        public void WeaponThatNeedsATargetIsNotPlayedWithoutIt()
+        public void TwilightScytheEquipsWithoutASacrifice()
         {
             var engine = Start("CHR-015", 10);
             var player = engine.State.Players[0];
             player.Mana = 10;
-            player.BoardList.Add(new Minion { Uid = "m1", CardId = "NEU-045", Name = "", Health = 2, MaxHealth = 2 });
             var card = player.Hand.First(hand => hand.CardId == "CHR-015");
+            var cost = engine.CurrentCost(0, card);
 
-            var result = engine.PlayCard(0, card.Uid);
-
-            Assert.That(result.Ok, Is.False);
-            Assert.That(result.RequiresTarget, Is.True);
-            Assert.That(player.Mana, Is.EqualTo(10));
-            Assert.That(player.Hand, Has.Member(card));
+            Assert.That(engine.PlayCard(0, card.Uid).Ok, Is.True);
+            Assert.That(player.Weapon.CardId, Is.EqualTo("CHR-015"));
+            Assert.That(player.Mana, Is.EqualTo(10 - cost));
+            Assert.That(player.Hand, Has.No.Member(card));
         }
 
         [TestCase("NEU-023")]

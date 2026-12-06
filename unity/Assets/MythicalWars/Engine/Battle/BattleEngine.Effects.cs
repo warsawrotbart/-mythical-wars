@@ -673,8 +673,8 @@ namespace MythicalWars.Engine.Battle
                     SummonTokens(owner, "TKN-006", 1);
                     break;
                 case "NEU-029":
-                    player.MaxMana = Math.Min(MaxMana, player.MaxMana + 1);
-                    player.Mana = Math.Min(MaxMana, player.Mana + 1);
+                    for (var coin = 0; coin < 3; coin++)
+                        CreateHandCard(owner, CoinId, "created");
                     break;
                 case "NEU-034":
                     player.NextSpellDiscount = 1;
@@ -741,6 +741,8 @@ namespace MythicalWars.Engine.Battle
                         Buff(minion, 2, 0);
                     break;
                 case "CHR-015":
+                    if (target == null)
+                        break;
                     var spirit = FindMinion(owner, target.Uid).IsSpirit;
                     Destroy(owner, target.Uid);
                     if (spirit)

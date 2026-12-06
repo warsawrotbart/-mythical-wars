@@ -113,6 +113,8 @@ namespace MythicalWars.Engine.Battle
         public bool Taunt { get; internal set; }
         public bool Stealth { get; internal set; }
         public bool Frozen { get; internal set; }
+        public bool EndOfTurn { get; internal set; }
+        public bool CurseSource { get; internal set; }
         public bool Poison { get; internal set; }
         public bool Cursed { get; internal set; }
         public bool Infected { get; internal set; }

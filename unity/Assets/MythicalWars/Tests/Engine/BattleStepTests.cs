@@ -379,6 +379,83 @@ namespace MythicalWars.Engine.Tests
             Assert.That(engine.Snapshot().Sides[0].PublicRituals, Is.Empty);
         }
 
+        [TestCase(12, 3, 0)]
+        [TestCase(0, 1, 1)]
+        public void VelimirPowerCanDamageFriendlyCreatures(int hour, int cost, int healing)
+        {
+            var deck = _data.Decks.Single(candidate => candidate.DeckId == "D_HILL_WARLOCK");
+            var options = Options(1, hour);
+            options.HeroProfiles = new[] { BattleEngine.ApprovedProfile, BattleEngine.ApprovedProfile };
+            var engine = BattleEngine.Create(_data, deck, deck, options);
+            engine.ConfirmMulligan();
+            var player = engine.State.Players[0];
+            player.Mana = 5;
+            player.Health = 20;
+            var ally = new Minion { Uid = "velimir-ally", CardId = "CHR-029", Health = 4, MaxHealth = 4 };
+            player.BoardList.Add(ally);
+
+            Assert.That(engine.UseHeroPower(0, Target.Minion(0, ally.Uid)).Ok, Is.True);
+            Assert.That(player.Mana, Is.EqualTo(5 - cost));
+            Assert.That(ally.Health, Is.EqualTo(3));
+            Assert.That(player.Health, Is.EqualTo(20 + healing));
+            Assert.That(player.Armor, Is.Zero);
+        }
+
+        [Test]
+        public void BladeOfDawnProtectsFriendlyDayCreaturesAtNight()
+        {
+            var deck = _data.Decks.Single(candidate => candidate.DeckId == "D_WARRIOR_MARCH");
+            var engine = BattleEngine.Create(_data, deck, deck, Options(1, 0));
+            engine.ConfirmMulligan();
+            var player = engine.State.Players[0];
+            player.Mana = 10;
+            player.HandList.Add(new HandCard("blade", "KNZ-032"));
+            var ally = new Minion { Uid = "ally", CardId = "KNZ-002", Affinity = TimeAffinity.Day, Attack = 4, Health = 6, MaxHealth = 6 };
+            var enemy = new Minion { Uid = "enemy", CardId = "KNZ-002", Affinity = TimeAffinity.Day, Attack = 4, Health = 6, MaxHealth = 6 };
+            player.BoardList.Add(ally);
+            engine.State.Players[1].BoardList.Add(enemy);
+            Assert.That(engine.EffectiveAttack(ally), Is.EqualTo(2));
+            Assert.That(engine.IncomingMultiplier(ally), Is.EqualTo(2));
+
+            Assert.That(engine.PlayCard(0, "blade").Ok, Is.True);
+            Assert.That(engine.IsLocallyBright(ally), Is.True);
+            Assert.That(engine.EffectiveAttack(ally), Is.EqualTo(4));
+            Assert.That(engine.IncomingMultiplier(ally), Is.EqualTo(1));
+            Assert.That(engine.IncomingMultiplier(enemy), Is.EqualTo(2));
+            Assert.That(engine.Snapshot().Sides[0].Board.Single().Vulnerable, Is.False);
+            engine.EndTurn(0);
+            Assert.That(engine.IsLocallyBright(ally), Is.True);
+            player.Weapon = null;
+            Assert.That(engine.IncomingMultiplier(ally), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SkarbnikCreatesThreeCoinsAndNeedleRestoresDeathrattle()
+        {
+            var engine = Start(true);
+            var player = engine.State.Players[0];
+            player.Mana = 10;
+            engine.State.CardTable["NEU-029"] = _data.CardsById["NEU-029"];
+            player.HandList.Add(new HandCard("skarbnik", "NEU-029"));
+            var maxMana = player.MaxMana;
+            var coins = player.HandList.Count(card => card.IsCoin);
+            Assert.That(engine.PlayCard(0, "skarbnik").Ok, Is.True);
+            Assert.That(player.HandList.Count(card => card.IsCoin), Is.EqualTo(coins + 3));
+            Assert.That(player.Mana, Is.EqualTo(7));
+            Assert.That(player.MaxMana, Is.EqualTo(maxMana));
+
+            engine.State.CardTable["NCR-015"] = _data.CardsById["NCR-015"];
+            player.GraveyardList.Add(new GraveEntry { Uid = "fallen-koschei", CardId = "NCR-015" });
+            player.HandList.Add(new HandCard("needle", "TKN-007"));
+            var choices = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IReadOnlyList<string>>
+            {
+                ["grave"] = new[] { "grave:fallen-koschei" }
+            };
+            Assert.That(engine.PlayCard(0, "needle", choices: choices).Ok, Is.True);
+            Assert.That(engine.Snapshot().Sides[0].Board.Single(unit => unit.CardId == "NCR-015").Deathrattle, Is.True);
+            Assert.That(player.GraveyardList.Any(entry => entry.Uid == "fallen-koschei"), Is.False);
+        }
+
         private BattleEngine Start(bool recordsSteps)
         {
             var engine = BattleEngine.Create(_data, _data.Decks[0], _data.Decks[1], Options(1));

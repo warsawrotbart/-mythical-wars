@@ -173,7 +173,7 @@ namespace MythicalWars.Engine.Battle
         WarriorTorch,
         NecroIdol,
         NecroUndead,
-        WarlockArmor,
+        WarlockStrike,
         WarlockDrain,
         ForgeWeapon,
         ForgeArmor,

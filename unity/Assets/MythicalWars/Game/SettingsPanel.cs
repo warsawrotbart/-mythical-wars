@@ -40,8 +40,8 @@ namespace MythicalWars.Game
             var sliderArea = Ui.Panel("Music slider", panel, null, Color.clear, 24, 37, width - 48, 28, true).rectTransform;
             var track = Ui.Panel("Track", sliderArea, null, new Color(.21f, .14f, .08f), 9, 9, width - 66, 10, true);
             var fill = Ui.Panel("Volume fill", track.transform, null, Ui.Gold, 0, 0, width - 66, 10);
-            var handleArea = Ui.Rect("Handle area", sliderArea, 9, 0, width - 66, 28);
-            var handle = Ui.Image("Volume handle", handleArea, EffectSprites.Disc, 0, 5, 14, 18, true);
+            var handleArea = Ui.Rect("Handle area", sliderArea, 9, 14, width - 66, 0);
+            var handle = Ui.Image("Volume handle", handleArea, EffectSprites.Disc, -6, -8, 12, 16, true);
             handle.color = Ui.Gold;
             var slider = sliderArea.gameObject.AddComponent<Slider>();
             slider.handleRect = handle.rectTransform;

@@ -189,7 +189,7 @@ namespace MythicalWars.Game
                 _arrow.gameObject.SetActive(aiming);
             if (!aiming)
                 return;
-            var from = _selection.Origin.anchoredPosition;
+            var from = _selection.Kind == SourceKind.HeroPower ? _table.Hero(Me).PowerAt : _selection.Origin.anchoredPosition;
             if (Mouse.current == null)
                 return;
             var to = ToStage(Mouse.current.position.ReadValue());
@@ -807,12 +807,12 @@ namespace MythicalWars.Game
             title.characterSpacing = 2;
             title.overflowMode = TMPro.TextOverflowModes.Ellipsis;
             Ui.Line(_powerTooltip, 32, 85, width - 64);
-            var description = Ui.Text("Effect", _powerTooltip, PowerDescription(power.Id), 23, 34, 96, width - 68, 77,
+            var description = Ui.Text("Effect", _powerTooltip, PowerDescription(power.Id, _engine.State.Cards), 23, 34, 96, width - 68, 77,
                 Ui.Pale, TMPro.TextAlignmentOptions.TopLeft);
             description.overflowMode = TMPro.TextOverflowModes.Ellipsis;
         }
 
-        private string PowerDescription(HeroPowerId id)
+        internal static string PowerDescription(HeroPowerId id, System.Collections.Generic.IReadOnlyDictionary<string, CardDefinition> cards)
         {
             var tokenId = id switch
             {
@@ -827,7 +827,7 @@ namespace MythicalWars.Game
                 HeroPowerId.NecroUndead => "TKN-011",
                 _ => null
             };
-            if (tokenId != null && _engine.State.Cards.TryGetValue(tokenId, out var token))
+            if (tokenId != null && cards.TryGetValue(tokenId, out var token))
             {
                 var summon = CardLocalization.Text("Призыв", "Прызыў", "Przywołanie", "Summon");
                 var extra = id switch
@@ -846,11 +846,12 @@ namespace MythicalWars.Game
                 HeroPowerId.MeneskMillstone => CardLocalization.Text("Наносит 1 урон выбранному вражескому существу.", "Наносіць 1 страту выбранай варожай істоце.", "Zadaje 1 obrażenie wybranemu wrogiemu stworzeniu.", "Deals 1 damage to a chosen enemy minion."),
                 HeroPowerId.WarriorTorch => CardLocalization.Text("Делает день для выбранного своего существа.", "Робіць дзень для выбранай сваёй істоты.", "Zapewnia dzień wybranemu sojusznikowi.", "Makes it day for a chosen friendly minion."),
                 HeroPowerId.ForgeWeapon => CardLocalization.Text("Твоё оружие получает +1 к атаке и прочности.", "Твая зброя атрымлівае +1 да атакі і трываласці.", "Twoja broń zyskuje +1 ataku i trwałości.", "Your weapon gains +1 Attack and Durability."),
-                HeroPowerId.ForgeArmor or HeroPowerId.WarlockArmor => CardLocalization.Text("Твой герой получает 2 брони.", "Твой герой атрымлівае 2 брані.", "Twój bohater zyskuje 2 pancerza.", "Your hero gains 2 Armor."),
+                HeroPowerId.ForgeArmor => CardLocalization.Text("Твой герой получает 2 брони.", "Твой герой атрымлівае 2 брані.", "Twój bohater zyskuje 2 pancerza.", "Your hero gains 2 Armor."),
                 HeroPowerId.TrainingFormation => CardLocalization.Text("Даёт выбранному своему существу +1/+1.", "Дае выбранай сваёй істоце +1/+1.", "Daje wybranemu sojusznikowi +1/+1.", "Give a chosen friendly minion +1/+1."),
                 HeroPowerId.TrainingNightWatch => CardLocalization.Text("Даёт выбранному своему существу +2 здоровья.", "Дае выбранай сваёй істоце +2 здароўя.", "Daje wybranemu sojusznikowi +2 zdrowia.", "Give a chosen friendly minion +2 Health."),
                 HeroPowerId.VarginClaw => CardLocalization.Text("Твой герой получает 1 атаку на этот ход.", "Твой герой атрымлівае 1 атаку на гэты ход.", "Twój bohater zyskuje 1 ataku na tę turę.", "Your hero gains 1 Attack this turn."),
                 HeroPowerId.VarginStealth => CardLocalization.Text("Даёт маскировку выбранному своему существу.", "Дае маскіроўку выбранай сваёй істоце.", "Daje maskowanie wybranemu sojusznikowi.", "Give a chosen friendly minion Stealth."),
+                HeroPowerId.WarlockStrike => CardLocalization.Text("Наносит цели 1 урон.", "Наносіць мэце 1 страту.", "Zadaje celowi 1 obrażenie.", "Deal 1 damage to a target."),
                 HeroPowerId.WarlockDrain => CardLocalization.Text("Наносит цели 1 урон. Если урон нанесён, лечит твоего героя на 1.", "Наносіць мэце 1 страту. Калі страта нанесена, лечыць твайго героя на 1.", "Zadaje celowi 1 obrażenie. Jeśli zada obrażenia, leczy twojego bohatera o 1.", "Deal 1 damage to a target. If damage is dealt, heal your hero for 1."),
                 _ => ""
             };

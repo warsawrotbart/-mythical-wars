@@ -95,8 +95,8 @@ namespace MythicalWars.Game
             "ФАКЕЛ" => Text("Факел", "Паходня", "Pochodnia", "Torch"),
             "Призыв идола" => Text("Призыв идола", "Прызыў ідала", "Przywołanie idola", "Summon idol"),
             "Призыв мертвеца" => Text("Призыв мертвеца", "Прызыў нябожчыка", "Przywołanie umarłego", "Summon undead"),
-            "Броня Веліміра" => Text("Броня Веліміра", "Браня Веліміра", "Pancerz Wielimira", "Velimir’s armor"),
-            "Тёмный удар Веліміра" => Text("Тёмный удар Веліміра", "Цёмны ўдар Веліміра", "Mroczne uderzenie Wielimira", "Velimir’s dark strike"),
+            "Светлы ўдар Веліміра" => Text("Светлый удар Велимира", "Светлы ўдар Веліміра", "Jasny cios Welimira", "Velimir’s Light Strike"),
+            "Тёмный удар Веліміра" => Text("Тёмный удар Велимира", "Цёмны ўдар Веліміра", "Mroczne uderzenie Wielimira", "Velimir’s dark strike"),
             "Гартаванне зброі" => Text("Закалка оружия", "Гартаванне зброі", "Hartowanie broni", "Weapon tempering"),
             "Гартаванне" => Text("Закалка", "Гартаванне", "Hartowanie", "Tempering"),
             "Маскіроўка" => Text("Маскировка", "Маскіроўка", "Maskowanie", "Stealth"),
@@ -107,6 +107,9 @@ namespace MythicalWars.Game
             "Кіпцюр" => Text("Коготь", "Кіпцюр", "Pazur", "Claw"),
             "Призыв Апалчэнца" => Text("Призыв ополченца", "Прызыў апалчэнца", "Przywołanie pospolitego ruszenia", "Summon Militia"),
             "Призыв Барыкады" => Text("Призыв баррикады", "Прызыў барыкады", "Przywołanie barykady", "Summon Barricade"),
+            "Каменны жарон" => Text("Каменный жёрнов", "Каменны жарон", "Kamienne żarno", "Stone Millstone"),
+            "Начны збор" => Text("Ночной сбор", "Начны збор", "Nocny zbiór", "Night Harvest"),
+            "Прызваць яйка" => Text("Призыв яйца", "Прызваць яйка", "Przywołanie jaja", "Summon Egg"),
             "Сила героя" => Text("Сила героя", "Сіла героя", "Moc bohatera", "Hero power"),
             _ => name
         };

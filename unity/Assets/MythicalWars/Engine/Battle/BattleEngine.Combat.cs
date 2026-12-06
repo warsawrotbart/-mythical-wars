@@ -17,12 +17,6 @@ namespace MythicalWars.Engine.Battle
                 return TimeAffinity.Day;
             if (minion.Has(TimedKind.Night))
                 return TimeAffinity.Night;
-            if (minion.IsHuman)
-            {
-                var player = P(owner);
-                if (player.Weapon?.CardId == "KNZ-032" && _s.Turn == owner)
-                    return TimeAffinity.Day;
-            }
             return minion.Affinity;
         }
 
@@ -34,8 +28,18 @@ namespace MythicalWars.Engine.Battle
         }
 
         // "Acts as by day or night" overrides both the clock and the veil of darkness.
+        private bool HasBladeOfDawn(Minion minion)
+        {
+            if (minion.Affinity != TimeAffinity.Day)
+                return false;
+            var owner = BoardOwner(minion);
+            return owner >= 0 && P(owner).Weapon?.CardId == "KNZ-032";
+        }
+
         public bool IsLocallyBright(Minion minion)
         {
+            if (HasBladeOfDawn(minion))
+                return true;
             if (minion.Has(TimedKind.Day))
                 return true;
             if (minion.Has(TimedKind.Night))
@@ -59,6 +63,8 @@ namespace MythicalWars.Engine.Battle
 
         private bool IsUnfavorable(Minion minion)
         {
+            if (HasBladeOfDawn(minion))
+                return false;
             if (minion.CardId == "HLS-004" && !minion.Silenced)
                 return false;
             if (minion.CardId == "KNZ-044" && !minion.Silenced && !IsLocallyBright(minion))
@@ -769,7 +775,7 @@ namespace MythicalWars.Engine.Battle
             }
             if (status.Name == null)
                 status.Name = "Сила героя";
-            status.Targeted = status.Id is HeroPowerId.WarriorTorch or HeroPowerId.WarlockDrain or HeroPowerId.VarginStealth
+            status.Targeted = status.Id is HeroPowerId.WarriorTorch or HeroPowerId.WarlockStrike or HeroPowerId.WarlockDrain or HeroPowerId.VarginStealth
                 or HeroPowerId.TrainingFormation or HeroPowerId.TrainingNightWatch or HeroPowerId.MeneskMillstone;
             status.Reason = HeroPowerProblem(owner, status);
             status.Ok = status.Reason == null;
@@ -793,8 +799,9 @@ namespace MythicalWars.Engine.Battle
                     status.Name = "Прызваць яйка";
                     break;
                 case CardClass.Warlock:
-                    status.Id = bright ? HeroPowerId.WarlockArmor : HeroPowerId.WarlockDrain;
-                    status.Name = bright ? "Броня Веліміра" : "Тёмный удар Веліміра";
+                    status.Id = bright ? HeroPowerId.WarlockStrike : HeroPowerId.WarlockDrain;
+                    status.Name = bright ? "Светлы ўдар Веліміра" : "Тёмный удар Веліміра";
+                    status.Cost = bright ? 3 : 1;
                     break;
             }
         }
@@ -840,7 +847,7 @@ namespace MythicalWars.Engine.Battle
             return HeroPower(owner).Id switch
             {
                 HeroPowerId.MeneskMillstone => target.Owner == Other(owner) && minion != null && !minion.Stealth,
-                HeroPowerId.WarlockDrain => target.Owner == Other(owner) && (target.IsHero || minion != null && !minion.Stealth),
+                HeroPowerId.WarlockStrike or HeroPowerId.WarlockDrain => target.IsHero ? target.Owner == Other(owner) : minion != null && (target.Owner == owner || !minion.Stealth),
                 HeroPowerId.WarriorTorch => target.Owner == owner && minion != null && minion.IsHuman,
                 HeroPowerId.VarginStealth => target.Owner == owner && minion != null,
                 HeroPowerId.TrainingFormation or HeroPowerId.TrainingNightWatch => target.Owner == owner && minion != null && minion.IsDruzhina,
@@ -921,12 +928,12 @@ namespace MythicalWars.Engine.Battle
                     undead.ExpiresEndTurn = owner;
                     break;
             }
-            if (status.Id is HeroPowerId.WarlockArmor or HeroPowerId.ForgeArmor)
+            if (status.Id == HeroPowerId.ForgeArmor)
                 GainArmor(owner, 2);
-            if (status.Id == HeroPowerId.WarlockDrain)
+            if (status.Id is HeroPowerId.WarlockStrike or HeroPowerId.WarlockDrain)
             {
                 var done = target.IsHero ? DamageHero(target.Owner, 1) : DamageMinion(target.Owner, target.Uid, 1);
-                if (done > 0)
+                if (done > 0 && status.Id == HeroPowerId.WarlockDrain)
                     HealHero(owner, 1);
             }
             Log(Who(owner) + " использует силу героя «" + status.Name + "» (" + status.Cost + " маны).", "hero-power", owner);

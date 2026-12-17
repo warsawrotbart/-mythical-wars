@@ -54,18 +54,24 @@ namespace MythicalWars.Game
             Ui.Line(stage, 20, 118, 1300);
             var cardsPage = Ui.Rect("Cards page", stage, 0, 0, Ui.Width, Ui.Height);
             var heroesPage = Ui.Rect("Heroes page", stage, 0, 0, Ui.Width, Ui.Height);
+            var backsPage = Ui.Rect("Card backs page", stage, 0, 0, Ui.Width, Ui.Height);
+            ShowCardBacks(backsPage, art);
+            backsPage.gameObject.SetActive(false);
             ShowHeroes(heroesPage, art, data);
             heroesPage.gameObject.SetActive(false);
             Choice(stage, art, 48, new[]
             {
                 (CardLocalization.Text("Карты", "Карты", "Karty", "Cards"), 930f, 170f),
-                (CardLocalization.Text("Герои", "Героі", "Bohaterowie", "Heroes"), 1110f, 200f)
+                (CardLocalization.Text("Герои", "Героі", "Bohaterowie", "Heroes"), 1110f, 200f),
+                (CardLocalization.Text("Рубашки", "Кашулі", "Rewersy", "Card backs"), 1320f, 220f)
             }, index =>
             {
                 cardsPage.gameObject.SetActive(index == 0);
                 heroesPage.gameObject.SetActive(index == 1);
+                backsPage.gameObject.SetActive(index == 2);
             });
             Ui.Button("Back", stage, art["Board/panel"], Ui.Dark, CardLocalization.Text("Назад", "Назад", "Wróć", "Back"), 32, 60, 1008, 240, 60, onBack);
+            var collectionRoot = stage;
             stage = cardsPage;
             var cards = data.Cards.OrderBy(card => card, DeckRules.Order).ToList();
             // What the search looks in, as the web: name, ID and keywords.
@@ -78,6 +84,8 @@ namespace MythicalWars.Game
             var cost = CostFilters[0];
             var search = "";
             DeckEditor editor = null;
+            IReadOnlyList<CardDefinition> visibleCards = Array.Empty<CardDefinition>();
+            void Preview(CardDefinition card) => CardZoom.Show(collectionRoot, art, card, visibleCards);
             void Apply()
             {
                 var shown = new List<CardDefinition>();
@@ -97,6 +105,7 @@ namespace MythicalWars.Game
                         continue;
                     shown.Add(card);
                 }
+                visibleCards = shown;
                 grid.Show(shown);
                 count.text = CardsText(shown.Count);
             }
@@ -141,7 +150,7 @@ namespace MythicalWars.Game
                 else
                     Apply();
             }
-            editor = new DeckEditor(stage, art, data, store, text => Tell(hint, text), OnDeck, grid.Refresh);
+            editor = new DeckEditor(stage, art, data, store, text => Tell(hint, text), OnDeck, grid.Refresh, Preview);
             grid.Copies = editor.Copies;
             grid.Refused = editor.Refused;
             grid.Clicked = card =>
@@ -149,22 +158,91 @@ namespace MythicalWars.Game
                 if (editor.ClassId != null)
                     editor.Add(card);
                 else
-                    CardZoom.Show(stage, art, card);
+                    Preview(card);
             };
-            grid.RightClicked = card => CardZoom.Show(stage, art, card);
+            grid.RightClicked = Preview;
             Apply();
+        }
+
+        private static void ShowCardBacks(RectTransform page, BattleArt art)
+        {
+            var names = new[]
+            {
+                CardLocalization.Text("Стандартная", "Стандартная", "Domyślny", "Default"),
+                CardLocalization.Text("Синяя", "Сіняя", "Niebieski", "Blue"),
+                CardLocalization.Text("Зелёная", "Зялёная", "Zielony", "Green"),
+                CardLocalization.Text("Красная", "Чырвоная", "Czerwony", "Red")
+            };
+            var frames = new List<Image>();
+            for (var i = 0; i < names.Length; i++)
+            {
+                var index = i;
+                var button = Ui.Button("Card back option", page, art["Board/panel"], Ui.Dark, "", 28,
+                    278 + i * 350, 240, 314, 486, () =>
+                    {
+                        CardBacks.Selected = index;
+                        Mark(frames, index);
+                    });
+                frames.Add(button.GetComponent<Image>());
+                Ui.Image("Preview", button.transform, CardBacks.Sprite(art, index), 50, 26, 214, 346).preserveAspect = true;
+                Ui.Text("Card back name", button.transform, names[i], 32, 16, 395, 282, 64, Ui.Gold, TextAlignmentOptions.Center);
+            }
+            Mark(frames, CardBacks.Selected);
         }
 
         private static void ShowHeroes(RectTransform page, BattleArt art, CardData data)
         {
-            var decks = data.Decks
-                .GroupBy(deck => (Name: deck.HeroName ?? data.Heroes.FirstOrDefault(hero => hero.Class == deck.Class)?.Name,
-                    Profile: GameBootstrap.SelectionProfile(deck), deck.Class))
-                .Where(group => !string.IsNullOrEmpty(group.Key.Name))
-                .OrderBy(group => group.Key.Name, StringComparer.CurrentCulture).ToList();
-            string DisplayName(int index) => decks[index]
-                .Select(deck => DeckScreen.Presentation(art, deck.DeckId).Name)
-                .FirstOrDefault(name => !string.IsNullOrEmpty(name)) ?? decks[index].Key.Name;
+            var catalog = data.Decks
+                .Select(deck => (Deck: deck, Name: GameBootstrap.SelectionHeroName(deck) ?? data.Heroes.FirstOrDefault(hero => hero.Class == deck.Class)?.Name,
+                    Profile: GameBootstrap.SelectionProfile(deck)))
+                .Where(entry => !string.IsNullOrEmpty(entry.Name))
+                .GroupBy(entry => (entry.Name, Profile: entry.Profile == BattleEngine.YaromirStarterProfile
+                    ? BattleEngine.YaromirProfile : entry.Profile, entry.Deck.Class))
+                // One collection entry for Yaromir. Prefer his current abilities, not the tutorial loadout.
+                .Select(group => group.OrderByDescending(entry => entry.Profile == BattleEngine.YaromirProfile).First())
+                .Select(entry =>
+                {
+                    var presentation = DeckScreen.Presentation(art, entry.Deck.DeckId);
+                    return (entry.Deck, SourceName: entry.Name, Name: presentation.Name ?? entry.Name, entry.Profile,
+                        Portrait: presentation.Portrait ?? HeroArt.BattlePortrait(art, entry.Name, entry.Deck.Class, true));
+                })
+                .OrderBy(entry => entry.Name, StringComparer.CurrentCulture).ToList();
+
+            const int columns = 3;
+            const float galleryWidth = 806, galleryHeight = 820;
+            const float tileWidth = 250, tileHeight = 196, gap = 12;
+            var viewport = Ui.Panel("Hero gallery", page, null, Color.clear, 60, 145, galleryWidth, galleryHeight, true).rectTransform;
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var rows = (catalog.Count + columns - 1) / columns;
+            var contentHeight = Mathf.Max(galleryHeight, 2 * gap + rows * tileHeight + Mathf.Max(0, rows - 1) * gap);
+            var content = Ui.Rect("Hero tiles", viewport, 0, 0, galleryWidth, contentHeight);
+            content.pivot = new Vector2(0, 1);
+            content.anchoredPosition = Vector2.zero;
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.inertia = false;
+            scroll.scrollSensitivity = 68;
+            var track = Ui.Panel("Hero scrollbar", page, null, new Color(0, 0, 0, .45f), 874, 145, 12, galleryHeight, true);
+            var slide = Ui.Rect("Sliding area", track.transform, 0, 0, 12, galleryHeight);
+            var thumb = Ui.Panel("Handle", slide, null, Ui.Bronze, 0, 0, 12, 0, true);
+            thumb.rectTransform.sizeDelta = Vector2.zero;
+            var scrollbar = track.gameObject.AddComponent<Scrollbar>();
+            scrollbar.direction = Scrollbar.Direction.BottomToTop;
+            scrollbar.handleRect = thumb.rectTransform;
+            scrollbar.targetGraphic = thumb;
+            scrollbar.value = 1;
+            scroll.verticalScrollbar = scrollbar;
+            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            scroll.verticalNormalizedPosition = 1;
+
+            var abilities = new (HeroPowerStatus Power, Sprite Icon, string Description)[catalog.Count, 2];
+            string PeriodName(int period) => period == 0 ? CardLocalization.Text("День", "Дзень", "Dzień", "Day")
+                : CardLocalization.Text("Ночь", "Ноч", "Noc", "Night");
+
             RectTransform selected = null;
             void Select(int index)
             {
@@ -173,56 +251,64 @@ namespace MythicalWars.Game
                     selected.gameObject.SetActive(false);
                     UnityEngine.Object.Destroy(selected.gameObject);
                 }
-                var group = decks[index];
-                var deck = group.First();
-                var heroClass = deck.Class;
-                selected = Ui.Rect("Hero details", page, 650, 144, 1200, 814);
-                Ui.Window("Hero panel", selected, art["Board/panel"], 0, 0, 1200, 814);
-                var portrait = Ui.Image("Hero portrait", selected, HeroArt.BattlePortrait(art, group.Key.Name, heroClass, true), 44, 75, 320, 320);
-                portrait.preserveAspect = true;
-                Ui.Title("Hero name", selected, DisplayName(index), 47, 400, 55, 755, 84).alignment = TextAlignmentOptions.Left;
+                var hero = catalog[index];
+                selected = Ui.Window("Hero details", page, art["Board/panel"], 918, 145, 942, galleryHeight);
+                Ui.Image("Hero portrait", selected, hero.Portrait, 34, 96, 235, 280).preserveAspect = true;
+                var title = Ui.Title("Hero name", selected, hero.Name, 46, 307, 30, 600, 86);
+                title.alignment = TextAlignmentOptions.Left;
+                title.textWrappingMode = TextWrappingModes.NoWrap;
                 for (var period = 0; period < 2; period++)
                 {
-                    var day = period == 0;
-                    var battle = BattleEngine.Create(data, deck, deck, new BattleOptions
-                    {
-                        Seed = 1, FirstPlayer = 0, Hour = day ? 12 : 0,
-                        HeroNames = new[] { group.Key.Name, group.Key.Name },
-                        HeroProfiles = new[] { group.Key.Profile, group.Key.Profile }
-                    });
-                    var power = battle.HeroPower(0);
-                    var y = 172 + period * 285;
-                    Ui.Window("Power panel", selected, art["Board/panel"], 395, y, 754, 257);
-                    var icon = Ui.Image("Power icon", selected, HeroArt.BattlePower(art, power.Id, heroClass, day), 421, y + 32, 86, 86);
-                    icon.preserveAspect = true;
-                    var periodName = day ? CardLocalization.Text("День", "Дзень", "Dzień", "Day")
-                        : CardLocalization.Text("Ночь", "Ноч", "Noc", "Night");
-                    Ui.Text("Period", selected, periodName, 25, 532, y + 16, 580, 40, Ui.Gold, TextAlignmentOptions.Left);
+                    var (power, sprite, effect) = abilities[index, period];
+                    var panel = Ui.Window("Power panel", selected, art["Board/panel"], 302, 151 + period * 280, 606, 248);
+                    if (sprite != null)
+                        Ui.Image("Power icon", panel, sprite, 20, 32, 76, 76).preserveAspect = true;
+                    Ui.Text("Period", panel, PeriodName(period), 25, 117, 18, 455, 36, Ui.Gold, TextAlignmentOptions.Left);
                     var name = power.Id == HeroPowerId.Unavailable
                         ? CardLocalization.Text("Сила не утверждена", "Сіла не зацверджана", "Moc niezatwierdzona", "Power not approved")
                         : CardLocalization.HeroPowerName(power.Name) + " · " + power.Cost + " " + CardLocalization.Text("маны", "маны", "many", "mana");
-                    Ui.Title("Power name", selected, name, 34, 532, y + 54, 580, 57).alignment = TextAlignmentOptions.Left;
-                    var description = Ui.Text("Power description", selected, BattleScreen.PowerDescription(power.Id, battle.State.Cards),
-                        27, 532, y + 118, 580, 108, Ui.Pale, TextAlignmentOptions.TopLeft);
-                    description.enableAutoSizing = true;
-                    description.fontSizeMin = 20;
-                    description.fontSizeMax = 27;
+                    Ui.Title("Power name", panel, name, 30, 117, 56, 455, 56).alignment = TextAlignmentOptions.Left;
+                    var description = Ui.Text("Power description", panel, effect, 25, 117, 116, 455, 105, Ui.Pale, TextAlignmentOptions.TopLeft);
+                    description.fontSizeMin = 18;
                 }
             }
 
             var frames = new List<Image>();
-            for (var index = 0; index < decks.Count; index++)
+            for (var index = 0; index < catalog.Count; index++)
             {
                 var choice = index;
-                var button = Ui.Button("Hero", page, art["Board/panel"], Ui.Dark, DisplayName(index),
-                    30, 60, 145 + index * 75, 540, 63, () =>
+                var hero = catalog[index];
+                var button = Ui.Button("Hero tile", content, art["Board/panel"], Ui.Dark, "", 26,
+                    gap + index % columns * (tileWidth + gap), gap + index / columns * (tileHeight + gap),
+                    tileWidth, tileHeight, () =>
                     {
                         Mark(frames, choice);
                         Select(choice);
                     });
                 frames.Add(button.GetComponent<Image>());
+                Ui.Image("Portrait", button.transform, hero.Portrait, 75, 12, 100, 100).preserveAspect = true;
+                Ui.Text("Hero name", button.transform, hero.Name, 28, 12, 113, 226, 29, Ui.Gold)
+                    .textWrappingMode = TextWrappingModes.NoWrap;
+                for (var period = 0; period < 2; period++)
+                {
+                    var day = period == 0;
+                    var battle = BattleEngine.Create(data, hero.Deck, hero.Deck, new BattleOptions
+                    {
+                        Seed = 1, FirstPlayer = 0, Hour = day ? 12 : 0,
+                        HeroNames = new[] { hero.SourceName, hero.SourceName },
+                        HeroProfiles = new[] { hero.Profile, hero.Profile }
+                    });
+                    var power = battle.HeroPower(0);
+                    var sprite = HeroArt.BattlePower(art, power.Id, hero.Deck.Class, day);
+                    abilities[index, period] = (power, sprite, BattleScreen.PowerDescription(power.Id, battle.State.Cards));
+                    var x = 35 + period * 95;
+                    if (sprite != null)
+                        Ui.Image("Ability icon " + period, button.transform, sprite, x, 147, 33, 33).preserveAspect = true;
+                    Ui.Text("Ability period " + period, button.transform, PeriodName(period), 17,
+                        x + (sprite == null ? 0 : 35), 148, sprite == null ? 79 : 50, 31, day ? Ui.Gold : Ui.Steel, TextAlignmentOptions.Left);
+                }
             }
-            if (decks.Count > 0)
+            if (catalog.Count > 0)
             {
                 Mark(frames, 0);
                 Select(0);

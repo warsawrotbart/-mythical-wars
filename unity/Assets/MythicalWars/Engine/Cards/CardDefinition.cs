@@ -53,6 +53,7 @@ namespace MythicalWars.Engine.Cards
         public CardRarity? Rarity { get; }
         public CostType CostType { get; }
         public int? CostValue { get; }
+        public int AdditionalCorpseCost => CardId == "NCR-025" ? 3 : 0;
         public int? Attack { get; }
         public int? Health { get; }
         public int? Durability { get; }

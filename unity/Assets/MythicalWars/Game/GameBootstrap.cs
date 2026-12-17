@@ -11,10 +11,11 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 namespace MythicalWars.Game
 {
-    public sealed class GameBootstrap : MonoBehaviour
+    public sealed partial class GameBootstrap : MonoBehaviour
     {
         [SerializeField] private TextAsset _cardData;
         [SerializeField] private BattleArt _art;
@@ -24,6 +25,7 @@ namespace MythicalWars.Game
         [SerializeField] private Shader _glowShader;
         [SerializeField] private Shader _dissolveShader;
         [SerializeField] private SoundBank _sound;
+        [SerializeField] private WarriorIntro _warriorIntro = new WarriorIntro();
 
         private CardData _data;
         private SaveStore _store;
@@ -33,8 +35,27 @@ namespace MythicalWars.Game
         private BattleScreen _battle;
         private Image _curtain;
         private bool _switching;
+        private Coroutine _introRoutine;
+
+        private BelchitsyRoadPrototype _banditRoad;
 
         private void Awake()
+        {
+            _banditRoad = BelchitsyRoadPrototype.PendingBanditRoad;
+            if (_banditRoad == null)
+                Initialize();
+        }
+
+        private void Start()
+        {
+            if (_banditRoad == null) return;
+            // Start runs after the additive scene is loaded, so its Canvas and EventSystem
+            // are created in the battle scene and unloaded together on return.
+            SceneManager.SetActiveScene(gameObject.scene);
+            Initialize();
+        }
+
+        private void Initialize()
         {
             Application.targetFrameRate = 60;
             PrimeTweenConfig.warnEndValueEqualsCurrent = false;
@@ -49,7 +70,57 @@ namespace MythicalWars.Game
             GameSettings.Load(_store);
             _stage = CreateStage();
             _curtain = CreateCurtain();
-            OpenMenu();
+            if (_banditRoad != null)
+                OpenRoadBanditBattle();
+            else
+                OpenMenu();
+        }
+
+        private void OpenRoadBanditBattle()
+        {
+            var player = _data.Decks.FirstOrDefault(d => d.DeckId == "D_YAROMIR_START");
+            var enemy = _data.Decks.FirstOrDefault(d => d.DeckId == "D_BANDITS_START" && d.QuestId == "Q015");
+            if (player == null || enemy == null || !DeckRules.Check(enemy, _data).Ok)
+            {
+                LeaveRoadBanditBattle(false, true);
+                return;
+            }
+            var options = new BattleOptions
+            {
+                TimeMode = TimeMode.Floor,
+                HeroProfiles = new[] { SelectionProfile(player), SelectionProfile(enemy) },
+                HeroNames = new[] { player.HeroName, enemy.HeroName }
+            };
+            var engine = BattleEngine.Create(_data, player, enemy, options);
+            Sound.PlayMusic(true, restart: true);
+            _battle = _stage.gameObject.AddComponent<BattleScreen>();
+            _battle.Show(engine, _art, () => StartCoroutine(Switch(OpenRoadBanditBattle)),
+                () => LeaveRoadBanditBattle(false), onResult: winner =>
+                {
+                    bool won = winner == BattleWinner.Player;
+                    var title = won ? CardLocalization.Text("Вы победили", "Вы перамаглі", "Zwycięstwo", "You won")
+                        : winner == BattleWinner.Draw ? CardLocalization.Text("Ничья", "Нічыя", "Remis", "Draw")
+                        : CardLocalization.Text("Поражение", "Паражэнне", "Porażka", "Defeat");
+                    var back = CardLocalization.Text("На дорогу", "На дарогу", "Na drogę", "Back to the road");
+                    BattleDialogs.CampaignResult(_stage, _art, title, "Q015 · " + CardLocalization.Label("Шиш"),
+                        won, back, () => LeaveRoadBanditBattle(won));
+                });
+        }
+
+        private bool _leavingBanditBattle;
+
+        private void LeaveRoadBanditBattle(bool won, bool failed = false)
+        {
+            if (_leavingBanditBattle || _banditRoad == null) return;
+            _leavingBanditBattle = true;
+            var battleScene = gameObject.scene;
+            var road = _banditRoad;
+            GameSettings.Paused = false;
+            Sound.Stop(SoundChannel.Battle);
+            SceneManager.SetActiveScene(road.gameObject.scene);
+            SceneManager.UnloadSceneAsync(battleScene).completed += _ => {
+                if (road != null) road.ResumeFromBandits(won, failed);
+            };
         }
 
         private void ShowMenu()
@@ -82,6 +153,105 @@ namespace MythicalWars.Game
             StartCoroutine(Switch(() => NewBattle(deck, enemyDeck, null)));
         }
 
+        private void ShowStory() => OpenStorySelection();
+
+        private void OpenStorySelection(Action exitToMenu = null)
+        {
+            StoryScreen.Show(_stage, _art, HamletRouteProgress.HasSave, OpenRouteFromStories,
+                () => StartCoroutine(ResumeWorldRoute()), ResetCampaign, exitToMenu);
+            bool ResetCampaign()
+            {
+                if (_switching || _routeBusy)
+                    return false;
+                if (File.Exists(RouteCampFile) && !CampaignRun.Reset(RouteCampFile))
+                    return false;
+                HamletRouteProgress.ClearSave();
+                OpenCampaign(() => OpenStorySelection(ShowMenu));
+                return true;
+            }
+        }
+
+        private IEnumerator ResumeWorldRoute()
+        {
+            if (_switching || _routeBusy)
+                yield break;
+            _switching = true;
+            yield return IntroCurtain(1, .2f);
+            ClearStage();
+            yield return LoadRoute(true, true);
+        }
+
+        private void StartWarriorIntro(string storyId)
+        {
+            if (_switching || storyId != "Warrior")
+                return;
+            _introRoutine = StartCoroutine(RunWarriorIntro(storyId));
+        }
+
+        private IEnumerator RunWarriorIntro(string storyId)
+        {
+            _switching = true;
+            _warriorIntro.EnableInput();
+            yield return IntroCurtain(1, _warriorIntro.FadeOut);
+            ClearStage();
+
+            WarriorIntro.Assets assets = null;
+            Exception failure = null;
+            yield return _warriorIntro.Load(result => assets = result, error => failure = error);
+            if (failure != null)
+            {
+                _warriorIntro.DisableInput();
+                yield return IntroError(failure, () => StartWarriorIntro(storyId));
+                yield break;
+            }
+
+            var intro = Ui.Rect("SC03", _stage, 0, 0, Ui.Width, Ui.Height);
+            EscapeClose.Add(intro.gameObject, () =>
+            {
+                if (_introRoutine != null)
+                    StopCoroutine(_introRoutine);
+                _introRoutine = null;
+                _warriorIntro.DisableInput();
+                _switching = false;
+                OpenCampaign(() => OpenStorySelection(ShowMenu));
+            });
+            yield return _warriorIntro.Play(intro, assets, IntroCurtain);
+            _warriorIntro.DisableInput();
+            ClearStage();
+            yield return LoadRoute(false, true);
+        }
+
+        private IEnumerator IntroError(Exception error, Action retry)
+        {
+            Debug.LogException(error);
+            var view = Ui.Panel("CampaignIntroError", _stage, null, Color.black, 0, 0, Ui.Width, Ui.Height, true);
+            Ui.Text("Error", view.transform, CardLocalization.Text(
+                "Не удалось открыть кампанию.", "Не ўдалося адкрыць кампанію.",
+                "Nie udało się otworzyć kampanii.", "Could not open the campaign."), 44, 315, 380, 1290, 105);
+            Ui.Button("Retry", view.transform, _art["Board/panel"], Ui.Chosen,
+                CardLocalization.Text("Повторить", "Паўтарыць", "Spróbuj ponownie", "Retry"),
+                32, 500, 568, 432, 88, retry);
+            Ui.Button("Menu", view.transform, _art["Board/panel"], Ui.Dark,
+                CardLocalization.Text("В меню", "У меню", "Do menu", "Back to menu"),
+                32, 988, 568, 432, 88, ShowMenu);
+            yield return IntroCurtain(0, _warriorIntro.FadeIn, keepInputBlocked: true);
+            _curtain.raycastTarget = false;
+            _switching = false;
+            _introRoutine = null;
+        }
+
+        private IEnumerator IntroCurtain(float alpha, float seconds) => IntroCurtain(alpha, seconds, false);
+
+        private IEnumerator IntroCurtain(float alpha, float seconds, bool keepInputBlocked)
+        {
+            _curtain.raycastTarget = true;
+            yield return Draw(alpha, seconds, uninterrupted: true);
+            _curtain.raycastTarget = alpha > 0 || keepInputBlocked;
+        }
+
+
+        private void OpenCampaign(Action next) => StartCoroutine(Switch(next));
+
         private void StartTraining()
         {
             var quest = Quest("Q010");
@@ -105,7 +275,7 @@ namespace MythicalWars.Game
             Flush();
             var save = _store.LoadBattle(_data);
             var onContinue = save == null ? (Action)null : () => ContinueBattle(save);
-            MainMenu.Show(_stage, _art, onContinue, ShowDecks, StartTraining, ShowCollection, Quit, TakeNotice());
+            MainMenu.Show(_stage, _art, onContinue, ShowDecks, StartTraining, ShowCollection, ShowStory, Quit, TakeNotice());
         }
 
         // Problems of reading and a lost write are shown once, in the next menu.
@@ -147,10 +317,18 @@ namespace MythicalWars.Game
             return lines.Count == 0 ? null : string.Join("\n", lines);
         }
 
+        internal const string TriznaDeckId = "sample-necro";
+
+        internal static string SelectionHeroName(DeckDefinition deck) =>
+            deck.DeckId == TriznaDeckId ? HeroArt.TriznaHeroName : deck.HeroName;
+
         internal static string SelectionProfile(DeckDefinition deck)
         {
             return deck.DeckId switch
             {
+                "D_BANDITS_START" => BattleEngine.ShishProfile,
+                "D_YAROMIR_START" => BattleEngine.YaromirStarterProfile,
+                "D_YAROMIR_TEST" => BattleEngine.YaromirProfile,
                 "D_MILL" => BattleEngine.MeneskProfile,
                 "D_FORGE" => BattleEngine.ForgeProfile,
                 "D_VARGIN" => BattleEngine.VarginProfile,
@@ -168,7 +346,7 @@ namespace MythicalWars.Game
                 {
                     TimeMode = TimeMode.Floor,
                     HeroProfiles = new[] { SelectionProfile(deck), SelectionProfile(enemyDeck) },
-                    HeroNames = new[] { deck.HeroName, enemyDeck.HeroName }
+                    HeroNames = new[] { SelectionHeroName(deck), SelectionHeroName(enemyDeck) }
                 }
                 : BattleOptions.ForQuest(Quest(questId));
             var save = new BattleSave(BattleEngine.Create(_data, deck, enemyDeck, options), deck, enemyDeck, questId);
@@ -199,7 +377,8 @@ namespace MythicalWars.Game
                 StartCoroutine(Switch(() => NewBattle(save.PlayerDeck, save.EnemyDeck, save.QuestId)));
             };
             _battle = _stage.gameObject.AddComponent<BattleScreen>();
-            _battle.Show(save.Engine, _art, again, ShowMenu, notice, () => Commit(save));
+            _battle.Show(save.Engine, _art, again, ShowMenu, notice, () => Commit(save),
+                onChooseDecks: save.QuestId == null ? ShowDecks : null);
         }
 
         // The state is taken at once and written in the background; a finished battle is not continued.
@@ -221,6 +400,7 @@ namespace MythicalWars.Game
 
         private void OnDestroy()
         {
+            _warriorIntro.DisableInput();
             _store?.FlushBattle();
         }
 
@@ -257,15 +437,17 @@ namespace MythicalWars.Game
             yield return Draw(0, .35f);
         }
 
-        private IEnumerator Draw(float alpha, float duration)
+        private IEnumerator Draw(float alpha, float duration, bool uninterrupted = false)
         {
             var start = _curtain.color.a;
-            for (var time = 0f; time < duration && (!_switching || alpha > 0); time += Time.unscaledDeltaTime)
+            for (var time = 0f; time < duration && (uninterrupted || !_switching || alpha > 0); time += Time.unscaledDeltaTime)
             {
+                if (uninterrupted && _introRoutine != null && _warriorIntro.ConsumePress())
+                    time = Mathf.Max(time, duration - .12f);
                 _curtain.color = new Color(0, 0, 0, Mathf.Lerp(start, alpha, time / duration));
                 yield return null;
             }
-            if (!_switching || alpha > 0)
+            if (uninterrupted || !_switching || alpha > 0)
                 _curtain.color = new Color(0, 0, 0, alpha);
         }
 

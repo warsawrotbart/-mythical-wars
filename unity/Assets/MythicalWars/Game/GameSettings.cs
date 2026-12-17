@@ -6,7 +6,7 @@ namespace MythicalWars.Game
     // The pace, the motion and the volume are kept in settings.json; the pause lives only while the game runs.
     internal static class GameSettings
     {
-        private const float FastScale = 1.8f;
+        internal static bool Cinematic { get; private set; }
 
         private static SaveStore _store;
         private static bool _fast;
@@ -35,15 +35,15 @@ namespace MythicalWars.Game
             }
         }
 
-        public static bool Fast
+        public static bool Fast => _fast;
+
+        public static void CyclePace()
         {
-            get => _fast;
-            set
-            {
-                _fast = value;
-                Apply();
-                Save();
-            }
+            var wasFast = _fast;
+            _fast = !_fast && !Cinematic;
+            Cinematic = wasFast;
+            Apply();
+            Save();
         }
 
         // Percent, one of SoundCues.VolumeSteps.
@@ -74,6 +74,7 @@ namespace MythicalWars.Game
             _store = store;
             var settings = store.LoadSettings();
             _fast = settings.Fast;
+            Cinematic = !_fast && settings.Cinematic;
             _reducedMotion = settings.ReducedMotion;
             _volume = settings.Volume;
             MusicEnabled = settings.MusicEnabled;
@@ -86,7 +87,7 @@ namespace MythicalWars.Game
         // A failed write keeps the choice for this session.
         private static void Save()
         {
-            _store?.SaveSettings(new SettingsData { Fast = _fast, ReducedMotion = _reducedMotion, Volume = _volume,
+            _store?.SaveSettings(new SettingsData { Fast = _fast, Cinematic = Cinematic, ReducedMotion = _reducedMotion, Volume = _volume,
                 MusicEnabled = MusicEnabled, MusicVolume = MusicVolume });
         }
 
@@ -94,7 +95,7 @@ namespace MythicalWars.Game
         // The pause holds the battle sounds where they are, the buttons ignore it.
         private static void Apply()
         {
-            Time.timeScale = _paused ? 0 : _fast ? FastScale : 1;
+            Time.timeScale = _paused ? 0 : _fast ? 1.5f : Cinematic ? .75f : 1f;
             AudioListener.pause = _paused;
             AudioListener.volume = _volume / 100f;
         }

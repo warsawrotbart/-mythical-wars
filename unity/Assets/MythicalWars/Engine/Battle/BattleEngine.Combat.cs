@@ -36,15 +36,19 @@ namespace MythicalWars.Engine.Battle
             return owner >= 0 && P(owner).Weapon?.CardId == "KNZ-032";
         }
 
+        private bool IsDayForCreatures(int owner) => P(owner).Torchlight || IsDay;
+
         public bool IsLocallyBright(Minion minion)
         {
+            var owner = BoardOwner(minion);
+            if (owner >= 0 && P(owner).Torchlight)
+                return true;
             if (HasBladeOfDawn(minion))
                 return true;
             if (minion.Has(TimedKind.Day))
                 return true;
             if (minion.Has(TimedKind.Night))
                 return false;
-            var owner = BoardOwner(minion);
             if (owner >= 0)
             {
                 var player = P(owner);
@@ -93,6 +97,16 @@ namespace MythicalWars.Engine.Battle
             return _s.TimeMode == TimeMode.Ceil ? (amount + 1) / 2 : amount / 2;
         }
 
+        private bool IsStealthed(Minion minion)
+        {
+            // Keep the aura separate from granted/printed Stealth. Attacking still clears the latter.
+            if (minion.Stealth)
+                return true;
+            var owner = BoardOwner(minion);
+            return owner >= 0 && IsDayForCreatures(owner) && P(owner).BoardList.Any(source =>
+                source != minion && source.CardId == "HLS-008" && source.Health > 0 && !source.Silenced);
+        }
+
         private int AuraAttack(Minion minion, int owner)
         {
             var player = P(owner);
@@ -107,7 +121,7 @@ namespace MythicalWars.Engine.Battle
                     attack++;
                 if (source.CardId == "NEU-004" && source == minion && player.BoardList.Any(other => other.IsPeasant))
                     attack++;
-                if (source.CardId == "NCR-014" && source != minion && minion.IsUndead)
+                if (source.CardId == "NCR-014" && source.Health > 0 && minion.IsUndead)
                     attack++;
                 if (source.CardId == "NEU-027" && minion.IsCat)
                     attack += 2;
@@ -193,7 +207,7 @@ namespace MythicalWars.Engine.Battle
 
         // Summoning.
         private Minion Summon(int owner, CardDefinition card, int bonus = 0, bool taunt = false, bool charge = false,
-            bool withCorpses = false, int? position = null)
+            bool withCorpses = false, int? position = null, bool resurrected = false)
         {
             var player = P(owner);
             if (card == null || player.BoardList.Count >= MaxBoard)
@@ -216,6 +230,7 @@ namespace MythicalWars.Engine.Battle
                 Unsupported = Support(card) == AbilitySupport.Partial,
                 Token = card.Origin == "token" || card.CardId.StartsWith("TKN-", StringComparison.Ordinal),
                 SummonedWithCorpses = withCorpses,
+                WasResurrected = resurrected,
                 SummonedTurn = _s.Turns
             };
             minion.Ready = minion.Charge || HasPrintedRush(minion);
@@ -258,6 +273,8 @@ namespace MythicalWars.Engine.Battle
         private int DamageHero(int owner, int amount, DamageVisual visual = DamageVisual.Default)
         {
             var player = P(owner);
+            if (player.HeroImmune)
+                return 0;
             var packet = Math.Max(0, amount);
             var armorLoss = Math.Min(packet, Math.Max(0, player.Armor));
             var healthLoss = Math.Min(Math.Max(0, player.Health), packet - armorLoss);
@@ -308,12 +325,12 @@ namespace MythicalWars.Engine.Battle
             return restored;
         }
 
-        private int DamageMinion(int owner, string uid, int amount, bool batch = false, DamageVisual visual = DamageVisual.Default, Minion source = null)
+        private int DamageMinion(int owner, string uid, int amount, bool batch = false, DamageVisual visual = DamageVisual.Default, Minion source = null, bool fixedAmount = false)
         {
             var minion = FindMinion(owner, uid);
             if (minion == null)
                 return 0;
-            var packet = Math.Max(0, amount) * IncomingMultiplier(minion);
+            var packet = Math.Max(0, amount) * (fixedAmount ? 1 : IncomingMultiplier(minion));
             var actual = Math.Min(Math.Max(0, minion.Health), packet);
             var poisoned = actual > 0 && HasPoison(source);
             minion.Health -= packet;
@@ -440,8 +457,9 @@ namespace MythicalWars.Engine.Battle
                         reborn.Add((owner, minion));
                         continue;
                     }
-                    RecordDeath(owner, minion);
-                    if (!minion.SummonedWithCorpses)
+                    if (!minion.WasResurrected)
+                        RecordDeath(owner, minion);
+                    if (!minion.SummonedWithCorpses && !minion.WasResurrected)
                         AdjustCorpses(owner, 1, "Гибель " + minion.CardId);
                     Log(minion.Name + " погибает.", "death", owner, minion.CardId);
                     nextLiving.TryGetValue(minion, out var next);
@@ -465,6 +483,7 @@ namespace MythicalWars.Engine.Battle
                 CardId = minion.CardId,
                 Name = minion.Name,
                 Token = minion.Token,
+                SummonedWithCorpses = minion.SummonedWithCorpses,
                 Turn = _s.Turns,
                 Hour = _s.Time,
                 Attack = minion.Attack,
@@ -526,16 +545,29 @@ namespace MythicalWars.Engine.Battle
             Log(source + ": " + (delta > 0 ? "+" : "") + delta + " трупы (всего " + player.Corpses + ").", "resource", owner, null, delta);
         }
 
-        private List<GraveEntry> ResurrectionPool(int owner)
+        private bool IsEligibleForResurrection(GraveEntry entry)
+            => entry != null && !entry.Token && !entry.SummonedWithCorpses && _s.Card(entry.CardId)?.Type == CardType.Creature;
+
+        private List<GraveEntry> ResurrectionPool(int owner, int minCost = 0)
+            => P(owner).GraveyardList.Where(entry => IsEligibleForResurrection(entry) &&
+                (minCost == 0 || _s.Card(entry.CardId).CostType == CostType.Mana && (_s.Card(entry.CardId).CostValue ?? 0) >= minCost)).ToList();
+
+        private bool ResurrectRandom(int owner, int minCost, string source)
         {
-            return P(owner).GraveyardList.Where(entry => !entry.Token && _s.Card(entry.CardId)?.Type == CardType.Creature).ToList();
+            if (P(owner).BoardList.Count >= MaxBoard)
+                return false;
+            var entry = Pick(ResurrectionPool(owner, minCost));
+            if (entry == null || Summon(owner, _s.Card(entry.CardId), resurrected: true) == null)
+                return false;
+            TakeFromGrave(owner, entry.Uid, source);
+            return true;
         }
 
         // Attacks.
         public IReadOnlyList<Target> EligibleAttackTargets(int owner, string attackerUid = null)
         {
             var enemy = Other(owner);
-            var visible = P(enemy).BoardList.Where(minion => !minion.Stealth).ToList();
+            var visible = P(enemy).BoardList.Where(minion => !IsStealthed(minion)).ToList();
             var ignoresTaunt = P(owner).ForestIgnoresTaunt &&
                 (attackerUid == null || FindMinion(owner, attackerUid)?.CreatureType == CreatureType.Beast);
             var taunts = ignoresTaunt ? new List<Minion>() : visible.Where(IsTaunting).ToList();
@@ -548,7 +580,7 @@ namespace MythicalWars.Engine.Battle
         public int HeroAttackValue(int owner)
         {
             var player = P(owner);
-            return (player.Weapon?.Attack ?? 0) + player.TemporaryHeroAttack;
+            return (player.Weapon?.Attack ?? 0) + player.PermanentHeroAttack + player.TemporaryHeroAttack;
         }
 
         // A null attacker means the hero.
@@ -565,10 +597,8 @@ namespace MythicalWars.Engine.Battle
                     ? ActionResult.Fail("Герой не готов атаковать.")
                     : ActionResult.Success;
             var attacker = FindMinion(owner, attackerUid);
-            if (attacker == null || !attacker.Ready || attacker.Attacked || attacker.Has(TimedKind.Frozen))
+            if (attacker == null || !attacker.Ready || attacker.Attacked || attacker.Has(TimedKind.Frozen) || attacker.Has(TimedKind.Tethered))
                 return ActionResult.Fail("Существо не готово атаковать.");
-            if (attacker.CardId == "NCR-009" && target.IsHero)
-                return ActionResult.Fail("Касцяны ваяр не атакует героев.");
             if ((HasPrintedRush(attacker) || HasKasnaRush(owner, attacker)) && attacker.SummonedTurn == _s.Turns && target.IsHero)
                 return ActionResult.Fail("Націск в ход появления разрешает атаковать только существ.");
             if (EffectiveAttack(attacker) <= 0)
@@ -581,16 +611,45 @@ namespace MythicalWars.Engine.Battle
             return Resolve(() => AttackResolved(owner, attackerUid, target));
         }
 
-        private ActionResult AttackResolved(int owner, string attackerUid, Target target, bool forced = false)
+        private bool HasBlackCat() => P(0).BoardList.Concat(P(1).BoardList)
+            .Any(minion => minion.CardId == "NEU-024" && minion.Health > 0 && !minion.Silenced);
+
+        private static bool HasCleave(Minion attacker, Weapon weapon) =>
+            attacker == null ? weapon?.CardId is "ARC-019" or "NCR-029"
+                : !attacker.Silenced && attacker.CardId is "KNZ-040" or "ROG-005";
+
+        private IEnumerable<Minion> CleaveNeighbors(int defendingOwner, Minion defender, Minion attacker)
+        {
+            var board = P(defendingOwner).BoardList;
+            var at = board.IndexOf(defender);
+            if (at < 0) yield break;
+            if (at > 0 && board[at - 1] != attacker) yield return board[at - 1];
+            if (at + 1 < board.Count && board[at + 1] != attacker) yield return board[at + 1];
+        }
+
+        private ActionResult AttackResolved(int owner, string attackerUid, Target target, bool forced = false, bool spendAttack = true)
         {
             var status = forced ? ActionResult.Success : AttackStatus(owner, attackerUid, target);
             if (!status.Ok)
                 return status;
             var player = P(owner);
-            if (!forced && attackerUid != null && (P(0).LakeMist || P(1).LakeMist))
+            Target declaredTarget = null;
+            if (!forced && HasBlackCat())
+            {
+                var targets = AllMinions(minion => minion.Health > 0 && minion.Uid != attackerUid)
+                    .Select(entry => Target.Minion(entry.Owner, entry.Minion.Uid)).ToList();
+                targets.Add(Target.Hero(Other(owner)));
+                if (attackerUid != null)
+                    targets.Add(Target.Hero(owner));
+                var redirected = Pick(targets);
+                if (redirected.Owner != target.Owner || redirected.Kind != target.Kind || redirected.Uid != target.Uid)
+                    declaredTarget = target;
+                target = redirected;
+            }
+            else if (!forced && attackerUid != null && (P(0).LakeMist || P(1).LakeMist))
             {
                 var targets = AllMinions().Where(entry => entry.Minion.Uid != attackerUid &&
-                    (entry.Owner == owner || !entry.Minion.Stealth) && entry.Minion.CardId is not ("TKN-010" or "TKN-016"))
+                    (entry.Owner == owner || !IsStealthed(entry.Minion)) && entry.Minion.CardId is not ("TKN-010" or "TKN-016"))
                     .Select(entry => Target.Minion(entry.Owner, entry.Minion.Uid)).ToList();
                 targets.Add(Target.Hero(0));
                 targets.Add(Target.Hero(1));
@@ -607,7 +666,8 @@ namespace MythicalWars.Engine.Battle
             Minion defender = null;
             if (!forced && target.IsHero && enemy != owner)
                 target = ResolveHeroAttackTraps(enemy, target);
-            Record(BattleStepKind.Attack, owner, attackerUid, attacker?.CardId ?? weapon?.CardId, target);
+            Record(BattleStepKind.Attack, owner, attackerUid, attacker?.CardId ?? weapon?.CardId, target,
+                declaredTarget: declaredTarget);
             if (target.IsHero)
                 dealt = DamageHero(enemy, damage);
             else
@@ -616,25 +676,18 @@ namespace MythicalWars.Engine.Battle
                 var counter = EffectiveAttack(defender);
                 var before = defender.Health;
                 var bogatyrCleave = attacker?.CardId == "KNZ-040" && !attacker.Silenced;
-                var cleave = bogatyrCleave || attacker == null && weapon?.CardId == "ARC-019";
-                var board = P(enemy).BoardList;
-                var defenderIndex = board.IndexOf(defender);
+                var neighbors = HasCleave(attacker, weapon)
+                    ? CleaveNeighbors(enemy, defender, attacker).ToArray() : Array.Empty<Minion>();
                 Together(() =>
                 {
                     dealt = DamageMinion(enemy, defender.Uid, damage, true, source: attacker);
                     counterDealt = attacker == null ? DamageHero(owner, counter) : DamageMinion(owner, attacker.Uid, counter, true, source: defender);
-                    if (cleave)
+                    foreach (var neighbor in neighbors)
                     {
-                        for (var index = Math.Max(0, defenderIndex - 1); index <= Math.Min(board.Count - 1, defenderIndex + 1); index++)
-                        {
-                            if (index == defenderIndex || board[index] == attacker)
-                                continue;
-                            var neighbor = board[index];
-                            var wasAlive = neighbor.Health > 0;
-                            DamageMinion(enemy, neighbor.Uid, damage, true, source: attacker);
-                            if (wasAlive && neighbor.Health <= 0)
-                                cleaveKills++;
-                        }
+                        var wasAlive = neighbor.Health > 0;
+                        DamageMinion(enemy, neighbor.Uid, damage, true, source: attacker);
+                        if (wasAlive && neighbor.Health <= 0)
+                            cleaveKills++;
                     }
                 });
                 died = before > 0 && defender.Health <= 0;
@@ -660,12 +713,13 @@ namespace MythicalWars.Engine.Battle
                     OnWeaponAttack(owner, died, !target.IsHero);
                     // The weapon might have been replaced by an effect.
                     if (player.Weapon == weapon)
-                        SpendDurability(player);
+                        SpendDurability(owner);
                 }
             }
             else
             {
-                attacker.Attacked = true;
+                if (spendAttack)
+                    attacker.Attacked = true;
                 attacker.Stealth = false;
                 if (attacker.CardId == "ZAV-003" && died)
                     Buff(attacker, 0, 1);
@@ -717,18 +771,28 @@ namespace MythicalWars.Engine.Battle
         }
 
         private static bool HasLifesteal(Minion minion)
-            => minion != null && !minion.Silenced && (minion.CardId == "CHR-040" || minion.CardId == "NCR-007");
+            => minion != null && !minion.Silenced && (minion.CardId is "CHR-040" or "NCR-007" or "NCR-010");
 
         private static bool IsHungryKasna(Minion minion)
         {
             return minion != null && !minion.Silenced && minion.CardId == "CHR-040";
         }
 
-        private static void SpendDurability(PlayerState player)
+        private void SpendDurability(int owner)
         {
+            var player = P(owner);
             player.Weapon.Durability--;
             if (player.Weapon.Durability <= 0)
-                player.Weapon = null;
+                RemoveWeapon(owner);
+        }
+
+        private void RemoveWeapon(int owner)
+        {
+            var player = P(owner);
+            var weapon = player.Weapon;
+            player.Weapon = null;
+            if (weapon?.CardId == "KNZ-045" && _tokens.ContainsKey("TKN-021"))
+                CreateHandCard(owner, "TKN-021", "KNZ-045");
         }
 
         // Hero powers.
@@ -737,7 +801,18 @@ namespace MythicalWars.Engine.Battle
             var player = P(owner);
             var bright = IsDay;
             var status = new HeroPowerStatus { Cost = 2, Used = player.HeroPowerUsed };
-            if (player.HeroProfile == ForgeProfile)
+            if (player.HeroProfile is YaromirProfile or YaromirStarterProfile)
+            {
+                status.Id = bright ? HeroPowerId.YaromirSword : HeroPowerId.YaromirShield;
+                status.Name = bright ? "Удар мечом" : "Закрыться щитом";
+                status.Cost = bright && player.HeroProfile == YaromirProfile ? 1 : 2;
+            }
+            else if (player.HeroProfile == ShishProfile)
+            {
+                status.Id = bright ? HeroPowerId.ShishBlade : HeroPowerId.ShishLasso;
+                status.Name = bright ? "Клинок" : "Лассо";
+            }
+            else if (player.HeroProfile == ForgeProfile)
             {
                 status.Id = bright ? HeroPowerId.ForgeWeapon : HeroPowerId.ForgeArmor;
                 status.Name = bright ? "Гартаванне зброі" : "Гартаванне";
@@ -776,7 +851,7 @@ namespace MythicalWars.Engine.Battle
             if (status.Name == null)
                 status.Name = "Сила героя";
             status.Targeted = status.Id is HeroPowerId.WarriorTorch or HeroPowerId.WarlockStrike or HeroPowerId.WarlockDrain or HeroPowerId.VarginStealth
-                or HeroPowerId.TrainingFormation or HeroPowerId.TrainingNightWatch or HeroPowerId.MeneskMillstone;
+                or HeroPowerId.TrainingFormation or HeroPowerId.TrainingNightWatch or HeroPowerId.MeneskMillstone or HeroPowerId.ShishLasso;
             status.Reason = HeroPowerProblem(owner, status);
             status.Ok = status.Reason == null;
             return status;
@@ -811,7 +886,7 @@ namespace MythicalWars.Engine.Battle
             var player = P(owner);
             if (status.Id == HeroPowerId.Unavailable)
                 return "Сила героя для класса «" + player.ClassId + "» не утверждена.";
-            if (status.Id == HeroPowerId.ForgeWeapon && player.Weapon == null)
+            if (status.Id == HeroPowerId.ForgeWeapon && (player.Weapon == null || player.Weapon.CardId == "TKN-021"))
                 return "Нужно экипировать оружие.";
             if ((status.Id is HeroPowerId.TrainingFormation or HeroPowerId.TrainingNightWatch) &&
                 !player.BoardList.Any(minion => minion.IsDruzhina))
@@ -826,7 +901,7 @@ namespace MythicalWars.Engine.Battle
                 return "Недостаточно маны.";
             if (IsSummonPower(status.Id) && player.BoardList.Count >= MaxBoard)
                 return "Нет свободного места на поле.";
-            if (status.Id == HeroPowerId.MeneskMillstone && !P(Other(owner)).BoardList.Any(minion => !minion.Stealth))
+            if (status.Id is (HeroPowerId.MeneskMillstone or HeroPowerId.ShishLasso) && !P(Other(owner)).BoardList.Any(minion => !IsStealthed(minion)))
                 return "Нет доступного вражеского существа.";
             if (status.Id == HeroPowerId.WarriorTorch && !player.BoardList.Any(minion => minion.IsHuman))
                 return "Нет дружелюбного существа «Чалавек» для ФАКЕЛА.";
@@ -846,8 +921,8 @@ namespace MythicalWars.Engine.Battle
             var minion = target.IsHero ? null : FindMinion(target.Owner, target.Uid);
             return HeroPower(owner).Id switch
             {
-                HeroPowerId.MeneskMillstone => target.Owner == Other(owner) && minion != null && !minion.Stealth,
-                HeroPowerId.WarlockStrike or HeroPowerId.WarlockDrain => target.IsHero ? target.Owner == Other(owner) : minion != null && (target.Owner == owner || !minion.Stealth),
+                HeroPowerId.MeneskMillstone or HeroPowerId.ShishLasso => target.Owner == Other(owner) && minion != null && !IsStealthed(minion),
+                HeroPowerId.WarlockStrike or HeroPowerId.WarlockDrain => target.IsHero ? target.Owner == Other(owner) : minion != null && (target.Owner == owner || !IsStealthed(minion)),
                 HeroPowerId.WarriorTorch => target.Owner == owner && minion != null && minion.IsHuman,
                 HeroPowerId.VarginStealth => target.Owner == owner && minion != null,
                 HeroPowerId.TrainingFormation or HeroPowerId.TrainingNightWatch => target.Owner == owner && minion != null && minion.IsDruzhina,
@@ -910,6 +985,18 @@ namespace MythicalWars.Engine.Battle
                     break;
                 case HeroPowerId.TrainingNightWatch:
                     Buff(FindMinion(owner, target.Uid), 0, 2);
+                    break;
+                case HeroPowerId.ShishBlade:
+                    PlayWeapon(owner, _tokens["TKN-024"]);
+                    break;
+                case HeroPowerId.ShishLasso:
+                    AddTimed(FindMinion(target.Owner, target.Uid), TimedKind.Tethered, 0, target.Owner);
+                    break;
+                case HeroPowerId.YaromirSword:
+                    player.TemporaryHeroAttack++;
+                    break;
+                case HeroPowerId.YaromirShield:
+                    GainArmor(owner, 2);
                     break;
                 case HeroPowerId.VarginClaw:
                     player.TemporaryHeroAttack = 1;

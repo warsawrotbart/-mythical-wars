@@ -12,8 +12,24 @@ namespace MythicalWars.Game
     {
         private static readonly float[] ManaY = { 830, 132 };
         private static readonly float[] DeckY = { 800, 40 };
+        private const float DeckCenterX = 1744;
+        private const float DeckFaceOffsetY = 12;
+        private const float DeckFaceWidth = 118;
+        private const float DeckFaceHeight = 170;
+        private const int DeckDepthLayers = 4;
+        private static readonly Vector2 FullDeckEdgeStep = new Vector2(8f, 4.8f);
+        private const float ResourceRight = 1660, ResourceWidth = 82, ResourceGap = 8, ResourceHeight = 38;
+        private const float ResourceHintWidth = 300, ResourceHintHeight = 72;
+        private static readonly Color32 ResourceBronze = new Color32(143, 105, 65, 255);
+        private static readonly Color32 ResourceBronzeHover = new Color32(211, 165, 100, 255);
+
+        internal static Vector2 DeckDrawOrigin(int owner) =>
+            new Vector2(DeckCenterX, -(DeckY[owner] + DeckFaceOffsetY + DeckFaceHeight * .5f));
 
         private readonly BattleArt _art;
+        private readonly bool _preview;
+        private readonly Sprite _opponentBack;
+        private readonly Vector2[] _deckEdgeSteps = { FullDeckEdgeStep, FullDeckEdgeStep };
         private readonly Image _night;
         private readonly Image _mist;
         private readonly Image _dial, _oldDial, _rim, _oldRim, _sun, _moon;
@@ -29,16 +45,23 @@ namespace MythicalWars.Game
         private readonly Image[][] _manaLight = new Image[2][];
         private readonly Ambience _ambience;
         private readonly TextMeshProUGUI[] _manaText = new TextMeshProUGUI[2];
+        private readonly Image[][] _deckCards = new Image[2][];
         private readonly TextMeshProUGUI[] _deckText = new TextMeshProUGUI[2];
-        private readonly TextMeshProUGUI[] _zones = new TextMeshProUGUI[2];
+        private readonly TextMeshProUGUI[] _graveyard = new TextMeshProUGUI[2];
+        private readonly TextMeshProUGUI[] _corpses = new TextMeshProUGUI[2];
+        private RectTransform _resourceHint;
+        private TextMeshProUGUI _resourceHintTitle, _resourceHintBody;
+        private Image _hoveredResource;
         private Glow _endTurnGlow;
         private readonly int[] _shownMana = new int[2];
         private int? _shownTime;
         private Tween _toastTween;
 
-        public BattleField(RectTransform stage, BattleArt art, Action onEndTurn, Action onMenu, Action onEmptyClick)
+        public BattleField(RectTransform stage, BattleArt art, Action onEndTurn, Action onMenu, Action onEmptyClick, bool preview = false)
         {
             _art = art;
+            _preview = preview;
+            _opponentBack = preview ? CardBacks.ForOwner(art, 1) : CardBacks.PickOpponent(art);
             var field = Ui.Image("FieldDay", stage, art["Board/field_day"], 0, 0, Ui.Width, Ui.Height, true);
             field.gameObject.AddComponent<PointerRelay>().Clicked = onEmptyClick;
             _night = Ui.Image("FieldNight", stage, art["Board/field_night"], 0, 0, Ui.Width, Ui.Height);
@@ -62,7 +85,7 @@ namespace MythicalWars.Game
             DividerPart("Divider medallion", 946, 499, 28, 28,
                 new Rect(.5f - halfCut, .5f - centerHeight / 2, 2 * halfCut, centerHeight));
             for (var owner = 0; owner < 2; owner++)
-                CreateSide(stage, owner);
+                CreateSide(stage, owner, onEmptyClick);
 
             const float turnControlSize = 288;
             const float clockDesignSize = 336;
@@ -87,7 +110,9 @@ namespace MythicalWars.Game
             _pointer = Ui.Image("Pointer", clock, art["Board/time_hand"], 0, 0, 22, 145).rectTransform;
             _pointer.pivot = new Vector2(.5068f, .0725f);
             _pointer.anchoredPosition = new Vector2(168, -168);
-            _clock = Ui.Text("ClockText", clock, "", 24, 0, 338, 336, 42, Ui.Gold);
+            _clock = Ui.Text("ClockText", clock, "", 30, 0, 344, 336, 76, Ui.Gold);
+            _clock.enableAutoSizing = false;
+            _clock.lineSpacing = -3;
 
             _endTurnGlow = Glow.Create("EndTurnGlow", stage, EffectSprites.Dot, 1504, 275, 480, 480);
             var endTurn = Ui.Image("EndTurn", stage, art["Board/end_turn"], 1600, 371, turnControlSize, turnControlSize, true);
@@ -124,25 +149,156 @@ namespace MythicalWars.Game
         {
             _toast = Ui.Text("Toast", stage, "", 40, 360, 470, 1200, 90, Ui.Pale);
             _toast.alpha = 0;
+            _resourceHint = Ui.Panel("Resource hint", stage, null, ResourceBronze,
+                0, 0, ResourceHintWidth, ResourceHintHeight).rectTransform;
+            Ui.Panel("Hint background", _resourceHint, null, new Color32(36, 24, 17, 255),
+                1, 1, ResourceHintWidth - 2, ResourceHintHeight - 2);
+            _resourceHintTitle = Ui.Text("Title", _resourceHint, "", 21, 12, 4,
+                ResourceHintWidth - 24, 25, Ui.Gold, TextAlignmentOptions.MidlineLeft, outlined: false);
+            _resourceHintBody = Ui.Text("Explanation", _resourceHint, "", 18, 12, 29,
+                ResourceHintWidth - 24, 37, Ui.Pale, TextAlignmentOptions.MidlineLeft, outlined: false);
+            _resourceHint.gameObject.SetActive(false);
         }
 
-        private void CreateSide(RectTransform stage, int owner)
+        private void CreateSide(RectTransform stage, int owner, Action onEmptyClick)
         {
-            Ui.Panel("ManaPanel", stage, _art["Board/panel"], new Color(0, 0, 0, .62f), 1236, ManaY[owner] - 6, 424, 64).type = Image.Type.Sliced;
+            Ui.Panel("ManaPanel", stage, _art["Board/panel"], new Color(.07f, .09f, .13f, .86f), 1236, ManaY[owner] - 6, 424, 64).type = Image.Type.Sliced;
             _mana[owner] = new Image[BattleEngine.MaxMana];
             _manaLight[owner] = new Image[BattleEngine.MaxMana];
             for (var i = 0; i < BattleEngine.MaxMana; i++)
             {
-                _mana[owner][i] = Ui.Image("Mana", stage, _art["Board/mana_empty"], 1236 + i * 30, ManaY[owner] - 6, 62, 62);
+                _mana[owner][i] = Ui.Image("Mana", stage, _art["Board/mana_empty"], 1234 + i * 30, ManaY[owner] - 8, 66, 66);
                 _manaLight[owner][i] = Ui.Light("ManaLight", stage, EffectSprites.Dot, Color.clear, 1222 + i * 30, ManaY[owner] - 20, 90, 90, true);
             }
-            _manaText[owner] = Ui.Number("ManaText", stage, "", 42, 1548, ManaY[owner] - 3, 112, 56, new Color(.86f, .94f, 1));
-            Ui.Image("Deck", stage, _art["Board/deck"], 1670, DeckY[owner], 148, 208);
-            Ui.Image("DeckBack", stage, _art["Board/card_back"], 1692, DeckY[owner] + 22, 104, 150);
-            Ui.Plate("DeckPlate", stage, 1744, DeckY[owner] + 97, 76, Ui.Gold);
-            _deckText[owner] = Ui.Number("DeckText", stage, "", 46, 1694, DeckY[owner] + 64, 100, 66, Ui.Pale);
-            Ui.Panel("ZonesPanel", stage, EffectSprites.Line, new Color(0, 0, 0, .7f), 1180, ManaY[owner] + 60, 540, 40);
-            _zones[owner] = Ui.Text("Zones", stage, "", 26, 1240, ManaY[owner] + 60, 420, 40, Ui.Gold);
+            _manaText[owner] = Ui.BattleNumber("ManaText", stage, "", 40, 1548, ManaY[owner] - 3, 112, 56, new Color(.86f, .94f, 1));
+            CreateDeck(stage, owner);
+            _graveyard[owner] = CreateResource(stage, owner, false, EffectSprites.Gravestone, onEmptyClick);
+            _corpses[owner] = CreateResource(stage, owner, true, _art["Board/deathrattle"], onEmptyClick);
+        }
+
+        private TextMeshProUGUI CreateResource(RectTransform stage, int owner, bool corpses, Sprite symbol, Action onEmptyClick)
+        {
+            float x = ResourceRight - ResourceWidth - (corpses ? 0 : ResourceWidth + ResourceGap);
+            float y = ManaY[owner] + 60;
+            var border = Ui.Panel((corpses ? "Corpses " : "Graveyard ") + owner,
+                stage, null, ResourceBronze, x, y, ResourceWidth, ResourceHeight, true);
+            var background = Ui.Panel("Resource plaque", border.transform, _art["Board/panel"],
+                new Color32(63, 43, 30, 255), 1, 1, ResourceWidth - 2, ResourceHeight - 2);
+            background.type = Image.Type.Sliced;
+            var icon = Ui.Image("Icon", border.transform, symbol, 7, 5, 28, 28);
+            icon.preserveAspect = true;
+            if (!corpses) icon.color = new Color32(220, 207, 176, 255);
+            var label = Ui.BattleNumber("Count", border.transform, "0", 25, 37, 0,
+                ResourceWidth - 41, ResourceHeight, Ui.Pale);
+            label.characterSpacing = 0;
+            label.fontSizeMin = 14;
+            label.fontSizeMax = 25;
+            label.enableAutoSizing = true;
+            var pointer = border.gameObject.AddComponent<PointerRelay>();
+            pointer.Clicked = onEmptyClick;
+            pointer.Hovered = over =>
+            {
+                border.color = over ? ResourceBronzeHover : ResourceBronze;
+                if (over) ShowResourceHint(border, corpses);
+                else if (_hoveredResource == border)
+                {
+                    _hoveredResource = null;
+                    _resourceHint.gameObject.SetActive(false);
+                }
+            };
+            return label;
+        }
+
+        private void ShowResourceHint(Image resource, bool corpses)
+        {
+            if (_hoveredResource && _hoveredResource != resource)
+                _hoveredResource.color = ResourceBronze;
+            _hoveredResource = resource;
+            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(_resourceHint.parent, resource.rectTransform);
+            var stage = (RectTransform)_resourceHint.parent;
+            var hintX = Mathf.Clamp(bounds.max.x - stage.rect.xMin - ResourceHintWidth, 8, Ui.Width - ResourceHintWidth - 8);
+            var hintY = Mathf.Clamp(stage.rect.yMax - bounds.min.y + 8, 8, Ui.Height - ResourceHintHeight - 8);
+            Ui.Place(_resourceHint, hintX, hintY);
+            _resourceHintTitle.text = corpses
+                ? CardLocalization.Text("Трупы", "Трупы", "Zwłoki", "Corpses")
+                : CardLocalization.Text("Кладбище", "Могілкі", "Cmentarz", "Graveyard");
+            _resourceHintBody.text = corpses
+                ? CardLocalization.Text("Запас трупов, который расходуют некоторые карты.",
+                    "Запас трупаў, які расходуюць некаторыя карты.",
+                    "Zapas zwłok zużywanych przez niektóre karty.",
+                    "Corpses available to spend on certain cards.")
+                : CardLocalization.Text("Сколько погибших существ сейчас на кладбище.",
+                    "Колькі загінулых істот цяпер на могілках.",
+                    "Liczba poległych jednostek, które są teraz na cmentarzu.",
+                    "How many fallen creatures are currently in the graveyard.");
+            _resourceHint.SetAsLastSibling();
+            _resourceHint.gameObject.SetActive(true);
+        }
+
+        internal Vector2 DeckAt(int owner)
+        {
+            var front = _deckCards[owner][0].rectTransform;
+            var parent = (RectTransform)_deckText[owner].transform.parent.parent.parent;
+            var position = (Vector2)parent.InverseTransformPoint(front.position);
+            return position - new Vector2(parent.rect.xMin, parent.rect.yMax);
+        }
+
+        internal Sprite BackFor(int owner) => owner == 1 ? _opponentBack : CardBacks.ForOwner(_art, owner);
+
+        private void CreateDeck(RectTransform stage, int owner)
+        {
+            const float width = 168;
+            const float height = 265;
+            const float counterSize = 56;
+            var deck = Ui.Rect("Deck pile " + owner, stage, DeckCenterX - width * .5f, DeckY[owner], width, height);
+            Ui.Image("Deck stand", deck, _art["Board/deck"], 2, 0, width - 4, 208);
+            Ui.Panel("Contact shadow", deck, EffectSprites.Dot, new Color(.035f, .022f, .015f, .62f),
+                5, 147, width - 10, 52);
+            _deckCards[owner] = new Image[DeckDepthLayers + 1];
+            var back = BackFor(owner);
+            for (var depth = DeckDepthLayers; depth >= 0; depth--)
+            {
+                var shade = 1f - .085f * depth;
+                var layer = Ui.Panel(depth == 0 ? "Front card" : "Deck edge " + depth, deck, back,
+                    new Color(shade, shade, shade, 1),
+                    (width - DeckFaceWidth) * .5f + depth * FullDeckEdgeStep.x,
+                    DeckFaceOffsetY - depth * FullDeckEdgeStep.y, DeckFaceWidth, DeckFaceHeight);
+                layer.preserveAspect = true;
+                layer.enabled = false;
+                _deckCards[owner][depth] = layer;
+            }
+            const float counterTop = 208;
+            var badgeX = (width - counterSize) * .5f;
+            var plaque = Ui.Image("Deck count plaque", deck, _art["Board/end_turn"],
+                badgeX, counterTop, counterSize, counterSize);
+            plaque.preserveAspect = true;
+            _deckText[owner] = Ui.BattleNumber("Cards remaining", plaque.transform, "0", 30, 2, 0,
+                counterSize - 4, counterSize, Ui.Pale);
+            _deckText[owner].characterSpacing = 0;
+        }
+
+        internal void ShowDeck(int owner, int count)
+        {
+            count = Mathf.Max(0, count);
+            var edges = Mathf.Clamp(count - 1, 0, DeckDepthLayers);
+            // Compress the visible edges for every card drawn, keeping the top card and its
+            // animation origin still. Editing the stack's parent transform remains independent.
+            var fullness = Mathf.Clamp01((count - 1) / 29f);
+            var step = Vector2.Lerp(new Vector2(1f, .8f), FullDeckEdgeStep, fullness);
+            var delta = step - _deckEdgeSteps[owner];
+            _deckEdgeSteps[owner] = step;
+            var layers = _deckCards[owner];
+            var back = BackFor(owner);
+            for (var depth = 0; depth < layers.Length; depth++)
+            {
+                layers[depth].enabled = count > 0 && depth <= edges;
+                if (depth != 0 && delta != Vector2.zero)
+                    layers[depth].rectTransform.anchoredPosition += delta * depth;
+                if (layers[depth].sprite != back)
+                    layers[depth].sprite = back;
+            }
+            _deckText[owner].text = count.ToString();
+            _deckText[owner].color = count == 0 ? Ui.Gold * new Color(1, 1, 1, .7f) : Ui.Pale;
         }
 
         public void Show(BattleSnapshot state, bool canAct, bool hasMoves)
@@ -193,7 +349,7 @@ namespace MythicalWars.Game
                 "evening" => CardLocalization.Text("Вечер", "Вечар", "Wieczór", "Evening"),
                 _ => CardLocalization.Text("Ночь", "Ноч", "Noc", "Night")
             };
-            _clock.text = $"<b>{state.Time:00}:00</b> · {phaseLabel}";
+            _clock.text = $"<b>{state.Time:00}:00</b>\n<size=24>{phaseLabel}</size>";
             for (var owner = 0; owner < 2; owner++)
                 ShowSide(state.Sides[owner], owner);
             _endTurn.interactable = canAct;
@@ -237,10 +393,10 @@ namespace MythicalWars.Game
             for (var i = 0; i < BattleEngine.MaxMana; i++)
             {
                 var delay = Math.Abs(i - _shownMana[owner]) * .04f;
-                if (i >= _shownMana[owner] && i < player.Mana && !GameSettings.ReducedMotion)
+                if (!_preview && i >= _shownMana[owner] && i < player.Mana && !GameSettings.ReducedMotion)
                     Tween.Scale(_mana[owner][i].rectTransform, 1.5f, 1, .4f, Ease.OutCubic, startDelay: delay);
                 // A crystal lights up when it fills and flickers out when it is spent.
-                if (i >= _shownMana[owner] != i >= player.Mana)
+                if (!_preview && (i >= _shownMana[owner] != i >= player.Mana))
                 {
                     var light = _manaLight[owner][i];
                     Tween.StopAll(light);
@@ -248,12 +404,14 @@ namespace MythicalWars.Game
                     Tween.Alpha(light, 0, .5f, Ease.OutQuad, startDelay: delay);
                 }
                 _mana[owner][i].sprite = _art[i < player.Mana ? "Board/mana_full" : "Board/mana_empty"];
-                _mana[owner][i].color = i < Math.Max(player.MaxMana, player.Mana) ? Color.white : new Color(1, 1, 1, .3f);
+                _mana[owner][i].color = i < player.Mana ? Color.white : i < player.MaxMana
+                    ? new Color(1, 1, 1, .96f) : new Color(.86f, .92f, 1, .68f);
             }
             _shownMana[owner] = player.Mana;
             _manaText[owner].text = player.Mana + "/" + player.MaxMana;
-            _deckText[owner].text = player.Deck.ToString();
-            _zones[owner].text = CardLocalization.Text("Кладбище: ", "Могілкі: ", "Cmentarz: ", "Graveyard: ") + player.Graveyard + CardLocalization.Text("   Трупы: ", "   Трупы: ", "   Zwłoki: ", "   Corpses: ") + player.Corpses;
+            ShowDeck(owner, player.Deck);
+            _graveyard[owner].text = player.Graveyard.ToString();
+            _corpses[owner].text = player.Corpses.ToString();
         }
 
         public void SetNight(bool night)

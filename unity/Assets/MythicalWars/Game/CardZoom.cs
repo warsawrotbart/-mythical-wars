@@ -2,10 +2,11 @@ using System.Collections.Generic;
 using MythicalWars.Engine.Cards;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace MythicalWars.Game
 {
-    // One card large with its details; any click or Esc closes it.
+    // One card large with its details. Outside clicks and Esc close it.
     internal sealed class CardZoom : MonoBehaviour
     {
         // deck-model.js:11-12.
@@ -25,7 +26,8 @@ namespace MythicalWars.Game
             { CardRarity.Legendary, "Легендарная" }
         };
 
-        public static CardZoom Show(Transform parent, BattleArt art, CardDefinition card)
+        public static CardZoom Show(Transform parent, BattleArt art, CardDefinition card,
+            IReadOnlyList<CardDefinition> browse = null)
         {
             // Denser than the .9 of the contract: blended in linear colour, .9 lets the panels behind show through the text.
             var shade = Ui.Panel("Zoom", parent, null, new Color(.02f, .018f, .015f, .97f), 0, 0, Ui.Width, Ui.Height, true);
@@ -35,6 +37,70 @@ namespace MythicalWars.Game
             close.RightClicked = zoom.Close;
             EscapeClose.Add(shade.gameObject, zoom.Close);
             var window = Ui.Rect("Window", shade.transform, 0, 0, Ui.Width, Ui.Height);
+            RectTransform content = null;
+            Button previous = null;
+            Button next = null;
+            var index = -1;
+            if (browse != null)
+                for (var i = 0; i < browse.Count; i++)
+                    if (browse[i].CardId == card.CardId)
+                    {
+                        index = i;
+                        break;
+                    }
+
+            void Draw(CardDefinition current)
+            {
+                if (content != null)
+                {
+                    content.gameObject.SetActive(false);
+                    Destroy(content.gameObject);
+                }
+                content = Ui.Rect("Card preview", window, 0, 0, Ui.Width, Ui.Height);
+                DrawCard(content, art, current);
+            }
+
+            void Navigate(int delta)
+            {
+                var target = index + delta;
+                if (target < 0 || target >= browse.Count)
+                    return;
+                index = target;
+                Draw(browse[index]);
+                RefreshArrow(previous, index > 0);
+                RefreshArrow(next, index + 1 < browse.Count);
+                previous.transform.SetAsLastSibling();
+                next.transform.SetAsLastSibling();
+            }
+
+            Draw(card);
+            if (index >= 0)
+            {
+                previous = Arrow(window, art, false, () => Navigate(-1), index > 0);
+                next = Arrow(window, art, true, () => Navigate(1), index + 1 < browse.Count);
+            }
+            Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
+            return zoom;
+        }
+
+        private static Button Arrow(RectTransform window, BattleArt art, bool next, System.Action action, bool enabled)
+        {
+            var button = Ui.Button(next ? "Next card" : "Previous card", window, art["Board/panel"], Ui.Dark,
+                next ? ">" : "<", 44, next ? 1785 : 140, 484, 74, 80, action);
+            // Disabled Selectables can otherwise look the same against the dark panel.
+            button.gameObject.AddComponent<CanvasGroup>();
+            RefreshArrow(button, enabled);
+            return button;
+        }
+
+        private static void RefreshArrow(Button button, bool enabled)
+        {
+            button.interactable = enabled;
+            button.GetComponent<CanvasGroup>().alpha = enabled ? 1f : .45f;
+        }
+
+        private static void DrawCard(RectTransform window, BattleArt art, CardDefinition card)
+        {
             var face = CardView.Create(window, art, card.CardId, null, 600);
             Ui.Place(face.Rect, 300, 90);
             face.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
@@ -89,8 +155,6 @@ namespace MythicalWars.Game
             var limit = DeckRules.CopyLimit(card);
             Ui.Text("Copies", window, limit > 0 ? CardLocalization.Text("Копий в колоде: до ", "Копій у калодзе: да ", "Kopii w talii: maks. ", "Copies per deck: up to ") + limit : CardLocalization.Text("В колоду не берётся", "У калоду не бярэцца", "Nie można dodać do talii", "Cannot be added to a deck"), 28, 960, 820, 760, 50, Ui.Pale,
                 TextAlignmentOptions.Left);
-            Ui.PopIn(window, window.gameObject.AddComponent<CanvasGroup>());
-            return zoom;
         }
 
         private static List<string> Glossary(string effect)
@@ -152,7 +216,9 @@ namespace MythicalWars.Game
                 var resource = card.CostType == CostType.Corpses
                     ? CardLocalization.Text("трупы", "трупы", "zwłoki", "Corpses")
                     : CardLocalization.Text("мана", "мана", "mana", "Mana");
-                Add(CardLocalization.Text("Стоимость", "Кошт", "Koszt", "Cost"), $"{card.CostValue} ({resource})");
+                Add(CardLocalization.Text("Стоимость", "Кошт", "Koszt", "Cost"), $"{card.CostValue} ({resource})" + (card.AdditionalCorpseCost > 0
+                    ? $" + {card.AdditionalCorpseCost} ({CardLocalization.Text("трупы", "трупы", "zwłoki", "Corpses")})"
+                    : ""));
             }
             if (card.Attack.HasValue && card.Health.HasValue)
                 Add(CardLocalization.Text("Атака / здоровье", "Атака / здароўе", "Atak / zdrowie", "Attack / health"), $"{card.Attack} / {card.Health}");

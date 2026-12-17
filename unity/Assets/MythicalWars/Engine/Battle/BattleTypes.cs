@@ -187,7 +187,11 @@ namespace MythicalWars.Engine.Battle
         DragonEgg,
         VarginClaw,
         PakRecruit,
-        PakBarricade
+        PakBarricade,
+        YaromirSword,
+        YaromirShield,
+        ShishBlade,
+        ShishLasso
     }
 
     public sealed class HeroPowerStatus

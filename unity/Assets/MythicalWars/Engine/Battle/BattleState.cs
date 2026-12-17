@@ -31,7 +31,8 @@ namespace MythicalWars.Engine.Battle
         Night,
         Attack,
         Frozen,
-        ZeroAttack
+        ZeroAttack,
+        Tethered
     }
 
     public enum HeroPowerToken
@@ -85,6 +86,7 @@ namespace MythicalWars.Engine.Battle
         public bool Unsupported { get; internal set; }
         public bool Token { get; internal set; }
         public bool SummonedWithCorpses { get; internal set; }
+        public bool WasResurrected { get; internal set; }
         public int AuraHealth { get; internal set; }
         public int SummonedTurn { get; internal set; }
         public int HealTriggeredTurn { get; internal set; } = -1;
@@ -124,6 +126,8 @@ namespace MythicalWars.Engine.Battle
         public int CostAdjustment { get; internal set; }
         public int? BurnTurnsLeft { get; internal set; }
         public int BurnStartedAt { get; internal set; }
+        public int? BlockedThroughTurn { get; internal set; }
+        public bool WasResurrected { get; internal set; }
         public bool IsCoin => CardId == BattleEngine.CoinId;
     }
 
@@ -146,6 +150,7 @@ namespace MythicalWars.Engine.Battle
 
     public sealed class GraveEntry
     {
+        public bool SummonedWithCorpses { get; internal set; }
         public string Uid { get; internal set; }
         public string CardId { get; internal set; }
         public string Name { get; internal set; }
@@ -247,6 +252,8 @@ namespace MythicalWars.Engine.Battle
         public int Armor { get; internal set; }
         public bool HeroPowerUsed { get; internal set; }
         public bool HeroAttacked { get; internal set; }
+        internal int PermanentHeroAttack { get; set; }
+        internal bool HeroImmune { get; set; }
         internal int TemporaryHeroAttack { get; set; }
         internal bool ForestIgnoresTaunt { get; set; }
         internal int? FrozenThroughTurn { get; set; }
@@ -262,6 +269,7 @@ namespace MythicalWars.Engine.Battle
         public int NextSpellDiscount { get; internal set; }
         public int EnemySpellTax { get; internal set; }
         public int TurnAttackReduction { get; internal set; }
+        internal bool Torchlight { get; set; }
         public int NextTurnAttackReduction { get; internal set; }
 
         public IReadOnlyList<string> Deck => DeckList;

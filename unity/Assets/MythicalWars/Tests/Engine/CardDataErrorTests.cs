@@ -126,7 +126,7 @@ namespace MythicalWars.Engine.Tests
             Fails(Json(card: Card + "," + Card), "", "", "KNZ-001", "cardId", "duplicate");
             Fails(Json(token: Token + "," + Token), "", "", "TKN-001", "cardId", "duplicate");
             Fails(Json(token: Token.Replace("TKN-001", "KNZ-001")), "", "", "KNZ-001", "cardId", "duplicate");
-            Fails(Json(hero: Hero + "," + Hero), "", "", "Воин", "classId", "duplicate");
+            Fails(Json(hero: Hero + "," + Hero), "", "", "ragvalod", "id", "duplicate");
             Fails(Json(deck: Deck + "," + Deck), "", "", "sample", "deckId", "duplicate");
         }
 

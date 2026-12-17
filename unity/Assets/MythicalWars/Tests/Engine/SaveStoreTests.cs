@@ -55,6 +55,14 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
+        public void CinematicSettingsRoundTrip()
+        {
+            Assert.That(_store.SaveSettings(new SettingsData { Cinematic = true }));
+            var restored = new SaveStore(_root).LoadSettings();
+            Assert.That(restored.Cinematic && !restored.Fast);
+        }
+
+        [Test]
         public void MissingSettingsGiveDefaultsWithoutAFile()
         {
             var settings = _store.LoadSettings();
@@ -77,10 +85,12 @@ namespace MythicalWars.Engine.Tests
             var settings = new SaveStore(_root).LoadSettings();
             Assert.That(settings.Fast, Is.EqualTo(fast));
             Assert.That(settings.ReducedMotion, Is.EqualTo(reducedMotion));
+            Assert.That(settings.MusicEnabled, Is.True);
+            Assert.That(settings.MusicVolume, Is.EqualTo(65));
             var bytes = File.ReadAllBytes(SettingsPath);
             Assert.That(bytes.Take(3), Is.Not.EqualTo(new byte[] { 0xEF, 0xBB, 0xBF }), "UTF-8 without BOM");
             Assert.That(Encoding.UTF8.GetString(bytes), Is.EqualTo(
-                $"{{\"format\":\"mythical-wars-settings\",\"version\":2,\"fast\":{Lower(fast)},\"reducedMotion\":{Lower(reducedMotion)},\"volume\":100}}"));
+                $"{{\"format\":\"mythical-wars-settings\",\"version\":2,\"fast\":{Lower(fast)},\"reducedMotion\":{Lower(reducedMotion)},\"musicEnabled\":true,\"musicVolume\":65,\"volume\":100}}"));
         }
 
         [TestCase(0)]

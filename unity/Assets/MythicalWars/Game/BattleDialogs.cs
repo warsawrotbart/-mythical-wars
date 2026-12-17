@@ -84,7 +84,7 @@ namespace MythicalWars.Game
             }
             confirm = Ui.Button("Confirm", dialog, art["Board/panel"], Ui.Chosen, CardLocalization.Text("Выбрать", "Выбраць", "Wybierz", "Choose"), 36, 720, 930, 240, 80, () =>
             {
-                problem.text = onConfirm(selected.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value.ToList())) ?? "";
+                problem.text = CardLocalization.Label(onConfirm(selected.ToDictionary(pair => pair.Key, pair => (IReadOnlyList<string>)pair.Value.ToList())) ?? "");
                 if (problem.text == "")
                     UnityEngine.Object.Destroy(dialog.gameObject);
                 else
@@ -121,7 +121,7 @@ namespace MythicalWars.Game
             }
         }
 
-        public static void Result(RectTransform stage, BattleArt art, BattleWinner winner, Action onAgain, Action onMenu)
+        public static void Result(RectTransform stage, BattleArt art, BattleWinner winner, Action onAgain, Action onMenu, Action onChooseDecks = null)
         {
             var title = winner == BattleWinner.Player ? CardLocalization.Text("Победа", "Перамога", "Zwycięstwo", "Victory") : winner == BattleWinner.Opponent ? CardLocalization.Text("Поражение", "Паражэнне", "Porażka", "Defeat") : CardLocalization.Text("Ничья", "Нічыя", "Remis", "Draw");
             var dialog = Window(stage, "", "");
@@ -136,8 +136,27 @@ namespace MythicalWars.Game
                 }
             if (!GameSettings.ReducedMotion)
                 Tween.Custom(40f, 12f, 1.4f, value => label.characterSpacing = value, Ease.OutCubic);
-            Ui.Button("Again", dialog, art["Board/panel"], Ui.Chosen, CardLocalization.Text("Ещё раз", "Яшчэ раз", "Zagraj ponownie", "Play again"), 44, 560, 640, 380, 100, onAgain);
-            Ui.Button("Menu", dialog, art["Board/panel"], Ui.Dark, CardLocalization.Text("В меню", "У меню", "Do menu", "Back to menu"), 44, 980, 640, 380, 100, onMenu);
+            var hasDecks = onChooseDecks != null;
+            Ui.Button("Again", dialog, art["Board/panel"], hasDecks ? Ui.Dark : Ui.Chosen,
+                CardLocalization.Text("Ещё раз", "Яшчэ раз", "Zagraj ponownie", "Play again"), 44,
+                hasDecks ? 340 : 560, 640, 380, 100, onAgain);
+            if (hasDecks)
+                Ui.Button("Decks", dialog, art["Board/panel"], Ui.Chosen,
+                    CardLocalization.Text("Выбрать колоду", "Выбраць калоду", "Wybierz talię", "Choose a deck"), 40,
+                    770, 640, 380, 100, onChooseDecks);
+            Ui.Button("Menu", dialog, art["Board/panel"], Ui.Dark,
+                CardLocalization.Text("В меню", "У меню", "Do menu", "Back to menu"), 44,
+                hasDecks ? 1200 : 980, 640, 380, 100, onMenu);
+        }
+
+        public static void CampaignResult(RectTransform stage, BattleArt art, string title, string message,
+            bool won, string button, Action onContinue)
+        {
+            var dialog = Window(stage, "", "");
+            Sound.Play(won ? Sfx.Victory : Sfx.Defeat);
+            Ui.Title("Result", dialog, title, 128, 160, 290, 1600, 190, won ? Ui.Gold : Ui.Red);
+            Ui.Text("CampaignProgress", dialog, message, 42, 250, 500, 1420, 172);
+            Ui.Button("Continue", dialog, art["Board/panel"], Ui.Chosen, button, 42, 735, 720, 450, 96, onContinue);
         }
 
         private static RectTransform Window(RectTransform stage, string title, string hint)

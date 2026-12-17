@@ -17,8 +17,6 @@ namespace MythicalWars.Game
     {
         private const int Me = 0;
         private const int Bot = 1;
-        private const float HandLine = -Ui.Height + 330;
-        private const float RowTop = -530;
 
         private static readonly Color Playable = new Color(1, .74f, .32f, .85f);
         private static readonly Color Selected = new Color(1, .96f, .8f, 1);
@@ -28,6 +26,7 @@ namespace MythicalWars.Game
         private BattleArt _art;
         private BattleField _field;
         private RectTransform _stage;
+        private RectTransform _rowHit;
         private BattleTable _table;
         private BattleEffects _effects;
         private BattlePlayback _playback;
@@ -38,6 +37,8 @@ namespace MythicalWars.Game
         private RectTransform _powerTooltip;
         private Action _onAgain;
         private Action _onMenu;
+        private Action _onChooseDecks;
+        private Action<BattleWinner> _onResult;
         private Func<bool> _onCommit;
         private bool _commitFailed;
         private bool _busy = true;
@@ -53,12 +54,14 @@ namespace MythicalWars.Game
             HeroPower
         }
 
-        public void Show(BattleEngine engine, BattleArt art, Action onAgain, Action onMenu, string notice = null, Func<bool> onCommit = null)
+        public void Show(BattleEngine engine, BattleArt art, Action onAgain, Action onMenu, string notice = null, Func<bool> onCommit = null, Action<BattleWinner> onResult = null, Action onChooseDecks = null)
         {
             _engine = engine;
             _art = art;
             _onAgain = onAgain;
             _onMenu = onMenu;
+            _onChooseDecks = onChooseDecks;
+            _onResult = onResult;
             _onCommit = onCommit;
             _stage = (RectTransform)transform;
             _camera = _stage.GetComponentInParent<Canvas>().worldCamera;
@@ -79,7 +82,10 @@ namespace MythicalWars.Game
             var hand = Layer("Hand");
             _effects = new BattleEffects(Layer("Effects"), board);
             _field.CreateToast(_stage);
-            _table = new BattleTable(board, hand, art) { CardCreated = ConnectCard, MinionCreated = ConnectMinion };
+            _table = new BattleTable(board, hand, art, _field.BackFor(Bot)) { CardCreated = ConnectCard, MinionCreated = ConnectMinion };
+            var layout = Resources.Load<BattleHudLayout>(BattleHudLayout.ResourceName);
+            if (layout != null) layout.Apply(BattleHudPreview.Bind(_stage, _table));
+            _table.PlaceOwnRowHitArea(_rowHit);
             ConnectHero(Bot);
             ConnectHero(Me);
             _playback = new BattlePlayback(_table, _field, _effects, art, engine.State.Cards);
@@ -103,6 +109,7 @@ namespace MythicalWars.Game
         private void CreateBoardZones()
         {
             var zone = Ui.Panel("MyRow", _stage, null, new Color(1, 1, 1, 0), 350, 530, 1220, 200, true);
+            _rowHit = zone.rectTransform;
             zone.gameObject.AddComponent<PointerRelay>().Clicked = () => ClickRow(Pointer());
         }
 
@@ -119,7 +126,7 @@ namespace MythicalWars.Game
             hero.PowerPointer.Hovered = over => HoverPower(owner, over);
             if (owner == Me)
                 hero.TrapHovered = (index, over) => HoverCardMarker(hero.OwnTrapId(index), hero.TrapAt(index), over);
-                hero.RitualHovered = (index, over) => HoverCardMarker(hero.RitualId(index), hero.RitualAt(index), over);
+            hero.RitualHovered = (index, over) => HoverCardMarker(hero.RitualId(index), hero.RitualAt(index), over);
             hero.WeaponPointer.Hovered = over => HoverFace(_engine.State.Players[owner].Weapon?.CardId, hero.Rect, over);
             if (owner != Me)
                 return;
@@ -149,7 +156,7 @@ namespace MythicalWars.Game
         {
             view.Pointer.Clicked = () => ClickMinion(view);
             view.Pointer.RightClicked = () => InspectCard(view.CardId);
-            view.Pointer.Hovered = over => HoverFace(view.CardId, view.Rect, over);
+            view.Pointer.Hovered += over => HoverFace(view.CardId, view.Rect, over);
             view.Pointer.DragStarted = () =>
             {
                 if (!IsTarget(Target.Minion(view.Owner, view.Uid)) && (_selection?.Kind != SourceKind.Attacker || _selection.Uid != view.Uid))
@@ -213,7 +220,7 @@ namespace MythicalWars.Game
 
         private void ClickEmpty()
         {
-            if (_selection?.Kind == SourceKind.Card && _selection.Targets.Count == 0 && Pointer().y > HandLine)
+            if (_selection?.Kind == SourceKind.Card && _selection.Targets.Count == 0 && Pointer().y > _table.PlayAboveHand)
                 ClickRow(Pointer());
             else
                 Cancel();
@@ -223,7 +230,7 @@ namespace MythicalWars.Game
         private bool OverRow()
         {
             var y = Pointer().y;
-            return _selection.IsCreature && (_selection.Targets.Count == 0 ? y > HandLine : y < RowTop && y > RowTop - 220);
+            return _selection.IsCreature && (_selection.Targets.Count == 0 ? y > _table.PlayAboveHand : _table.InOwnTargetedRow(y));
         }
 
         // A creature that needs a target takes its place first, then the target is chosen.
@@ -378,7 +385,7 @@ namespace MythicalWars.Game
                     return;
                 }
             }
-            if (_selection.Kind == SourceKind.Card && _selection.Targets.Count == 0 && Pointer().y > HandLine)
+            if (_selection.Kind == SourceKind.Card && _selection.Targets.Count == 0 && Pointer().y > _table.PlayAboveHand)
                 ClickRow(Pointer());
             else
                 Cancel();
@@ -564,7 +571,7 @@ namespace MythicalWars.Game
                 if (!NextBotAction(steps))
                     break;
                 yield return ShowSteps();
-                yield return new WaitForSeconds(Motion.BotPause);
+                yield return new WaitForSeconds(BattleAnimationSettings.Current.botPause);
             }
             Commit();
             yield return ShowSteps();
@@ -643,7 +650,32 @@ namespace MythicalWars.Game
                     Tween.Delay(this, .15f + i * .25f, screen => screen.Blast(at));
             }
             yield return new WaitForSeconds(1.3f);
-            BattleDialogs.Result(_stage, _art, _engine.State.Winner, _onAgain, _onMenu);
+            OpenResult();
+        }
+
+        private void OpenResult(Action onChooseDecks = null)
+        {
+            if (_onResult != null)
+                _onResult(_engine.State.Winner);
+            else
+                BattleDialogs.Result(_stage, _art, _engine.State.Winner, _onAgain, _onMenu, onChooseDecks);
+        }
+
+        private void Surrender()
+        {
+            if (!_engine.Surrender(Me).Ok)
+                return;
+            StopAllCoroutines();
+            _playback.Abort();
+            _table.StopMotion();
+            if (_pause != null)
+                Destroy(_pause.gameObject);
+            _pause = null;
+            GameSettings.Paused = false;
+            _busy = true;
+            Commit();
+            Refresh();
+            OpenResult(_onChooseDecks);
         }
 
         private void Blast(Vector2 at)
@@ -655,11 +687,11 @@ namespace MythicalWars.Game
 
         private void Pause()
         {
-            if (_pause != null)
+            if (_pause != null || _engine.State.Phase == BattlePhase.Ended)
                 return;
             Cancel();
             EventSystem.current.SetSelectedGameObject(null);
-            _pause = PauseMenu.Open(_stage, _art, _onAgain, _onMenu, Refresh);
+            _pause = PauseMenu.Open(_stage, _art, _onAgain, _onMenu, Surrender, () => { if (!_busy) Refresh(); });
         }
 
         // View.
@@ -843,13 +875,15 @@ namespace MythicalWars.Game
             }
             return id switch
             {
+                HeroPowerId.ShishBlade => CardLocalization.Text("Экипируйте Клинок разбойника 1/2.", "Экіпіруйце Клінок разбойніка 1/2.", "Wyposaż bohatera w Ostrze rozbójnika 1/2.", "Equip a 1/2 Bandit's Blade."),
+                HeroPowerId.ShishLasso => CardLocalization.Text("Выбранное вражеское существо не может атаковать в свой следующий ход.", "Выбраная варожая істота не можа атакаваць у свой наступны ход.", "Wybrana wroga istota nie może atakować w swojej następnej turze.", "A chosen enemy creature cannot attack during its controller's next turn."),
                 HeroPowerId.MeneskMillstone => CardLocalization.Text("Наносит 1 урон выбранному вражескому существу.", "Наносіць 1 страту выбранай варожай істоце.", "Zadaje 1 obrażenie wybranemu wrogiemu stworzeniu.", "Deals 1 damage to a chosen enemy minion."),
                 HeroPowerId.WarriorTorch => CardLocalization.Text("Делает день для выбранного своего существа.", "Робіць дзень для выбранай сваёй істоты.", "Zapewnia dzień wybranemu sojusznikowi.", "Makes it day for a chosen friendly minion."),
                 HeroPowerId.ForgeWeapon => CardLocalization.Text("Твоё оружие получает +1 к атаке и прочности.", "Твая зброя атрымлівае +1 да атакі і трываласці.", "Twoja broń zyskuje +1 ataku i trwałości.", "Your weapon gains +1 Attack and Durability."),
-                HeroPowerId.ForgeArmor => CardLocalization.Text("Твой герой получает 2 брони.", "Твой герой атрымлівае 2 брані.", "Twój bohater zyskuje 2 pancerza.", "Your hero gains 2 Armor."),
+                HeroPowerId.YaromirShield or HeroPowerId.ForgeArmor => CardLocalization.Text("Твой герой получает 2 брони.", "Твой герой атрымлівае 2 брані.", "Twój bohater zyskuje 2 pancerza.", "Your hero gains 2 Armor."),
                 HeroPowerId.TrainingFormation => CardLocalization.Text("Даёт выбранному своему существу +1/+1.", "Дае выбранай сваёй істоце +1/+1.", "Daje wybranemu sojusznikowi +1/+1.", "Give a chosen friendly minion +1/+1."),
                 HeroPowerId.TrainingNightWatch => CardLocalization.Text("Даёт выбранному своему существу +2 здоровья.", "Дае выбранай сваёй істоце +2 здароўя.", "Daje wybranemu sojusznikowi +2 zdrowia.", "Give a chosen friendly minion +2 Health."),
-                HeroPowerId.VarginClaw => CardLocalization.Text("Твой герой получает 1 атаку на этот ход.", "Твой герой атрымлівае 1 атаку на гэты ход.", "Twój bohater zyskuje 1 ataku na tę turę.", "Your hero gains 1 Attack this turn."),
+                HeroPowerId.YaromirSword or HeroPowerId.VarginClaw => CardLocalization.Text("Твой герой получает 1 атаку на этот ход.", "Твой герой атрымлівае 1 атаку на гэты ход.", "Twój bohater zyskuje 1 ataku na tę turę.", "Your hero gains 1 Attack this turn."),
                 HeroPowerId.VarginStealth => CardLocalization.Text("Даёт маскировку выбранному своему существу.", "Дае маскіроўку выбранай сваёй істоце.", "Daje maskowanie wybranemu sojusznikowi.", "Give a chosen friendly minion Stealth."),
                 HeroPowerId.WarlockStrike => CardLocalization.Text("Наносит цели 1 урон.", "Наносіць мэце 1 страту.", "Zadaje celowi 1 obrażenie.", "Deal 1 damage to a target."),
                 HeroPowerId.WarlockDrain => CardLocalization.Text("Наносит цели 1 урон. Если урон нанесён, лечит твоего героя на 1.", "Наносіць мэце 1 страту. Калі страта нанесена, лечыць твайго героя на 1.", "Zadaje celowi 1 obrażenie. Jeśli zada obrażenia, leczy twojego bohatera o 1.", "Deal 1 damage to a target. If damage is dealt, heal your hero for 1."),

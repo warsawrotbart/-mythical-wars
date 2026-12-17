@@ -98,6 +98,7 @@ namespace MythicalWars.Game
 
         public void Burst(Vector2 at, Color color, int count, float speed, float size, float gravity = 500)
         {
+            if (GameSettings.ReducedMotion) return;
             for (var i = 0; i < count; i++)
             {
                 var direction = (Vector2)(Quaternion.Euler(0, 0, Random.Range(0, 360)) * Vector2.right);
@@ -106,8 +107,37 @@ namespace MythicalWars.Game
             }
         }
 
+        internal void IceHit(Vector2 at)
+        {
+            var reduced = GameSettings.ReducedMotion;
+            var ring = Light("Ice impact", EffectSprites.Ring, new Color(.48f, .8f, 1, .56f), at, 156, 156, false);
+            ring.raycastTarget = false;
+            Tween.Alpha(ring, 0, reduced ? .16f : .28f, Ease.OutQuad).OnComplete(ring.gameObject, Object.Destroy);
+            if (reduced)
+                return;
+
+            ring.rectTransform.localScale = Vector3.one * .52f;
+            Tween.Scale(ring.rectTransform, 1, .24f, Ease.OutCubic);
+            var shards = EffectSprites.IceDebris;
+            for (var i = 0; i < shards.Length; i++)
+            {
+                var angle = 22 + i * 87;
+                var direction = (Vector2)(Quaternion.Euler(0, 0, angle) * Vector3.right);
+                var rectSize = i % 2 == 0 ? 53 : 39;
+                var shard = Light("Ice shard", shards[i], new Color(.65f, .86f, 1, .94f), at + direction * 18, rectSize, rectSize);
+                shard.raycastTarget = false;
+                var rect = shard.rectTransform;
+                rect.localRotation = Quaternion.Euler(0, 0, angle - 30);
+                rect.localScale = Vector3.one * .65f;
+                Tween.UIAnchoredPosition(rect, at + direction * (67 + i * 6), .28f, Ease.OutCubic);
+                Tween.Scale(rect, 1, .18f, Ease.OutCubic);
+                Tween.Alpha(shard, 0, .30f, Ease.InQuad).OnComplete(shard.gameObject, Object.Destroy);
+            }
+        }
+
         public void Rise(Vector2 at, Color color, int count)
         {
+            if (GameSettings.ReducedMotion) return;
             for (var i = 0; i < count; i++)
                 _sparks.Add(at + new Vector2(Random.Range(-64, 64), Random.Range(-80, 40)), new Vector2(Random.Range(-15, 15), Random.Range(80, 280)),
                     Random.Range(8, 20), Random.Range(.5f, 1.1f), Vary(color), -60, .04f);
@@ -116,6 +146,7 @@ namespace MythicalWars.Game
         // Puffs that cover the picture: dust, ash, blood.
         public void Smoke(Vector2 at, Color color, int count, float speed, float size, float gravity = -50)
         {
+            if (GameSettings.ReducedMotion) return;
             for (var i = 0; i < count; i++)
             {
                 var direction = (Vector2)(Quaternion.Euler(0, 0, Random.Range(0, 360)) * Vector2.right);
@@ -193,6 +224,7 @@ namespace MythicalWars.Game
 
         public void Shake(float strength)
         {
+            strength *= BattleAnimationSettings.Current.shakeStrength;
             if (GameSettings.ReducedMotion || strength <= 0)
                 return;
             Tween.StopAll(_shaken);
@@ -262,29 +294,36 @@ namespace MythicalWars.Game
         }
 
         // Moves a card in a straight line, turning it face up on the way when it is flipped.
-        public IEnumerator Fly(CardView card, Vector2 to, float scale, float duration, bool flip = false)
+        public IEnumerator Fly(CardView card, Vector2 to, float scale, float duration, bool flip = false, bool faceDown = false)
         {
             var rect = card.Rect;
             Tween.StopAll(rect);
             var from = rect.anchoredPosition;
             var startScale = rect.localScale.y;
             var startAngle = rect.localRotation;
+            var arc = Mathf.Clamp((to.x - from.x) * .075f, -44, 44);
+            var flipped = false;
             for (var time = 0f; !GameSettings.ReducedMotion && time < duration; time += Time.deltaTime)
             {
                 var share = Mathf.SmoothStep(0, 1, time / duration);
-                rect.anchoredPosition = Vector2.Lerp(from, to, share);
-                rect.localRotation = Quaternion.Slerp(startAngle, Quaternion.identity, share);
+                var lift = Mathf.Sin(share * Mathf.PI);
+                rect.anchoredPosition = Vector2.Lerp(from, to, share) + Vector2.up * (Mathf.Abs(arc) * lift);
+                rect.localRotation = Quaternion.Slerp(startAngle, Quaternion.identity, share)
+                    * Quaternion.Euler(0, 0, -arc * .12f * lift);
                 var size = Mathf.Lerp(startScale, scale, share);
                 rect.localScale = new Vector3(flip ? size * Mathf.Abs(Mathf.Cos(Mathf.PI * share)) : size, size, 1);
-                if (flip && share > .5f)
-                    card.TurnOver(false);
+                if (flip && !flipped && share > .5f)
+                {
+                    card.TurnOver(faceDown);
+                    flipped = true;
+                }
                 yield return null;
             }
             rect.anchoredPosition = to;
             rect.localRotation = Quaternion.identity;
             rect.localScale = Vector3.one * scale;
-            if (flip)
-                card.TurnOver(false);
+            if (flip && !flipped)
+                card.TurnOver(faceDown);
         }
 
         // The card burns out in its place.

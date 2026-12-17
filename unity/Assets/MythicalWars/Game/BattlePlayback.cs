@@ -11,10 +11,10 @@ using UnityEngine.UI;
 namespace MythicalWars.Game
 {
     // Shows the steps of an action one after another and ends with the table after the last of them.
-    internal sealed class BattlePlayback
+    internal sealed partial class BattlePlayback
     {
         private const int Me = 0;
-        private const float RevealScale = 1.7f;
+        private static float RevealScale => BattleAnimationSettings.Current.opponentScale;
 
         private static readonly Vector2 Reveal = new Vector2(960, -470);
         private static readonly Vector2 DrawReveal = new Vector2(1420, -560);
@@ -22,6 +22,7 @@ namespace MythicalWars.Game
         private readonly BattleTable _table;
         private readonly BattleField _field;
         private readonly BattleEffects _effects;
+        private readonly BattleVfxLibrary _vfx;
         private readonly BattleArt _art;
         private readonly IReadOnlyDictionary<string, CardDefinition> _cards;
 
@@ -38,6 +39,7 @@ namespace MythicalWars.Game
             _table = table;
             _field = field;
             _effects = effects;
+            _vfx = new BattleVfxLibrary(effects, art);
             _art = art;
             _cards = cards;
         }
@@ -50,14 +52,28 @@ namespace MythicalWars.Game
                 while (i < steps.Count && steps[i].Together)
                     group.Add(steps[i++]);
                 _helpFollows = i < steps.Count && IsHelp(steps[i]);
+                if (_return != null && group[0].Kind != BattleStepKind.Damage)
+                    yield return FinishMiss();
                 yield return Show(group);
             }
+            if (_return != null)
+                yield return FinishMiss();
             Forget();
+        }
+
+        // A prevented hit need not produce a damage step.
+        private IEnumerator FinishMiss()
+        {
+            _return.Invoke();
+            _return = null;
+            _blow = Vector2.zero;
+            yield return new WaitForSeconds(Motion.AttackReturn);
         }
 
         // Leaves nothing of a step that was not shown to the end.
         public void Abort()
         {
+            ClearShade();
             foreach (var card in _made)
                 if (card != null)
                     UnityEngine.Object.Destroy(card.gameObject);
@@ -82,11 +98,8 @@ namespace MythicalWars.Game
             switch (step.Kind)
             {
                 case BattleStepKind.TrapReveal:
-                    Apply(step);
-                    WaterSprite("trap_reveal_burst", _table.Hero(step.Owner).TrapAt(step.Amount), 155, .4f);
-                    if (step.CardId == "ARC-021")
-                        WaterSprite("trap_armor_start", step.Owner == Me ? new Vector2(960, -830) : new Vector2(960, -170), 220, .65f);
-                    return null;
+                    return RevealTrap(step.Owner, step.CardId, _table.Hero(step.Owner).TrapAt(step.Amount),
+                        () => Apply(step));
                 case BattleStepKind.TrapSet:
                     return SetTrap(step);
                 case BattleStepKind.CardPlayed:
@@ -118,23 +131,74 @@ namespace MythicalWars.Game
             }
         }
 
-        private IEnumerator SetTrap(BattleStep step)
+        private CardView BeginCardFlight(BattleStep step, bool faceDown)
         {
-            var slot = step.After.Sides[step.Owner].TrapCount - 1;
-            var destination = _table.Hero(step.Owner).TrapAt(slot);
-            if (!GameSettings.ReducedMotion)
+            var card = _table.TakeCard(step.Uid);
+            if (card == null)
+                card = CreateCard(step.CardId, _table.HandCenter(step.Owner), faceDown, step.Owner);
+            else
+                _made.Add(card);
+            card.transform.SetParent(_effects.Layer, true);
+            card.transform.SetAsLastSibling();
+            card.TurnOver(faceDown);
+            if (step.PlayedCard != null)
+                card.Show(step.PlayedCard);
+            return card;
+        }
+
+        private IEnumerator ShowSpellAtCenter(CardView card, bool mine, Color color,
+            bool flip = false, int spellDamageBonus = 0)
+        {
+            yield return _effects.Fly(card, Reveal, mine ? 1.4f : RevealScale, Motion.PlayTravel, flip);
+            var hold = mine ? Motion.PlayHold : Motion.OpponentReveal;
+            Circle(card, color, mine ? 640 : 760, hold + (mine ? .35f : .3f));
+            if (spellDamageBonus > 0)
+                _effects.Number(Reveal + new Vector2(220, 30), "+" + spellDamageBonus, new Color(.4f, .8f, 1f));
+            if (mine)
+                yield return new WaitForSeconds(hold);
+            else
+                yield return ReadOpponentCard(hold);
+        }
+
+        private static IEnumerator ReadOpponentCard(float hold)
+        {
+            for (float t = 0; t < hold; t += Time.deltaTime)
             {
-                var from = BattleTable.HandCenter(step.Owner);
-                var back = Ui.Image("Hidden trap placement", _effects.Layer, _art["Board/card_back"], from.x - 42, -from.y - 63, 84, 126);
-                var center = new Vector2(960, -540);
-                yield return Tween.UIAnchoredPosition(back.rectTransform, center, .22f, Ease.OutCubic).ToYieldInstruction();
-                _effects.Ring(center, new Color(.38f, .7f, 1f), 105, .24f);
-                yield return Tween.UIAnchoredPosition(back.rectTransform, destination, .26f, Ease.OutCubic).ToYieldInstruction();
-                UnityEngine.Object.Destroy(back.gameObject);
+                if (t >= .35f && !GameSettings.Paused &&
+                    (UnityEngine.InputSystem.Mouse.current?.leftButton.wasPressedThisFrame == true ||
+                     UnityEngine.InputSystem.Keyboard.current?.spaceKey.wasPressedThisFrame == true))
+                    yield break;
+                yield return null;
             }
-            Apply(step);
-            Sound.Play(Sfx.CardPlay);
-            _effects.Ring(destination, new Color(.38f, .7f, 1f), 90, .28f);
+        }
+
+        private void TrialParticles(string key, Vector2 center, float size)
+        {
+            if (GameSettings.ReducedMotion)
+                return;
+            var prefab = Resources.Load<GameObject>("TrialEffects/" + key);
+            if (prefab == null)
+                return;
+
+            var host = Ui.Rect("Trial particles " + key, _effects.Layer, center.x, -center.y, 0, 0);
+            host.gameObject.SetActive(false);
+            // Put particles slightly closer to the camera than the canvas plane.
+            host.localPosition += new Vector3(0, 0, -2);
+            var effect = UnityEngine.Object.Instantiate(prefab, host, false);
+            effect.transform.localPosition = Vector3.zero;
+            effect.transform.localScale *= size;
+            foreach (var behaviour in effect.GetComponentsInChildren<MonoBehaviour>(true))
+                if (behaviour != null)
+                    behaviour.enabled = false;
+            foreach (var particles in effect.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var settings = particles.main;
+                settings.loop = false;
+                settings.useUnscaledTime = false;
+                settings.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            }
+            host.gameObject.SetActive(true);
+            UnityEngine.Object.Destroy(host.gameObject, 2.5f);
         }
 
         private void WaterSprite(string key, Vector2 center, float size, float duration)
@@ -150,7 +214,7 @@ namespace MythicalWars.Game
         private void Apply(BattleStep step)
         {
             _table.Show(step.After, BattleHighlights.None);
-            _field.Show(step.After, false, false);
+            _field?.Show(step.After, false, false);
         }
 
         private Color ColorOf(BattleStep step)
@@ -172,30 +236,41 @@ namespace MythicalWars.Game
         private IEnumerator CardPlayed(BattleStep step)
         {
             var mine = step.Owner == Me;
-            var card = _table.TakeCard(step.Uid) ?? CreateCard(step.CardId, BattleTable.HandCenter(step.Owner), !mine);
-            card.transform.SetParent(_effects.Layer, true);
-            card.transform.SetAsLastSibling();
+            var card = BeginCardFlight(step, faceDown: !mine);
             _played = card;
-            if (step.PlayedCard != null)
-                card.Show(step.PlayedCard);
             Apply(step);
             Sound.Play(Sfx.CardPlay);
             var type = _cards.TryGetValue(step.CardId, out var definition) ? definition.Type : CardType.Spell;
-            var color = ColorOf(step);
+            var color = definition?.Rarity switch
+            {
+                CardRarity.Legendary => Ui.Gold,
+                CardRarity.Epic => new Color(.8f, .4f, 1),
+                CardRarity.Rare => new Color(.3f, .77f, 1),
+                _ => ColorOf(step)
+            };
             if (!mine)
             {
-                yield return _effects.Fly(card, Reveal, RevealScale, Motion.PlayTravel, true);
                 if (type == CardType.Spell)
+                    yield return ShowSpellAtCenter(card, mine, color, flip: true, spellDamageBonus: step.PlayedCard?.SpellDamageBonus ?? 0);
+                else
                 {
-                    Circle(card, color, 760, Motion.OpponentReveal + .3f);
-                    var bonus = step.PlayedCard?.SpellDamageBonus ?? 0;
-                    if (bonus > 0)
-                        _effects.Number(Reveal + new Vector2(220, 30), "+" + bonus, new Color(.4f, .8f, 1f));
+                    yield return _effects.Fly(card, Reveal, RevealScale, Motion.PlayTravel, true);
+                    if (definition?.Rarity is CardRarity.Legendary or CardRarity.Epic or CardRarity.Rare)
+                        Circle(card, color, 740, .65f);
+                    yield return ReadOpponentCard(Motion.OpponentReveal);
                 }
-                yield return new WaitForSeconds(Motion.OpponentReveal);
             }
             if (type == CardType.Creature)
+            {
+                if (mine && !GameSettings.ReducedMotion)
+                {
+                    var lift = Vector2.Lerp(card.Rect.anchoredPosition, Reveal, .34f);
+                    yield return _effects.Fly(card, lift, 1.18f, Motion.PlayTravel * .48f);
+                    if (definition?.Rarity is CardRarity.Legendary or CardRarity.Epic or CardRarity.Rare)
+                        Circle(card, color, 470, .48f);
+                }
                 yield break;
+            }
             if (type == CardType.Weapon)
             {
                 var weapon = _table.Hero(step.Owner).WeaponAt;
@@ -206,11 +281,9 @@ namespace MythicalWars.Game
                 _effects.Burst(weapon, BattleEffects.Might, 16, 320, 18);
             }
             else if (mine)
-            {
-                yield return _effects.Fly(card, Reveal, 1.4f, Motion.PlayTravel);
-                Circle(card, color, 640, Motion.PlayHold + .35f);
-                yield return new WaitForSeconds(Motion.PlayHold);
-            }
+                yield return ShowSpellAtCenter(card, mine, color);
+            if (step.CardId == "ARC-004")
+                TrialParticles("MagicHit", new Vector2(960, -540), 110);
             if (step.CardId == "ARC-020")
                 WaterSprite("whirlpool_active", new Vector2(960, -520), 860, .85f);
             var from = card.Rect.anchoredPosition;
@@ -219,10 +292,32 @@ namespace MythicalWars.Game
             if (type == CardType.Spell)
                 Sound.Play(Sfx.Spell);
             if (_table.At(step.Target) is Vector2 target)
+            {
                 yield return _effects.Bolt(from, target, color);
+                switch (step.CardId)
+                {
+                    case "KNZ-037": _vfx.Show(BattleVfx.Cleanse, target); break;
+                    case "NCR-019": case "KNZ-038": case "ARC-003": _vfx.Show(BattleVfx.Freeze, target); break;
+                    case "KNZ-001": _vfx.Show(BattleVfx.AttackUp, target); break;
+                    case "KNZ-004": _vfx.Show(BattleVfx.HealthUp, target); break;
+                    case "CHR-001": case "NCR-020": _vfx.Show(BattleVfx.Necrotic, target); break;
+                    case "CHR-025": _vfx.Show(BattleVfx.Shield, target); break;
+                }
+                if (step.CardId == "ARC-003")
+                    TrialParticles("IceHit", target, 40);
+            }
             else if (type == CardType.Spell)
             {
-                _effects.Ring(from, color, 700, .6f);
+                var heroAt = _table.Hero(step.Owner).Rect.anchoredPosition;
+                switch (step.CardId)
+                {
+                    case "TKN-030": _vfx.Show(BattleVfx.Shield, heroAt); break;
+                    case "TKN-025": case "TKN-031": _vfx.Show(BattleVfx.AttackUp, heroAt); break;
+                    case "KNZ-047": case "TKN-026": case "KNZ-051": _vfx.Show(BattleVfx.Armor, heroAt); break;
+                    case "ARC-005": case "ARC-006": case "KNZ-057": case "CHR-038":
+                        _vfx.Show(BattleVfx.Wave, from, color); break;
+                    default: _effects.Ring(from, color, 700, .6f); break;
+                }
                 _effects.Glint(from, color, 620, .4f);
                 _effects.Burst(from, color, 26, 520, 22, 60);
                 yield return new WaitForSeconds(.2f);
@@ -230,16 +325,17 @@ namespace MythicalWars.Game
         }
 
         // The circle of a spell turns behind its card.
-        private void Circle(CardView card, Color color, float size, float duration)
+        private RectTransform Circle(CardView card, Color color, float size, float duration)
         {
             var rune = _effects.Rune(card.Rect.anchoredPosition, color, size, duration);
             if (rune != null)
                 rune.SetSiblingIndex(card.transform.GetSiblingIndex());
+            return rune;
         }
 
-        private CardView CreateCard(string cardId, Vector2 at, bool down)
+        private CardView CreateCard(string cardId, Vector2 at, bool down, int owner)
         {
-            var card = CardView.Create(_effects.Layer, _art, cardId, null);
+            var card = CardView.Create(_effects.Layer, _art, cardId, null, back: _field?.BackFor(owner) ?? CardBacks.ForOwner(_art, owner));
             card.Rect.anchoredPosition = at;
             card.Rect.localScale = Vector3.one * .6f;
             foreach (var graphic in card.GetComponentsInChildren<Graphic>(true))
@@ -258,23 +354,32 @@ namespace MythicalWars.Game
         // The bot draws with the same sound: it does not tell the card.
         private IEnumerator Draw(BattleStep step)
         {
+            if (step.Source == "KNZ-060" && !GameSettings.ReducedMotion)
+            {
+                yield return Counsel(step);
+                yield break;
+            }
             Sound.Play(Sfx.CardDraw);
+            if (step.Source == "deck")
+                _field?.ShowDeck(step.Owner, step.After.Sides[step.Owner].Deck);
             if (step.CardId == null)
             {
-                var back = CreateCard(null, BattleTable.Deck(step.Owner), true);
-                yield return _effects.Fly(back, BattleTable.HandCenter(step.Owner), .68f, Motion.DrawReveal);
+                var back = CreateCard(null, (_field?.DeckAt(step.Owner) ?? BattleTable.Deck(step.Owner)), true, step.Owner);
+                yield return _effects.Fly(back, _table.HandCenter(step.Owner), .68f, Motion.DrawReveal);
                 UnityEngine.Object.Destroy(back.gameObject);
                 Apply(step);
                 yield break;
             }
+            if (step.CardId == BattleEngine.CoinId && step.Source != "deck")
+                TrialParticles("Coin", DrawReveal, 34);
             var fromDeck = step.Source == "deck";
-            var card = CreateCard(step.CardId, fromDeck ? BattleTable.Deck(step.Owner) : _table.Hero(step.Owner).Rect.anchoredPosition, fromDeck);
+            var card = CreateCard(step.CardId, fromDeck ? (_field?.DeckAt(step.Owner) ?? BattleTable.Deck(step.Owner)) : _table.Hero(step.Owner).Rect.anchoredPosition, fromDeck, step.Owner);
             _played = card;
             if (!GameSettings.ReducedMotion)
             {
                 yield return _effects.Fly(card, DrawReveal, 1.5f, Motion.DrawReveal, fromDeck);
                 yield return new WaitForSeconds(Motion.DrawHold);
-                yield return _effects.Fly(card, BattleTable.HandCenter(step.Owner) + new Vector2(300, 0), 1, Motion.DrawTravel);
+                yield return _effects.Fly(card, _table.HandPoint(step.Owner, new Vector2(300, 0)), 1, Motion.DrawTravel);
             }
             _played = null;
             _table.Arrive(step.Uid, card.Rect.anchoredPosition);
@@ -284,8 +389,8 @@ namespace MythicalWars.Game
 
         private IEnumerator Discard(BattleStep step)
         {
-            var from = step.Source == "hand" ? BattleTable.HandCenter(step.Owner) : BattleTable.Deck(step.Owner);
-            var card = CreateCard(step.CardId, from, step.CardId == null);
+            var from = step.Source == "hand" ? _table.HandCenter(step.Owner) : (_field?.DeckAt(step.Owner) ?? BattleTable.Deck(step.Owner));
+            var card = CreateCard(step.CardId, from, step.CardId == null, step.Owner);
             Apply(step);
             yield return _effects.Fly(card, Vector2.Lerp(from, Reveal, .6f), 1.3f, Motion.DrawReveal);
             yield return new WaitForSeconds(Motion.DrawHold);
@@ -312,9 +417,24 @@ namespace MythicalWars.Game
             _effects.Glint(hero.PowerAt, color, 300);
             _effects.Burst(hero.PowerAt, color, 18, 300, 18);
             if (step.Owner != Me)
-                _field.Toast(CardLocalization.Text("Соперник: ", "Супернік: ", "Przeciwnik: ", "Opponent: ") + CardLocalization.HeroPowerName(step.Source));
+                _field?.Toast(CardLocalization.Text("Соперник: ", "Супернік: ", "Przeciwnik: ", "Opponent: ") + CardLocalization.HeroPowerName(step.Source));
+            var power = step.After.Sides[step.Owner].PowerId;
+            var destination = _table.At(step.Target) ?? hero.Rect.anchoredPosition;
+            if (power is HeroPowerId.ShishBlade or HeroPowerId.ShishLasso or HeroPowerId.YaromirSword or HeroPowerId.YaromirShield)
+            {
+                yield return _vfx.Power(power, hero.PowerAt, hero.Rect.anchoredPosition, hero.WeaponAt, destination);
+                yield break;
+            }
             if (_table.At(step.Target) is Vector2 target)
-                yield return _effects.Bolt(hero.PowerAt, target, color);
+            {
+                if (power == HeroPowerId.WarlockStrike)
+                {
+                    _vfx.Show(BattleVfx.Lightning, target);
+                    yield return new WaitForSeconds(.25f);
+                }
+                else
+                    yield return _effects.Bolt(hero.PowerAt, target, color);
+            }
             else
                 yield return new WaitForSeconds(Motion.PlayHold);
         }
@@ -324,11 +444,11 @@ namespace MythicalWars.Game
             Apply(step);
             if (!(_table.At(step.Target) is Vector2 to))
                 yield break;
-            Sound.Play(Sfx.Attack);
-            if (step.CardId == "ARC-019" && !step.Target.IsHero)
-                WaterSprite("cleave_sweep", to + new Vector2(70, -75), 380, .45f);
             if (GameSettings.ReducedMotion)
+            {
+                Sound.Play(Sfx.Attack);
                 yield break;
+            }
             var minion = _table.Minion(step.Uid);
             var hero = _table.Hero(step.Owner);
             var rect = minion != null ? minion.Rect : hero.Rect;
@@ -338,6 +458,8 @@ namespace MythicalWars.Game
             }
             rect.SetAsLastSibling();
             var path = to - rect.anchoredPosition;
+            var declaredPath = _table.At(step.DeclaredTarget) is Vector2 declared
+                ? declared - rect.anchoredPosition : path;
             _blow = path.normalized;
             _attacker = step.Owner;
             _return = () =>
@@ -345,7 +467,16 @@ namespace MythicalWars.Game
                 if (rect != null)
                     Move(Vector2.zero, Motion.AttackReturn, Ease.OutCubic);
             };
-            yield return Move(-_blow * 34, Motion.AttackPrepare, Ease.OutQuad).ToYieldInstruction();
+            var windup = Motion.AttackPrepare + (minion == null ? BattleAnimationSettings.Current.heroWindup : 0);
+            yield return Move(-declaredPath.normalized * (minion == null ? 46 : 32), windup, Ease.OutQuad).ToYieldInstruction();
+            Sound.Play(Sfx.Attack);
+            if (step.DeclaredTarget != null && (declaredPath - path).sqrMagnitude > 1)
+            {
+                yield return Move(declaredPath * .2f, .12f, Ease.OutQuad).ToYieldInstruction();
+                _effects.Ring(to, BattleEffects.Magic, 130, .25f);
+            }
+            if ((step.CardId is "ARC-019" or "ROG-005" or "KNZ-040") && !step.Target.IsHero)
+                WaterSprite("cleave_sweep", to, 380, .45f);
             yield return Move(path * Mathf.Max(.3f, 1 - 90 / Mathf.Max(1, path.magnitude)), Motion.AttackLunge, Ease.InCubic).ToYieldInstruction();
         }
 
@@ -383,6 +514,8 @@ namespace MythicalWars.Game
                 Sound.Play(Sfx.Buff);
             _effects.Shake(strongest >= 3 ? Math.Min(18, strongest * 2.5f) : 0);
             _blow = Vector2.zero;
+            if (_return != null)
+                pause = Mathf.Max(pause, Motion.AttackReturn);
             _return?.Invoke();
             _return = null;
             // A row of buffs or healing goes in a quick wave.
@@ -396,13 +529,23 @@ namespace MythicalWars.Game
 
         private void Hurt(BattleStep step, Vector2 at)
         {
-            if (_return != null)
-                _effects.Slash(at, new Color(1, .82f, .6f));
+            var force = Mathf.InverseLerp(1, 8, step.Amount);
+            if (step.Amount >= 3)
+                _effects.Ring(at, new Color(1, .52f, .16f, .68f), Mathf.Lerp(155, 340, force), .32f);
+            if (step.DamageVisual == DamageVisual.Ice)
+                _vfx.Show(BattleVfx.IceHit, at);
+            else if (step.DamageVisual == DamageVisual.Fire)
+                _vfx.Show(BattleVfx.Explosion, at);
+            else if (step.DamageVisual is DamageVisual.Poison or DamageVisual.Infection)
+                _vfx.Show(BattleVfx.Poison, at);
             else
-                _effects.Glint(at, new Color(1, .7f, .5f), 240, .25f);
-            _effects.Smoke(at, new Color(.36f, .02f, .02f, .8f), 4 + Math.Min(8, step.Amount), 220 + step.Amount * 20, 46, 600);
+            {
+                _vfx.Show(_return != null ? BattleVfx.Slash : BattleVfx.Impact, at);
+                _effects.Smoke(at, new Color(.36f, .02f, .02f, .8f), 4 + Math.Min(8, step.Amount), 220 + step.Amount * 20, 46, 600);
+                _effects.Burst(at, BattleEffects.Ember, 8 + Math.Min(24, step.Amount * 3), 320 + step.Amount * 30, 18);
+            }
+            // Draw the damage indicator over the impact, not behind it.
             _effects.Number(at, "−" + step.Amount, BattleEffects.Harm);
-            _effects.Burst(at, BattleEffects.Ember, 8 + Math.Min(24, step.Amount * 3), 320 + step.Amount * 30, 18);
             if (step.DamageVisual == DamageVisual.Fire)
                 _effects.Glint(at, new Color(1f, .48f, .12f), 235, .3f);
             else if (step.DamageVisual == DamageVisual.Infection)
@@ -411,7 +554,7 @@ namespace MythicalWars.Game
                 _effects.Edge(new Color(.75f, .04f, .02f, Mathf.Min(.7f, .3f + step.Amount * .06f)));
             var minion = _table.Minion(step.Target.Uid);
             // The attacker is on its way back.
-            var blow = step.Owner == _attacker ? Vector2.zero : _blow;
+            var blow = step.Owner == _attacker ? Vector2.zero : _blow * Mathf.Lerp(.55f, 1.45f, force);
             if (step.Target.IsHero)
             {
                 _table.Hero(step.Owner).Hurt();
@@ -433,11 +576,17 @@ namespace MythicalWars.Game
             if (heal)
             {
                 _effects.Number(at, "+" + step.Amount, BattleEffects.Life);
-                _effects.Ring(at, new Color(color.r, color.g, color.b, .6f), 240, .5f);
+                _vfx.Show(BattleVfx.Heal, at);
             }
             else
                 _effects.Glint(at + new Vector2(0, 40), color, 220, .35f);
-            _effects.Rise(at, color, 22);
+            if (!heal)
+            {
+                if (!step.Target.IsHero && step.After.Sides[step.Target.Owner].Board.Any(m => m.Uid == step.Target.Uid && m.Cursed))
+                    _vfx.Show(BattleVfx.Curse, at);
+                else
+                    _effects.Rise(at, color, 22);
+            }
             if (step.Target.IsHero)
                 _table.Hero(step.Owner).Flash(color, .5f);
             else
@@ -461,22 +610,36 @@ namespace MythicalWars.Game
                 _played = null;
                 UnityEngine.Object.Destroy(card.gameObject);
             }
-            if (step.CardId == "TKN-018")
+            if (!GameSettings.ReducedMotion && step.CardId == "TKN-018")
                 WaterSprite("hatch_reveal", place + new Vector2(70, -75), 205, .6f);
-            else if (step.CardId == "TKN-020")
+            else if (!GameSettings.ReducedMotion && step.CardId == "TKN-020")
                 WaterSprite("trap_guard_summon_ring", place + new Vector2(70, -75), 230, .55f);
+            var attack = step.After.Sides[step.Owner].Board.First(minion => minion.Uid == step.Uid).Attack;
+            var power = Mathf.Clamp(attack, 0, 10);
+            var arrival = Color.Lerp(ColorOf(step), new Color(1, .9f, .7f), .5f);
+            _vfx.Show(BattleVfx.Summon, place, arrival);
+            if (step.CardId == "NEU-028")
+                _vfx.Show(BattleVfx.Fireball, place);
             view.Appear();
             Sound.Play(Sfx.Summon);
             if (!GameSettings.ReducedMotion)
                 yield return new WaitForSeconds(Motion.Summon);
-            var attack = step.After.Sides[step.Owner].Board.First(minion => minion.Uid == step.Uid).Attack;
-            _effects.Pillar(place, Color.Lerp(ColorOf(step), new Color(1, .9f, .7f), .5f), 420 + attack * 24);
-            _effects.Ring(place, new Color(1, .86f, .62f, .5f), 280 + attack * 14);
+            _effects.Ring(place, new Color(1, .86f, .62f, .5f), 250 + power * 14);
             _effects.Smoke(place + new Vector2(0, -70), new Color(.5f, .45f, .38f, .4f), 9, 260, 90, 30);
-            _effects.Burst(place + new Vector2(0, -60), new Color(1, .8f, .5f, .8f), 10 + attack * 2, 300, 16, 200);
-            _effects.Shake(attack >= 5 ? 10 : 0);
-            yield return new WaitForSeconds(.12f);
+            _effects.Burst(place + new Vector2(0, -60), arrival, 10 + power * 2, 300, 16, 200);
+            _effects.Shake(power >= 5 ? 10 : 0);
+            yield return new WaitForSeconds(BattleAnimationSettings.Current.landing);
         }
+
+        private static Color DeathColor(CreatureType? type) => type switch
+        {
+            CreatureType.Spirit => new Color(.35f, .85f, 1f),
+            CreatureType.Undead or CreatureType.Myartsvyak => new Color(.38f, 1, .44f),
+            CreatureType.Beast => new Color(.65f, .78f, .25f),
+            CreatureType.Nechysts or CreatureType.Nyachystsik => new Color(.8f, .08f, .27f),
+            CreatureType.Dragon => new Color(1f, .25f, .04f),
+            _ => new Color(1f, .6f, .25f)
+        };
 
         private IEnumerator Death(BattleStep step)
         {
@@ -487,10 +650,23 @@ namespace MythicalWars.Game
                 if (view == null)
                     continue;
                 died = true;
-                view.Die().OnComplete(view.gameObject, UnityEngine.Object.Destroy);
                 var at = view.Rect.anchoredPosition;
-                _effects.Smoke(at, new Color(BattleEffects.Ash.r, BattleEffects.Ash.g, BattleEffects.Ash.b, .6f), 10, 150, 120, -140);
-                _effects.Rise(at, BattleEffects.Ember, 26);
+                CreatureType? type = _cards.TryGetValue(view.CardId, out var card) ? card.CreatureType : null;
+                var tint = DeathColor(type);
+                var spirit = type == CreatureType.Spirit;
+                if (view.HasDeathrattle)
+                {
+                    _effects.Ring(at, Ui.Gold, 250, .48f);
+                    _effects.Glint(at, Ui.Gold, 180, .35f);
+                }
+                view.Die(tint, spirit).OnComplete(view.gameObject, UnityEngine.Object.Destroy);
+                var smoke = Color.Lerp(BattleEffects.Ash, tint, spirit ? .6f : .22f);
+                smoke.a = .45f;
+                _effects.Smoke(at, smoke, 9, 128, 95, -140);
+                if (type is CreatureType.Dragon or CreatureType.Beast)
+                    _effects.Burst(at, tint, 22, 245, 20, 320);
+                else
+                    _effects.Rise(at, tint, spirit ? 32 : 18);
             }
             if (died)
                 Sound.Play(Sfx.Death);

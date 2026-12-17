@@ -17,6 +17,9 @@ namespace MythicalWars.Engine.Cards
             QuestId = questId;
         }
 
+        public DeckDefinition WithCards(IReadOnlyList<DeckEntry> cards) =>
+            new DeckDefinition(DeckId, Name, ClassId, Class, Source, cards, HeroName, QuestId);
+
         public string DeckId { get; }
         public string Name { get; }
         public string ClassId { get; }

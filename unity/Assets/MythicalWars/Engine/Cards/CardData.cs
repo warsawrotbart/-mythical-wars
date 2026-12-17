@@ -82,8 +82,8 @@ namespace MythicalWars.Engine.Cards
             foreach (var card in cards)
                 cardsById.Add(card.CardId, card);
 
-            var classes = new HashSet<string>(StringComparer.Ordinal);
-            var heroes = ReadSection(root, "heroes", (item, where) => ReadHero(item, where, classes));
+            var heroIds = new HashSet<string>(StringComparer.Ordinal);
+            var heroes = ReadSection(root, "heroes", (item, where) => ReadHero(item, where, heroIds));
             var deckIds = new HashSet<string>(StringComparer.Ordinal);
             var decks = ReadSection(root, "decks", (item, where) => ReadDeck(item, where, cardsById, deckIds));
             var decksById = new Dictionary<string, DeckDefinition>(StringComparer.Ordinal);
@@ -113,12 +113,13 @@ namespace MythicalWars.Engine.Cards
             return new CardDefinition(fields.AsReadOnly());
         }
 
-        private static HeroDefinition ReadHero(JObject item, string where, HashSet<string> classes)
+        private static HeroDefinition ReadHero(JObject item, string where, HashSet<string> heroIds)
         {
             CheckFields(item, where, HeroFields, HeroFields);
             var classId = Text(item, where, "classId");
-            CheckUnique(classes, where, "classId", classId);
-            return new HeroDefinition(classId, Class(where, classId), Id(item, where, "id"), Text(item, where, "name"),
+            var heroId = Id(item, where, "id");
+            CheckUnique(heroIds, where, "id", heroId);
+            return new HeroDefinition(classId, Class(where, classId), heroId, Text(item, where, "name"),
                 Number(item, where, "health"), Number(item, where, "armor"));
         }
 

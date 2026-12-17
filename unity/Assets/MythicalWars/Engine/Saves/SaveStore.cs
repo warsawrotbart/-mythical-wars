@@ -104,6 +104,8 @@ namespace MythicalWars.Engine.Saves
                 ["musicVolume"] = settings.MusicVolume,
                 ["volume"] = settings.Volume
             };
+            if (settings.Cinematic && !settings.Fast)
+                root["cinematic"] = true;
             return Write(SettingsPath, SaveJson.Write(root));
         }
 
@@ -276,6 +278,8 @@ namespace MythicalWars.Engine.Saves
             var legacy = root["version"] is JValue { Value: long number } && number == LegacySettingsVersion;
             SaveJson.CheckHeader(root, SettingsFormat, legacy ? LegacySettingsVersion : SettingsVersion);
             var fields = legacy ? LegacySettingsFields : SettingsFields;
+            if (!legacy && root["cinematic"] != null)
+                fields = fields.Append("cinematic").ToArray();
             if (!legacy && root["musicEnabled"] != null)
                 fields = fields.Append("musicEnabled").ToArray();
             if (!legacy && root["musicVolume"] != null)
@@ -284,6 +288,7 @@ namespace MythicalWars.Engine.Saves
             return new SettingsData
             {
                 Fast = SaveJson.Flag(root, "", "fast"),
+                Cinematic = root["cinematic"] != null && SaveJson.Flag(root, "", "cinematic"),
                 ReducedMotion = SaveJson.Flag(root, "", "reducedMotion"),
                 MusicEnabled = root["musicEnabled"] == null || SaveJson.Flag(root, "", "musicEnabled"),
                 MusicVolume = root["musicVolume"] == null ? 65 : SaveJson.Number(root, "", "musicVolume", 0, FullVolume),

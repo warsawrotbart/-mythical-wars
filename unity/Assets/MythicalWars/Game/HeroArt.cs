@@ -6,6 +6,13 @@ namespace MythicalWars.Game
 {
     internal static class HeroArt
     {
+        private static Sprite _shishPortrait, _shishBlade, _shishLasso;
+        private static Sprite _yaromirPortrait;
+        private static Sprite _yaromirDay;
+        private static Sprite _yaromirNight;
+        private static Sprite _triznaPortrait;
+        internal const string TriznaHeroName = "Предводитель навцев";
+
         public static Sprite Portrait(BattleArt art, CardClass heroClass, bool day)
         {
             switch (heroClass)
@@ -23,6 +30,13 @@ namespace MythicalWars.Game
 
         public static Sprite BattlePortrait(BattleArt art, string heroName, CardClass heroClass, bool day)
         {
+            if (heroName == TriznaHeroName && heroClass == CardClass.Necromancer)
+                return TriznaPortrait(art);
+            if (heroName == "Шиш")
+                return ResourceSprite("Shish/Portrait", ref _shishPortrait) ?? Portrait(art, heroClass, day);
+            if (heroName == "Яромир")
+                return YaromirSprite("Yaromir_portrait_v02", ref _yaromirPortrait);
+
             var key = heroName switch
             {
                 "Пакацігарошак" => "HeroPortraits/H-06",
@@ -37,12 +51,35 @@ namespace MythicalWars.Game
             return (key == null ? null : art.Find(key)) ?? Portrait(art, heroClass, day);
         }
 
+        private static Sprite TriznaPortrait(BattleArt art)
+        {
+            var original = art.CardIllustration("NCR-014");
+            if (original == null)
+                return art.Portrait("NCR-014");
+            if (_triznaPortrait != null && _triznaPortrait.texture == original.texture)
+                return _triznaPortrait;
+            // Top half of the full illustration: eyes and face stay readable in the small deck medallion.
+            var source = original.rect;
+            var size = Mathf.Round(Mathf.Min(source.width, source.height) * .49f);
+            var x = source.xMin + Mathf.Round(source.width * .53f - size * .5f);
+            var y = source.yMax - Mathf.Round(source.height * .135f) - size;
+            _triznaPortrait = Sprite.Create(original.texture, new Rect(x, y, size, size),
+                new Vector2(.5f, .5f), original.pixelsPerUnit, 0, SpriteMeshType.FullRect);
+            _triznaPortrait.name = "Trizna - leader of the Nawcy";
+            _triznaPortrait.hideFlags = HideFlags.DontSave;
+            return _triznaPortrait;
+        }
+
         public static Sprite BattlePower(BattleArt art, HeroPowerId power, CardClass heroClass, bool day)
         {
             return power switch
             {
                 HeroPowerId.Unavailable => null,
+                HeroPowerId.ShishBlade => ResourceSprite("Shish/Blade", ref _shishBlade),
+                HeroPowerId.ShishLasso => ResourceSprite("Shish/Lasso", ref _shishLasso),
+                HeroPowerId.YaromirSword => YaromirSprite("Yaromir_power_day_v03", ref _yaromirDay),
                 HeroPowerId.ForgeWeapon => art.Find("AbilityIcons/A-08"),
+                HeroPowerId.YaromirShield => YaromirSprite("Yaromir_power_night_v01", ref _yaromirNight),
                 HeroPowerId.ForgeArmor => art.Find("AbilityIcons/A-09"),
                 HeroPowerId.DragonEgg => art.Find("AbilityIcons/HP-DRAGON-EGG"),
                 HeroPowerId.MeneskMillstone => art.Find("AbilityIcons/A-05"),
@@ -57,6 +94,22 @@ namespace MythicalWars.Game
                 HeroPowerId.TrainingNightWatch => art.Find("AbilityIcons/A-10"),
                 _ => Power(art, heroClass, day)
             };
+        }
+
+        private static Sprite YaromirSprite(string name, ref Sprite sprite) => ResourceSprite("Story/Yaromir/" + name, ref sprite);
+
+        private static Sprite ResourceSprite(string name, ref Sprite sprite)
+        {
+            if (sprite != null)
+                return sprite;
+
+            var texture = Resources.Load<Texture2D>(name);
+            if (texture != null)
+            {
+                sprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(.5f, .5f));
+                sprite.name = name;
+            }
+            return sprite;
         }
 
         public static Sprite Power(BattleArt art, CardClass heroClass, bool day)

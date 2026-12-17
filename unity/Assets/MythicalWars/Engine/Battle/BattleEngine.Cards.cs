@@ -10,14 +10,18 @@ namespace MythicalWars.Engine.Battle
         private const string FireSpirit = "ZAV-005";
         private const string DeckPrefix = "deck:";
         private const string GravePrefix = "grave:";
-        private const string BoardPrefix = "board:";
         private const string ZavPrefix = "zav:";
         private const string TargetPrefix = "target:";
 
         private static readonly string[] ZavIds = { "ZAV-001", "ZAV-002", "ZAV-003", "ZAV-004", FireSpirit };
 
-        private static readonly HashSet<string> SupportedSpells = new HashSet<string>
+        private static readonly string[] FatherLessons = { "TKN-025", "TKN-026", "TKN-027", "TKN-028", "TKN-029", "TKN-030", "TKN-031" };
+
+        private static readonly HashSet<string> SupportedSpells = new HashSet<string>(FatherLessons)
         {
+            "ROG-011", "ROG-012", "ROG-013", "ROG-014", "ROG-015", "ROG-017",
+            "KNZ-046", "KNZ-047", "KNZ-048", "KNZ-049", "KNZ-050", "KNZ-051", "KNZ-052", "KNZ-053",
+            "KNZ-054", "KNZ-055", "KNZ-056", "KNZ-057", "KNZ-058", "KNZ-059", "KNZ-060", "KNZ-061",
             "KNZ-001", "KNZ-004", "KNZ-011", "KNZ-014", "KNZ-026", "KNZ-031", "KNZ-036", "KNZ-037", "KNZ-038",
             "CHR-001", "CHR-003", "CHR-005", "CHR-008", "CHR-010", "CHR-018", "CHR-025", "CHR-037",
             "NEU-013", "NEU-015", "NEU-016", "NEU-018", "NEU-020", "NEU-021", "NEU-023",
@@ -29,6 +33,7 @@ namespace MythicalWars.Engine.Battle
 
         private static readonly HashSet<string> SupportedCreatures = new HashSet<string>
         {
+            "ROG-002", "ROG-003", "ROG-004", "ROG-005", "ROG-006", "ROG-007", "ROG-008", "ROG-010",
             "KNZ-005", "KNZ-013", "KNZ-017", "KNZ-019", "KNZ-023", "KNZ-024", "KNZ-027", "KNZ-028", "KNZ-034", "KNZ-035",
             "CHR-002", "CHR-004", "CHR-007", "CHR-009", "CHR-017", "CHR-026", "CHR-027", "CHR-028", "CHR-012", "CHR-013", "CHR-016", "CHR-020", "CHR-023", "CHR-024", "CHR-030", "CHR-032", "CHR-033",
             "CHR-034", "CHR-035", "CHR-036",
@@ -40,12 +45,13 @@ namespace MythicalWars.Engine.Battle
             "NCR-001", "NCR-002", "NCR-003", "NCR-004", "NCR-007", "NCR-008", "NCR-009", "NCR-010", "NCR-011", "NCR-013", "NCR-014",
             "KNZ-010", "KNZ-022", "KNZ-007", "CHR-031", "HLS-004", "HLS-006", "HLS-007", "HLS-008", "HLS-009",
             "CHR-022", "CHR-029", "CHR-039", "CHR-040", "CHR-041", "CHR-042", "CHR-043", "CHR-045",
-            "KNZ-040", "KNZ-041", "KNZ-042", "KNZ-043", "KNZ-044", "NCR-015", "NEU-033", "NEU-028", "NEU-030", "NEU-032", "ARC-010", "ARC-012", "ARC-013", "ARC-016", "ARC-017"
+            "KNZ-040", "KNZ-041", "KNZ-042", "KNZ-043", "KNZ-044", "TKN-022", "NCR-015", "NEU-033", "NEU-028", "NEU-030", "NEU-032", "ARC-010", "ARC-012", "ARC-013", "ARC-016", "ARC-017"
         };
 
         private static readonly HashSet<string> SupportedWeapons = new HashSet<string>
         {
-            "KNZ-006", "KNZ-018", "KNZ-021", "KNZ-029", "KNZ-032", "KNZ-033",
+            "ROG-020", "TKN-024",
+            "KNZ-045", "TKN-021", "KNZ-006", "KNZ-018", "KNZ-021", "KNZ-029", "KNZ-032", "KNZ-033",
             "NEU-011", "NEU-012", "CHR-006", "CHR-011", "CHR-015", "CHR-019", "NCR-029", "NCR-030", "ARC-019"
         };
 
@@ -61,23 +67,26 @@ namespace MythicalWars.Engine.Battle
         // Cards whose effect needs a decision of the player. A draw "з калоды" is automatic.
         private static readonly HashSet<string> ChoiceSpells = new HashSet<string>
         {
-            "KNZ-015", "CHR-014", "CHR-021", "NEU-017", "NCR-021", "TKN-007"
+            "CHR-014", "CHR-021", "NEU-017", "NCR-021", "TKN-007"
         };
 
         private static readonly Dictionary<string, TargetMode> Targets = new Dictionary<string, TargetMode>
         {
+            { "ROG-004", TargetMode.AnyMinion }, { "ROG-006", TargetMode.EnemyMinion }, { "ROG-013", TargetMode.EnemyMinion },
             { "KNZ-001", TargetMode.OwnHuman }, { "KNZ-004", TargetMode.AnyHuman }, { "KNZ-011", TargetMode.OwnMinion },
-            { "ARC-001", TargetMode.AnyMinion }, { "ARC-002", TargetMode.EnemyMinion }, { "ARC-003", TargetMode.Any },
+            { "ARC-001", TargetMode.EnemyMinion }, { "ARC-002", TargetMode.EnemyMinion }, { "ARC-003", TargetMode.Any },
             { "KNZ-014", TargetMode.EnemyMinion }, { "KNZ-038", TargetMode.EnemyMinion },
             { "CHR-001", TargetMode.AnyMinion }, { "CHR-008", TargetMode.OwnMinion }, { "CHR-025", TargetMode.OwnMinion },
             { "NEU-013", TargetMode.OwnPeasant }, { "NEU-015", TargetMode.EnemyMinion }, { "NEU-023", TargetMode.Any },
             { "NCR-018", TargetMode.OwnMinion }, { "NCR-019", TargetMode.EnemyMinion }, { "NCR-020", TargetMode.AnyMinion },
-            { "NCR-023", TargetMode.OwnMinion }, { "NCR-024", TargetMode.EnemyWeak },
+            { "NCR-023", TargetMode.OwnMinion }, { "NCR-024", TargetMode.EnemyMinion },
             { "KNZ-017", TargetMode.OwnMinion }, { "CHR-024", TargetMode.EnemyMinion }, { "CHR-036", TargetMode.EnemyMinion },
             { "NCR-010", TargetMode.EnemyMinion },
-            { "CHR-015", TargetMode.OwnMinion }, { "KNZ-037", TargetMode.OwnMinion }, { "ZAV-005", TargetMode.EnemyMinion },
-            { "CHR-031", TargetMode.EnemyMinion }, { "CHR-028", TargetMode.EnemyMinion }, { "CHR-017", TargetMode.EnemyAttackAtMostThree },
-            { "NEU-048", TargetMode.Any }
+            { "KNZ-037", TargetMode.OwnMinion }, { "ZAV-005", TargetMode.EnemyMinion },
+            { "CHR-031", TargetMode.EnemyMinion }, { "CHR-028", TargetMode.EnemyMinion }, { "CHR-017", TargetMode.AnyMinion },
+            { "NEU-048", TargetMode.Any },
+            { "KNZ-048", TargetMode.AnyMinion }, { "KNZ-055", TargetMode.Any },
+            { "KNZ-056", TargetMode.AnyMinion }, { "KNZ-058", TargetMode.EnemyMinion }
         };
 
         private static bool NeedsSpellChoice(string cardId)
@@ -102,9 +111,7 @@ namespace MythicalWars.Engine.Battle
         {
             if (cardId == "NEU-008")
                 return P(owner).Weapon == null ? TargetMode.None : TargetMode.OwnPeasant;
-            if (cardId == "CHR-017" && !IsDay)
-                return TargetMode.AnyMinion;
-            if (cardId == "CHR-007" && !IsDay)
+            if (cardId == "CHR-007" && !IsDayForCreatures(owner))
                 return TargetMode.EnemyMinion;
             return Targets.TryGetValue(cardId, out var mode) ? mode : TargetMode.None;
         }
@@ -116,10 +123,14 @@ namespace MythicalWars.Engine.Battle
                 return true;
             if (target == null || !target.HasOwner)
                 return false;
+            if (cardId == "KNZ-055" && target.Owner == owner)
+                return false;
             if (target.IsHero)
                 return mode == TargetMode.Any;
             var minion = FindMinion(target.Owner, target.Uid);
-            if (minion == null || minion.Stealth && target.Owner != owner)
+            if (minion == null || IsStealthed(minion) && target.Owner != owner)
+                return false;
+            if (cardId == "KNZ-058" && minion.Health >= minion.MaxHealth)
                 return false;
             switch (mode)
             {
@@ -148,7 +159,7 @@ namespace MythicalWars.Engine.Battle
         private Target RandomSpellTarget(int owner, string cardId)
         {
             var mode = ModeOf(owner, cardId);
-            var targets = AllMinions().Where(entry => entry.Owner == owner || !entry.Minion.Stealth)
+            var targets = AllMinions().Where(entry => entry.Owner == owner || !IsStealthed(entry.Minion))
                 .Where(entry => mode switch
                 {
                     TargetMode.AnyHuman or TargetMode.OwnHuman => entry.Minion.IsHuman,
@@ -162,6 +173,8 @@ namespace MythicalWars.Engine.Battle
                 targets.Add(Target.Hero(0));
                 targets.Add(Target.Hero(1));
             }
+            if (cardId is "KNZ-055" or "KNZ-058")
+                targets.RemoveAll(target => !IsCardTarget(owner, cardId, target));
             return targets.Count == 0 ? null : Pick(targets);
         }
 
@@ -190,21 +203,17 @@ namespace MythicalWars.Engine.Battle
             ChoiceStep step;
             switch (card.CardId)
             {
-                case "KNZ-015":
-                    step = Step("human", "До двух дружелюбных существ «Чалавек»",
-                        BoardOptions(owner, minion => minion.IsHuman), 2, upTo: true);
-                    break;
                 case "CHR-014":
                     step = Step("spirits", "До двух Духов стоимостью не более 2 маны для призыва",
                         DeckOptions(owner, other => IsSpiritCard(other) && other.CostType == CostType.Mana && (other.CostValue ?? 0) <= 2),
                         Math.Min(2, free));
                     break;
                 case "CHR-021":
-                    step = Step("spirits", "До трёх разных погибших Духов", GraveOptions(owner, IsSpiritCard), Math.Min(3, free),
+                    step = Step("spirits", "До трёх разных погибших Духов", GraveOptions(owner, IsSpiritCard, resurrection: true), Math.Min(3, free),
                         distinct: true, upTo: true);
                     break;
                 case "NEU-017":
-                    step = Step("peasants", "Два разных погибших Селянина", GraveOptions(owner, IsPeasantCard), Math.Min(2, free), distinct: true);
+                    step = Step("peasants", "Два разных погибших Селянина", GraveOptions(owner, IsPeasantCard, resurrection: true), Math.Min(2, free), distinct: true);
                     break;
                 case "NCR-021":
                     step = Step("grave", "Собственное нетокенное существо стоимостью до 4 маны",
@@ -240,7 +249,7 @@ namespace MythicalWars.Engine.Battle
             var enemyBoard = P(Other(owner)).BoardList;
             if (ids.Contains(FireSpirit) && enemyBoard.Count > 0)
                 steps.Add(new ChoiceStep("fireTarget", "ВОГНЕННЫ ДУХ · выберите вражеское существо (если выбрана эта карта)",
-                    enemyBoard.Where(minion => !minion.Stealth)
+                    enemyBoard.Where(minion => !IsStealthed(minion))
                         .Select(minion => new ChoiceOption(TargetPrefix + minion.Uid, minion.CardId, minion.Name, 0,
                             minion.Attack + "/" + minion.Health + " · поле противника"))
                         .ToList(),
@@ -265,22 +274,14 @@ namespace MythicalWars.Engine.Battle
                 .ToList();
         }
 
-        private List<ChoiceOption> GraveOptions(int owner, Func<CardDefinition, bool> filter)
+        private List<ChoiceOption> GraveOptions(int owner, Func<CardDefinition, bool> filter, bool resurrection = false)
         {
             return P(owner).GraveyardList
                 .Select(grave => (Grave: grave, Card: _s.Card(grave.CardId)))
-                .Where(entry => !entry.Grave.Token && entry.Card != null && filter(entry.Card))
+                .Where(entry => !entry.Grave.Token && entry.Card != null && filter(entry.Card) &&
+                    (!resurrection || IsEligibleForResurrection(entry.Grave)))
                 .Select(entry => new ChoiceOption(GravePrefix + entry.Grave.Uid, entry.Card.CardId, entry.Card.Name, entry.Card.CostValue ?? 0,
                     "Погибшее существо"))
-                .ToList();
-        }
-
-        private List<ChoiceOption> BoardOptions(int owner, Func<Minion, bool> filter)
-        {
-            return P(owner).BoardList
-                .Where(filter)
-                .Select(minion => new ChoiceOption(BoardPrefix + minion.Uid, minion.CardId, minion.Name, _s.Card(minion.CardId)?.CostValue ?? 0,
-                    minion.Attack + "/" + minion.Health + " · на поле"))
                 .ToList();
         }
 
@@ -362,9 +363,6 @@ namespace MythicalWars.Engine.Battle
                         if (!IsDay)
                             Buff(spirit, 1, 1);
                         break;
-                    case "KNZ-015":
-                        AddTimed(FindMinion(owner, entry.Id.Substring(BoardPrefix.Length)), TimedKind.Day, 0, owner);
-                        break;
                     case "NCR-021":
                         TakeFromGrave(owner, entry.Id.Substring(GravePrefix.Length), "Карта NCR-021");
                         if (player.HandList.Count >= MaxHand)
@@ -380,14 +378,18 @@ namespace MythicalWars.Engine.Battle
                         }
                         break;
                     case "CHR-021":
-                        var returned = Summon(owner, _s.Card(entry.CardId));
+                        var returned = Summon(owner, _s.Card(entry.CardId), resurrected: true);
                         if (returned != null)
+                        {
+                            TakeFromGrave(owner, entry.Id.Substring(GravePrefix.Length), card.CardId);
                             AddTimed(returned, TimedKind.Night, 0, owner, 2);
+                        }
                         break;
                     case "NEU-017":
-                        var ghost = Summon(owner, _s.Card(entry.CardId));
+                        var ghost = Summon(owner, _s.Card(entry.CardId), resurrected: true);
                         if (ghost != null)
                         {
+                            TakeFromGrave(owner, entry.Id.Substring(GravePrefix.Length), card.CardId);
                             ghost.CreatureType = CreatureType.Spirit;
                             ghost.Affinity = TimeAffinity.Night;
                         }
@@ -439,6 +441,8 @@ namespace MythicalWars.Engine.Battle
             var card = _s.Card(hand.CardId);
             status.Cost = CurrentCost(owner, hand);
             status.Support = Support(card);
+            if (hand.BlockedThroughTurn >= _s.Turns)
+                return "Эту карту можно разыграть с вашего следующего хода.";
             if (card.CostType == CostType.Mana && status.Cost > player.Mana)
                 return "Недостаточно маны.";
             if (card.CostType == CostType.Corpses && status.Cost > player.Corpses)
@@ -464,7 +468,7 @@ namespace MythicalWars.Engine.Battle
             status.TargetMode = ModeOf(owner, card.CardId);
             if (status.TargetMode != TargetMode.None && !HasTargets(owner, card.CardId))
             {
-                if (card.Type != CardType.Creature && card.CardId != "CHR-015")
+                if (card.Type != CardType.Creature)
                     return "Нет подходящей цели для карты.";
                 status.TargetMode = TargetMode.None;
             }
@@ -477,15 +481,20 @@ namespace MythicalWars.Engine.Battle
             var player = P(owner);
             if (status.Support == AbilitySupport.Unavailable)
                 return "Эффект заклинания ещё не реализован или текст изменён относительно библиотеки.";
+            if (card.CardId == "KNZ-046" && player.Weapon == null)
+                return "Нужно экипировать оружие.";
+            if ((card.CardId is "KNZ-052" or "KNZ-053" or "KNZ-054" or "KNZ-057" or "TKN-028") &&
+                (player.Weapon == null || player.Weapon.CardId == "TKN-021"))
+                return "Нужно экипировать исправное оружие.";
+            if (card.CardId == "KNZ-059" && player.BoardList.Count >= MaxBoard)
+                return "На поле уже семь существ.";
             if (card.Form == SpellForm.Trap && (player.Traps.Count >= 3 || player.Traps.Contains(card.CardId)))
                 return "Для этой ловушки нет свободного места или она уже выставлена.";
-            if (card.CardId == "NCR-025" && player.Corpses < 3)
-                return "Условие ритуала: минимум три трупа.";
-            if ((card.CardId == "NCR-027" || card.CardId == "TKN-007") && player.BoardList.Count >= MaxBoard)
+            if (card.AdditionalCorpseCost > player.Corpses)
+                return "Нужно трупов: " + card.AdditionalCorpseCost + ".";
+            if (card.CardId == "TKN-007" && player.BoardList.Count >= MaxBoard)
                 return "Нет места для оживления.";
-            if (card.CardId == "NCR-027" && ResurrectionPool(owner).Count == 0)
-                return "В вашем кладбище нет подходящих существ.";
-            if ((card.CardId == "NCR-026" || card.CardId == "NCR-028") &&
+            if ((card.CardId is "NCR-026" or "NCR-027" or "NCR-028") &&
                 _s.RitualList.Count(ritual => ritual.Owner == owner) + _s.ScheduledList.Count(task => task.Owner == owner && task.IsRitual) >= 3)
                 return "Уже ожидают три Ритуала.";
             return null;
@@ -518,6 +527,8 @@ namespace MythicalWars.Engine.Battle
             var card = _s.Card(hand.CardId);
             if (card.CardId == "NEU-048" && target == null)
                 return ActionResult.Fail("Выберите существо или героя для лечения.", true);
+            if (card.CardId == "CHR-017" && status.TargetMode != TargetMode.None && target == null)
+                return ActionResult.Fail("Выберите существо, которое Хапун заберёт в руку.", true);
             var needsTarget = status.TargetMode != TargetMode.None || target != null && Targets.ContainsKey(card.CardId);
             if (needsTarget && (target != null || card.Type == CardType.Spell || card.Type == CardType.Weapon) && !IsCardTarget(owner, card.CardId, target))
                 return ActionResult.Fail("Нужна подходящая цель.", true);
@@ -530,6 +541,8 @@ namespace MythicalWars.Engine.Battle
                 AdjustCorpses(owner, -status.Cost, "Стоимость карты " + card.CardId);
             else
                 player.Mana -= status.Cost;
+            if (card.AdditionalCorpseCost > 0)
+                AdjustCorpses(owner, -card.AdditionalCorpseCost, "Стоимость карты " + card.CardId);
             player.HandList.Remove(hand);
             if (card.Form == SpellForm.Trap)
             {
@@ -537,7 +550,9 @@ namespace MythicalWars.Engine.Battle
                 player.Traps.Add(card.CardId);
                 player.SpellHistory.Add(card.CardId);
                 Log(Who(owner) + " выставляет ловушку.", "trap-set", owner);
-                Record(BattleStepKind.TrapSet, owner);
+                var visible = owner == Viewer;
+                Record(BattleStepKind.TrapSet, owner, visible ? uid : null, visible ? card.CardId : null,
+                    playedCard: visible && RecordsSteps ? SnapshotCard(owner, hand) : null);
                 return ActionResult.Success;
             }
             Record(BattleStepKind.CardPlayed, owner, uid, hand.CardId, target,
@@ -552,9 +567,9 @@ namespace MythicalWars.Engine.Battle
             if (card.Type == CardType.Spell)
                 player.NextSpellDiscount = 0;
             if (card.Type == CardType.Creature)
-                PlayCreature(owner, card, target, choices, position);
+                PlayCreature(owner, card, target, choices, position, card.CostType == CostType.Corpses && status.Cost > 0, hand.WasResurrected);
             else if (card.Type == CardType.Weapon)
-                PlayWeapon(owner, card, target);
+                PlayWeapon(owner, card);
             else
             {
                 CastSpell(owner, card, target, choices);
@@ -568,23 +583,25 @@ namespace MythicalWars.Engine.Battle
             return ActionResult.Success;
         }
 
-        private void PlayCreature(int owner, CardDefinition card, Target target, IReadOnlyDictionary<string, IReadOnlyList<string>> choices, int? position)
+        private void PlayCreature(int owner, CardDefinition card, Target target, IReadOnlyDictionary<string, IReadOnlyList<string>> choices, int? position, bool paidCorpses, bool wasResurrected)
         {
-            var minion = Summon(owner, card, withCorpses: card.CostType == CostType.Corpses, position: position);
+            var minion = Summon(owner, card, withCorpses: paidCorpses, position: position, resurrected: wasResurrected);
             if (minion.Unsupported)
                 Log(card.Name + ": способность реализована не полностью.");
             if ((!minion.Unsupported || card.CardId == PartialCreature) && (target != null || !Targets.ContainsKey(card.CardId)))
                 OnMinionPlayed(owner, minion, target, choices);
         }
 
-        private void PlayWeapon(int owner, CardDefinition card, Target target)
+        private void PlayWeapon(int owner, CardDefinition card)
         {
             var weapon = new Weapon(card.CardId, card.Name, card.Attack ?? 0, card.Durability ?? 0);
+            if (P(owner).Weapon != null)
+                RemoveWeapon(owner);
             P(owner).Weapon = weapon;
             if (Support(card) != AbilitySupport.Complete)
                 Log(card.Name + ": дополнительная способность пока не реализована.");
             else
-                OnWeaponPlayed(owner, weapon, target);
+                OnWeaponPlayed(owner, weapon);
         }
     }
 }

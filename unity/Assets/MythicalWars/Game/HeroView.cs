@@ -7,9 +7,17 @@ using UnityEngine.UI;
 
 namespace MythicalWars.Game
 {
-    // Hero, weapon and hero power; the layout of battlefield-v02/hero/layout.json at 0.48.
+    // Compact battle HUD shared by both hero seats.
     internal sealed class HeroView : MonoBehaviour
     {
+        private readonly System.Collections.Generic.Dictionary<Transform, Vector3> _badgeScales =
+            new System.Collections.Generic.Dictionary<Transform, Vector3>();
+
+        private const float BodyWidth = 576, BodyHeight = 245;
+        private const float WeaponX = 71, WeaponY = 45, WeaponWidth = 125, WeaponHeight = 130;
+        private const float PowerX = 382, PowerY = 43, PowerWidth = 127, PowerHeight = 134;
+        private const float StatSize = 56, RightStatX = 324, HealthY = 176, ArmorY = 111;
+
         private BattleArt _art;
         private Glow _glow;
         private Glow _powerGlow;
@@ -21,9 +29,11 @@ namespace MythicalWars.Game
         private Image _attackProtection;
         private readonly GameObject[] _trapMarkers = new GameObject[3];
         private readonly Image[] _ritualMarkers = new Image[3];
+        private RectTransform _heroFrame;
         private Glow _frozenGlow;
         private GameObject _armor;
         private Image _powerArt;
+        private Vector3 _powerArtBaseline = Vector3.one;
         private RawImage _powerBack;
         private Image _powerSurface;
         private GameObject _attackBadge;
@@ -50,12 +60,12 @@ namespace MythicalWars.Game
 
         public static HeroView Create(Transform parent, BattleArt art, int owner, float x, float y)
         {
-            var rect = Ui.Rect("Hero " + owner, parent, x, y, 576, 245);
+            var rect = Ui.Rect("Hero " + owner, parent, x, y, BodyWidth, BodyHeight);
             var view = rect.gameObject.AddComponent<HeroView>();
             view.Rect = rect;
             view._art = art;
             view.Owner = owner;
-            view.Body = Ui.Rect("Body", rect, 0, 0, 576, 245);
+            view.Body = Ui.Rect("Body", rect, 0, 0, BodyWidth, BodyHeight);
             view._home = view.Body.anchoredPosition;
             view._group = view.Body.gameObject.AddComponent<CanvasGroup>();
             view.CreateHero(view.Body);
@@ -70,20 +80,22 @@ namespace MythicalWars.Game
             var portraitMask = FrameMask("Portrait", rect, "hero", 195, 10, 186, 211, out var pointer);
             _portrait = Ui.Image("Portrait", portraitMask, null, 23, 38, 140, 157);
             var frame = Ui.Image("Frame", rect, _art["Board/hud_hero_frame"], 195, 10, 186, 211);
-            _frozenGlow = MythicalWars.Game.Glow.Around("Frozen hero", frame.rectTransform, _art["Board/water_freeze_hero_active"]);
+            _heroFrame = frame.rectTransform;
+            _frozenGlow = MythicalWars.Game.Glow.Around("Frozen hero", _heroFrame, _art["Board/water_freeze_hero_active"]);
             _flash = Ui.Light("Flash", rect, EffectSprites.Dot, Color.clear, 138, -34, 300, 300);
-            Ui.Image("Heart", rect, _art["Board/health"], 176, 148, 88, 84);
-            _health = Ui.Number("Health", rect, "", 46, 170, 158, 100, 66);
-            var armor = Ui.Rect("Armor", rect, 314, 150, 70, 90);
+            var health = Ui.Rect("Health badge", rect, RightStatX, HealthY, StatSize, StatSize);
+            Ui.Image("Heart", health, _art["Board/health"], 0, 0, StatSize, StatSize).preserveAspect = true;
+            _health = BadgeNumber("Health", health, 34);
+            var armor = Ui.Rect("Armor", rect, RightStatX, ArmorY, StatSize, StatSize);
             _armor = armor.gameObject;
-            Ui.Image("Shield", armor, _art["Board/armor"], 0, 0, 70, 88);
-            _armorValue = Ui.Number("ArmorValue", armor, "", 40, -10, 11, 90, 60);
-            var attack = Ui.Rect("Hero attack", rect, 180, 39, 62, 60);
+            Ui.Image("Shield", armor, _art["Board/armor"], 0, 0, StatSize, StatSize).preserveAspect = true;
+            _armorValue = BadgeNumber("ArmorValue", armor, 33);
+            var attack = Ui.Rect("Hero attack", rect, 195, HealthY, StatSize, StatSize);
             _attackBadge = attack.gameObject;
-            Ui.Image("Icon", attack, _art["Board/attack"], -4, -4, 70, 68);
-            _attackValue = Ui.Number("Attack value", attack, "", 34, -9, 6, 80, 50);
+            Ui.Image("Icon", attack, _art["Board/attack"], 0, 0, StatSize, StatSize).preserveAspect = true;
+            _attackValue = BadgeNumber("Attack value", attack, 33);
             _attackBadge.SetActive(false);
-            _attackProtection = Ui.Image("Protected from attacks", rect, _art["Board/armor"], 313, 47, 42, 48);
+            _attackProtection = Ui.Image("Protected from attacks", rect, _art["Board/armor"], 344, 56, 32, 38);
             _attackProtection.color = new Color(.45f, .85f, 1f);
             _attackProtection.enabled = false;
             for (var index = 0; index < _trapMarkers.Length; index++)
@@ -103,38 +115,48 @@ namespace MythicalWars.Game
             for (var index = 0; index < _ritualMarkers.Length; index++)
             {
                 var slot = index;
-                var marker = Ui.Rect("Public ritual", rect, 270 + (index == 0 ? 0 : index == 1 ? -37 : 37), 49, 34, 34);
-                var plate = Ui.Image("Plate", marker, EffectSprites.Disc, 0, 0, 34, 34, true);
-                plate.gameObject.AddComponent<PointerRelay>().Hovered = over => RitualHovered?.Invoke(slot, over);
-                Ui.Image("Rim", marker, EffectSprites.PortraitRim, 0, 0, 34, 34).color = Ui.Gold;
-                Ui.Text("Exclamation mark", marker, "!", 24, 0, 0, 34, 34, Ui.Gold);
+                var marker = Ui.Rect("Public ritual", rect, 0, 0, 34, 34);
+                var rim = Ui.Image("Rim", marker, EffectSprites.Disc, 0, 0, 34, 34, true);
+                rim.gameObject.AddComponent<PointerRelay>().Hovered = over => RitualHovered?.Invoke(slot, over);
+                Ui.Image("Plate", marker, EffectSprites.Disc, 3, 3, 28, 28).color = new Color32(23, 24, 28, 255);
+                Ui.Text("Exclamation mark", marker, "!", 26, 0, 0, 34, 34, new Color32(252, 245, 220, 255));
                 marker.gameObject.SetActive(false);
-                _ritualMarkers[index] = plate;
+                _ritualMarkers[index] = rim;
             }
             Pointer = pointer;
         }
 
+        private static TextMeshProUGUI BadgeNumber(string name, RectTransform parent, float size)
+        {
+            var number = Ui.BattleNumber(name, parent, "", size, 1, 3, StatSize - 2, StatSize - 6);
+            number.enableAutoSizing = true;
+            number.fontSizeMin = 14;
+            number.fontSizeMax = size;
+            number.overflowMode = TextOverflowModes.Truncate;
+            return number;
+        }
+
         private void CreateWeapon(RectTransform rect)
         {
-            var group = Ui.Rect("Weapon", rect, 62, 60, 125, 125);
+            var group = Ui.Rect("Weapon", rect, WeaponX, WeaponY, WeaponWidth, WeaponHeight);
             _weapon = group.gameObject;
-            var mask = FrameMask("Weapon", group, "weapon", 0, 0, 125, 130, out var pointer);
+            var mask = FrameMask("Weapon", group, "weapon", 0, 0, WeaponWidth, WeaponHeight, out var pointer);
             _weaponArt = Ui.Rect("Art", mask, 16, 19, 93, 93).gameObject.AddComponent<RawImage>();
             _weaponArt.raycastTarget = false;
-            Ui.Image("Frame", group, _art["Board/hud_weapon_frame"], 0, 0, 125, 130);
+            Ui.Image("Frame", group, _art["Board/hud_weapon_frame"], 0, 0, WeaponWidth, WeaponHeight);
             Ui.Image("Attack", group, _art["Board/attack"], -20, 76, 70, 68);
-            _weaponAttack = Ui.Number("AttackValue", group, "", 34, -25, 86, 80, 50);
-            Ui.Image("Durability", group, _art["Board/durability"], 84, 78, 50, 64);
-            _weaponDurability = Ui.Number("DurabilityValue", group, "", 34, 69, 86, 80, 50);
+            _weaponAttack = Ui.BattleNumber("AttackValue", group, "", 34, -25, 86, 80, 50);
+            Ui.Image("Durability", group, _art["Board/durability"], 75, 65, 50, 64);
+            _weaponDurability = Ui.BattleNumber("DurabilityValue", group, "", 34, 60, 73, 80, 50);
             WeaponPointer = pointer;
         }
 
         private void CreatePower(RectTransform rect)
         {
-            _powerGlow = MythicalWars.Game.Glow.Create("PowerGlow", rect, _art["Board/glow_round"], 380, 51, 152, 152);
-            var powerMask = FrameMask("Power", rect, "power", 389, 60, 127, 134, out var pointer);
+            _powerGlow = MythicalWars.Game.Glow.Create("PowerGlow", rect, _art["Board/glow_round"], PowerX - 9, PowerY - 9, 152, 152);
+            var powerMask = FrameMask("Power", rect, "power", PowerX, PowerY, PowerWidth, PowerHeight, out var pointer);
             _powerArt = Ui.Image("PowerArt", powerMask, null, 19, 24, 90, 86);
-            var surface = _powerSurface = Ui.Image("Power background", powerMask, null, 0, 0, 127, 134);
+            var surface = _powerSurface = Ui.Image("Power background", powerMask, null, 0, 0, PowerWidth, PowerHeight);
             surface.color = new Color(.49f, .29f, .10f);
             surface.transform.SetAsFirstSibling();
             _powerArt.preserveAspect = true;
@@ -143,9 +165,9 @@ namespace MythicalWars.Game
             _powerBack.uvRect = new Rect(.151f, .153f, .698f, .676f);
             _powerBack.raycastTarget = false;
             _powerBack.enabled = false;
-            Ui.Image("PowerFrame", rect, _art["Board/hud_power_frame"], 389, 60, 127, 134);
-            Ui.Image("PowerCost", rect, _art["Board/cost"], 427, 20, 58, 60);
-            _powerCost = Ui.Number("PowerCostValue", rect, "", 38, 416, 22, 80, 56);
+            Ui.Image("PowerFrame", rect, _art["Board/hud_power_frame"], PowerX, PowerY, PowerWidth, PowerHeight);
+            Ui.Image("PowerCost", rect, _art["Board/cost"], PowerX + (PowerWidth - 58) / 2, PowerY - 39, 58, 60);
+            _powerCost = Ui.BattleNumber("PowerCostValue", rect, "", 38, PowerX + (PowerWidth - 80) / 2, PowerY - 37, 80, 56);
             PowerPointer = pointer;
         }
 
@@ -157,14 +179,49 @@ namespace MythicalWars.Game
             return aperture.rectTransform;
         }
 
-        public Vector2 TrapAt(int index) => Rect.anchoredPosition + _trapMarkers[Mathf.Clamp(index, 0, 2)].GetComponent<RectTransform>().anchoredPosition - new Vector2(288, -122.5f);
+        public Vector2 TrapAt(int index) => WidgetCenter(_trapMarkers[Mathf.Clamp(index, 0, 2)].transform);
 
-        public Vector2 RitualAt(int index) => Rect.anchoredPosition +
-            ((RectTransform)_ritualMarkers[index].transform.parent).anchoredPosition - new Vector2(288, -122.5f);
+        internal static Color RitualClassColor(CardClass? cardClass) => cardClass switch
+        {
+            CardClass.Warrior => new Color32(143, 69, 54, 255),
+            CardClass.Warlock => new Color32(99, 65, 136, 255),
+            CardClass.Necromancer => new Color32(74, 106, 93, 255),
+            CardClass.ForestKeeper => new Color32(102, 127, 79, 255),
+            CardClass.Sorcerer => new Color32(55, 99, 160, 255),
+            CardClass.Rogue => Fx.RogueClassColor,
+            _ => new Color32(105, 104, 100, 255)
+        };
 
-        public Vector2 PowerAt => Rect.anchoredPosition + new Vector2(164.5f, -4.5f);
+        internal static Color RitualRimColor(CardClass? cardClass) => Color.Lerp(RitualClassColor(cardClass), Color.white, .34f);
 
-        public Vector2 WeaponAt => Rect.anchoredPosition + new Vector2(-164, 0);
+        private Vector2 RitualRimPosition(int index, bool centerTaken)
+        {
+            // The first trap already occupies the gold diamond when present. Keep the trap in
+            // place, and route the public markers along the outer arc so both remain visible.
+            var design = (centerTaken ? index + 1 : index) switch
+            {
+                0 => new Vector2(93, 16),
+                1 => new Vector2(26, 45),
+                2 => new Vector2(160, 45),
+                _ => new Vector2(5, 85)
+            };
+            var frame = _heroFrame.rect;
+            var point = _heroFrame.TransformPoint(new Vector3(
+                frame.xMin + frame.width * design.x / 186,
+                frame.yMax - frame.height * design.y / 211));
+            var parent = (RectTransform)_heroFrame.parent;
+            var local = parent.InverseTransformPoint(point);
+            return new Vector2(local.x - parent.rect.xMin, local.y - parent.rect.yMax);
+        }
+
+        public Vector2 RitualAt(int index) => WidgetCenter(_ritualMarkers[index].transform.parent);
+
+        public Vector2 PowerAt => WidgetCenter(PowerPointer.transform);
+
+        public Vector2 WeaponAt => WidgetCenter(WeaponPointer.transform);
+
+        private Vector2 WidgetCenter(Transform widget) =>
+            Rect.anchoredPosition + (Vector2)Rect.parent.InverseTransformVector(widget.position - Rect.position);
 
         public void Show(SideSnapshot side, int time, Color? glow, Color? powerGlow)
         {
@@ -177,8 +234,10 @@ namespace MythicalWars.Game
                 var marker = _ritualMarkers[index];
                 marker.transform.parent.gameObject.SetActive(visible);
                 if (visible)
-                    marker.color = _art.Card(side.PublicRituals[index])?.School == SpellSchool.Order
-                        ? new Color(.43f, .30f, .12f) : new Color(.12f, .34f, .28f);
+                {
+                    ((RectTransform)marker.transform.parent).anchoredPosition = RitualRimPosition(index, side.TrapCount > 0);
+                    marker.color = RitualRimColor(_art.Card(side.PublicRituals[index])?.Class);
+                }
             }
             _attackProtection.enabled = side.HeroProtectedFromAttacks;
             _frozenGlow.Set(side.HeroFrozen ? Color.white : (Color?)null);
@@ -192,21 +251,25 @@ namespace MythicalWars.Game
             Ui.Place(_portrait.rectTransform, 23 + inset.x, 38 + inset.y);
             Punch(_health.rectTransform, _shown != null && _shown.Health != side.Health);
             _health.text = Mathf.Max(0, side.Health).ToString();
-            _health.color = side.Health < BattleEngine.MaxHeroHealth ? Ui.Red : Color.white;
+            _health.color = side.HeroImmune ? Color.cyan : side.Health < BattleEngine.MaxHeroHealth ? Ui.Red : Color.white;
             _armor.SetActive(side.Armor > 0);
             Punch(_armorValue.rectTransform, _shown != null && _shown.Armor != side.Armor && side.Armor > 0);
             _armorValue.text = side.Armor > 0 ? side.Armor.ToString() : "";
             _powerArt.sprite = HeroArt.BattlePower(_art, side.PowerId, side.Class, day);
             _powerArt.preserveAspect = true;
             if (_shown == null)
+            {
+                _powerArtBaseline = _powerArt.transform.parent.localScale;
                 ShowPowerFace(side.PowerUsed);
+            }
             else if (_shown.PowerUsed != side.PowerUsed)
                 FlipPower(side.PowerUsed);
             else if (!_powerBack.enabled)
                 _powerArt.enabled = _powerArt.sprite != null;
-            _attackBadge.SetActive(side.TemporaryHeroAttack > 0);
-            _attackValue.text = side.TemporaryHeroAttack.ToString();
-            Punch(_attackValue.rectTransform, _shown != null && side.TemporaryHeroAttack > _shown.TemporaryHeroAttack);
+            var bonus = side.TemporaryHeroAttack + side.PermanentHeroAttack;
+            _attackBadge.SetActive(bonus > 0);
+            _attackValue.text = bonus.ToString();
+            Punch(_attackValue.rectTransform, _shown != null && bonus > _shown.TemporaryHeroAttack + _shown.PermanentHeroAttack);
             _powerSurface.color = side.PowerId == HeroPowerId.DragonEgg ? new Color(.06f, .21f, .30f) : new Color(.49f, .29f, .10f);
             _powerCost.text = side.PowerId == HeroPowerId.Unavailable ? "" : side.PowerCost.ToString();
             // A hidden object does not hear that the pointer left it.
@@ -231,19 +294,23 @@ namespace MythicalWars.Game
                 _weaponAttack.text = side.WeaponAttack.ToString();
                 _weaponDurability.text = side.WeaponDurability.ToString();
                 _weaponArt.color = side.HeroAttacked ? new Color(.5f, .5f, .5f) : Color.white;
-                Punch(_weapon.transform, _shown != null && (_shown.WeaponCardId != side.WeaponCardId || _shown.WeaponDurability != side.WeaponDurability));
+                // Don't expand the weapon frame into the portrait during the stat animation.
+                Punch(_weaponDurability.rectTransform, _shown != null
+                    && (_shown.WeaponCardId != side.WeaponCardId || _shown.WeaponDurability != side.WeaponDurability));
             }
             _shown = side;
             _glow.Set(glow);
             _powerGlow.Set(powerGlow);
         }
 
-        private static void Punch(Transform target, bool changed)
+        private void Punch(Transform target, bool changed)
         {
+            if (!_badgeScales.TryGetValue(target, out var authoredScale))
+                _badgeScales.Add(target, authoredScale = target.localScale);
             if (!changed || GameSettings.ReducedMotion)
                 return;
             Tween.StopAll(target);
-            Tween.Scale(target, 1.5f, 1, .4f, Ease.OutCubic);
+            Tween.Custom(target, 1.1f, 1, .4f, (item, value) => item.localScale = authoredScale * value, Ease.OutCubic);
         }
 
         private void ShowPowerFace(bool used)
@@ -256,7 +323,7 @@ namespace MythicalWars.Game
         {
             var slot = _powerArt.transform.parent;
             Tween.StopAll(slot);
-            slot.localScale = Vector3.one;
+            slot.localScale = _powerArtBaseline;
             if (GameSettings.ReducedMotion)
             {
                 ShowPowerFace(used);
@@ -267,7 +334,7 @@ namespace MythicalWars.Game
             {
                 ShowPowerFace(progress >= .5f ? used : !used);
                 var width = Mathf.Max(.025f, Mathf.Abs(Mathf.Cos(progress * Mathf.PI)));
-                target.localScale = new Vector3(width, 1, 1);
+                target.localScale = new Vector3(_powerArtBaseline.x * width, _powerArtBaseline.y, _powerArtBaseline.z);
             });
         }
 
@@ -293,7 +360,9 @@ namespace MythicalWars.Game
 
         public Tween Lunge(Vector2 offset, float duration, Ease ease)
         {
-            return Tween.UIAnchoredPosition(Body, _home + offset, duration, ease);
+            var scale = Rect.localScale;
+            var stageOffset = new Vector2(offset.x / Mathf.Max(.001f, scale.x), offset.y / Mathf.Max(.001f, scale.y));
+            return Tween.UIAnchoredPosition(Body, _home + stageOffset, duration, ease);
         }
 
         public void Fall()

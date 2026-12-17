@@ -29,7 +29,11 @@ namespace MythicalWars.Game.Editor
             importer.mipmapEnabled = false;
             importer.filterMode = FilterMode.Bilinear;
             importer.npotScale = TextureImporterNPOTScale.None;
-            importer.textureCompression = TextureImporterCompression.CompressedHQ;
+            var fullCardArt = assetPath.StartsWith(ArtRoot + "CardIllustrations/", System.StringComparison.Ordinal);
+            importer.textureCompression = fullCardArt ? TextureImporterCompression.Uncompressed
+                : TextureImporterCompression.CompressedHQ;
+            if (fullCardArt)
+                importer.maxTextureSize = 4096;
             importer.spritePixelsPerUnit = 100;
             if (assetPath == ArtRoot + "Board/panel.png" || assetPath == ArtRoot + "Board/frame.png")
                 importer.spriteBorder = new Vector4(24, 24, 24, 24);

@@ -1,0 +1,20 @@
+fileFormatVersion: 2
+guid: 18b9f6c105c14b49a6afca0c7ce094bb
+TextureImporter:
+  mipmaps:
+    enableMipMap: 0
+    sRGBTexture: 1
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  textureType: 0
+  textureShape: 1
+  maxTextureSize: 512
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  userData: "Source: Jean Moreno, Cartoon FX 3 Remaster, cfxr debris ice 2x2.png"

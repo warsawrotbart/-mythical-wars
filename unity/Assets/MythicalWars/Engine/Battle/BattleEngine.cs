@@ -15,7 +15,10 @@ namespace MythicalWars.Engine.Battle
         public const string PeasantsProfile = "ivan-prastachok";
         public const string MeneskProfile = "menesk";
         public const string TrainingProfile = "ivan-darahan";
+        public const string YaromirProfile = "yaromir";
+        public const string YaromirStarterProfile = "yaromir-start";
         public const string ForgeProfile = "kuzma-kaval";
+        public const string ShishProfile = "shish";
         public const string VarginProfile = "vargin";
         public const string ApprovedProfile = "approved-three-decks";
         public const string DemoProfile = "demo-unlocked";
@@ -90,8 +93,10 @@ namespace MythicalWars.Engine.Battle
         private PlayerState CreatePlayer(DeckDefinition deck, BattleOptions options, int owner)
         {
             var profile = options.HeroProfiles[owner] ?? CampaignProfile;
-            var hero = Hero(deck.Class);
-            var known = profile == ApprovedProfile || profile == DemoProfile || profile == hero?.Id;
+            var heroId = profile == YaromirStarterProfile ? YaromirProfile : profile;
+            var hero = _data.Heroes.FirstOrDefault(entry => entry.Class == deck.Class && entry.Id == heroId)
+                ?? Hero(deck.Class);
+            var known = profile == ApprovedProfile || profile == DemoProfile || heroId == hero?.Id;
             var player = new PlayerState
             {
                 ClassId = deck.ClassId,
@@ -99,7 +104,7 @@ namespace MythicalWars.Engine.Battle
                 DeckName = deck.Name,
                 HeroName = options.HeroNames[owner] ?? (known ? hero?.Name ?? deck.ClassId : deck.ClassId),
                 HeroProfile = profile,
-                Armor = deck.Class == CardClass.Warrior && (profile == hero?.Id || profile == ApprovedProfile) ? hero?.Armor ?? 0 : 0
+                Armor = deck.Class == CardClass.Warrior && (heroId == hero?.Id || profile == ApprovedProfile) ? hero?.Armor ?? 0 : 0
             };
             foreach (var entry in deck.Cards)
                 for (var i = 0; i < entry.Count; i++)
@@ -192,7 +197,7 @@ namespace MythicalWars.Engine.Battle
         private bool HasPrintedRush(Minion minion)
         {
             var ability = _s.Card(minion.CardId)?.Ability?.Trim();
-            return !minion.Silenced && (ability == "Націск" || ability == "Націск." || minion.CardId == "KNZ-040");
+            return !minion.Silenced && (ability == "Націск" || ability == "Націск." || minion.CardId is "KNZ-040" or "NCR-009");
         }
 
         private bool HasKasnaRush(int owner, Minion minion)
@@ -297,7 +302,7 @@ namespace MythicalWars.Engine.Battle
         }
 
         // Uniform choice among the eligible cards that remain in the deck; no fatigue when there are none.
-        private void DrawRandomWhere(int owner, Func<CardDefinition, bool> filter, int adjustment = 0)
+        private void DrawRandomWhere(int owner, Func<CardDefinition, bool> filter, int adjustment = 0, bool free = false)
         {
             var player = P(owner);
             var matches = new List<Tuple<string, int>>();
@@ -319,7 +324,8 @@ namespace MythicalWars.Engine.Battle
                 Discard(owner, selected.Item1, "overflow", "deck");
                 return;
             }
-            CreateHandCard(owner, selected.Item1, "deck", adjustment);
+            var costAdjustment = free ? -(_s.Card(selected.Item1).CostValue ?? 0) : adjustment;
+            CreateHandCard(owner, selected.Item1, "deck", costAdjustment);
             Log(Side(owner, "Вы взяли карту: " + CardName(selected.Item1), "Бот взял карту") + " (случайный добор из колоды).", "draw", owner,
                 owner == 0 ? selected.Item1 : null);
         }
@@ -370,18 +376,26 @@ namespace MythicalWars.Engine.Battle
         {
             if (_s.Phase != BattlePhase.Mulligan)
                 return ActionResult.Fail("Муллиган завершён.");
-            var player = P(0);
-            var selection = new HashSet<string>(selected ?? Enumerable.Empty<string>());
-            var removed = player.HandList.Where(card => selection.Contains(card.Uid) && !card.IsCoin).ToList();
-            player.HandList = player.HandList.Where(card => !selection.Contains(card.Uid) || card.IsCoin).ToList();
-            for (var i = 0; i < removed.Count; i++)
-                Draw(0);
-            player.DeckList.AddRange(removed.Select(card => card.CardId));
-            Shuffle(player.DeckList);
+            var replaced = ReplaceOpeningCards(0, selected);
+            ReplaceOpeningCards(1, BotMulligan(1));
             _s.Phase = BattlePhase.Battle;
-            Log("Игрок заменил " + removed.Count + " карт.");
+            Log("Игрок заменил " + replaced + " карт.");
             StartTurn(_s.Turn);
             return ActionResult.Success;
+        }
+
+        private int ReplaceOpeningCards(int owner, IEnumerable<string> selected)
+        {
+            var player = P(owner);
+            var selection = new HashSet<string>(selected ?? Enumerable.Empty<string>());
+            var removed = player.HandList.Where(card => selection.Contains(card.Uid) && !card.IsCoin).ToList();
+            player.HandList.RemoveAll(card => selection.Contains(card.Uid) && !card.IsCoin);
+            for (var i = 0; i < removed.Count; i++)
+                Draw(owner);
+            player.DeckList.AddRange(removed.Select(card => card.CardId));
+            if (removed.Count > 0 || owner == 0)
+                Shuffle(player.DeckList);
+            return removed.Count;
         }
 
         private void StartTurn(int owner)
@@ -391,6 +405,7 @@ namespace MythicalWars.Engine.Battle
             var player = P(owner);
             _s.Turn = owner;
             _s.Turns++;
+            player.Torchlight = false;
             player.TurnAttackReduction = player.NextTurnAttackReduction;
             player.NextTurnAttackReduction = 0;
             player.HeroAttacked = false;
@@ -457,6 +472,7 @@ namespace MythicalWars.Engine.Battle
                     minion.TimedList.RemoveAll(effect => effect.Remaining <= 0);
                 }
             player.TurnAttackReduction = 0;
+            player.HeroImmune = false;
             player.TemporaryHeroAttack = 0;
             player.ForestIgnoresTaunt = false;
             player.NextSpellDiscount = 0;
@@ -514,6 +530,14 @@ namespace MythicalWars.Engine.Battle
                 if (--_resolutionDepth == 0)
                     CheckEnd();
             }
+        }
+
+        public ActionResult Surrender(int owner)
+        {
+            if (owner is not (0 or 1) || _s.Phase == BattlePhase.Ended)
+                return ActionResult.Fail("Сдаться можно только в незавершённом бою.");
+            End(owner == 0 ? BattleWinner.Opponent : BattleWinner.Player, Who(owner) + " сдаётся.");
+            return ActionResult.Success;
         }
 
         private void CheckEnd()

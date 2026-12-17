@@ -5,6 +5,7 @@
         "MythicalWars.Game",
         "MythicalWars.Engine",
         "UnityEngine.UI",
+        "Unity.TextMeshPro",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

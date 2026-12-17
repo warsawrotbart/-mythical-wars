@@ -12,8 +12,10 @@ namespace MythicalWars.Game
 
         public static void Create(Transform parent, BattleArt art, float x, float y, float width, Action onLanguageChanged = null)
         {
-            string Pace() => GameSettings.Fast
-                ? CardLocalization.Text("Темп: быстрый", "Тэмп: хуткі", "Tempo: szybkie", "Pace: fast")
+            string Pace() => GameSettings.Cinematic
+                ? CardLocalization.Text("Темп: плавный ×0,75", "Тэмп: павольны ×0,75", "Tempo: wolne ×0,75", "Pace: cinematic ×0.75")
+                : GameSettings.Fast
+                ? CardLocalization.Text("Темп: быстрый ×1,5", "Тэмп: хуткі ×1,5", "Tempo: szybkie ×1,5", "Pace: fast ×1.5")
                 : CardLocalization.Text("Темп: обычный", "Тэмп: звычайны", "Tempo: normalne", "Pace: normal");
             string Motion() => GameSettings.ReducedMotion
                 ? CardLocalization.Text("Движение: меньше", "Рух: менш", "Animacje: ograniczone", "Motion: reduced")
@@ -26,7 +28,7 @@ namespace MythicalWars.Game
                     : CardLocalization.Text($"Звук: {volume}%", $"Гук: {volume}%", $"Dźwięk: {volume}%", $"Sound: {volume}%");
             }
 
-            var pace = Switch(parent, art, x, y, width, Pace, () => GameSettings.Fast = !GameSettings.Fast);
+            var pace = Switch(parent, art, x, y, width, Pace, GameSettings.CyclePace);
             var motion = Switch(parent, art, x, y + 75, width, Motion, () => GameSettings.ReducedMotion = !GameSettings.ReducedMotion);
             var sound = Switch(parent, art, x, y + 150, width, Volume,
                 () => GameSettings.Volume = SoundCues.NextVolume(GameSettings.Volume));

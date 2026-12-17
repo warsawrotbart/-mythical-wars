@@ -23,6 +23,14 @@
       "dependencies": {},
       "url": "https://registry.npmjs.org"
     },
+    "com.tripo3d.unitybridge": {
+      "version": "file:com.tripo3d.unitybridge",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {
+        "com.unity.modules.jsonserialize": "1.0.0"
+      }
+    },
     "com.unity.addressables": {
       "version": "2.10.3",
       "depth": 0,

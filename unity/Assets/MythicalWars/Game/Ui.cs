@@ -34,6 +34,7 @@ namespace MythicalWars.Game
         private static Material _textOutlined;
         private static Material _cardTitleOutlined;
         private static Material _numberOutlined;
+        private static Material _battleNumberOutlined;
 
         public static void UseFonts(Font title, Font text, Font fallback)
         {
@@ -56,6 +57,16 @@ namespace MythicalWars.Game
             _numberOutlined.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -.16f);
             _numberOutlined.SetFloat(ShaderUtilities.ID_UnderlayDilate, .1f);
             _numberOutlined.SetFloat(ShaderUtilities.ID_UnderlaySoftness, .12f);
+
+            // Thin HUD stroke with a small soft shadow; preserve the card and menu material.
+            _battleNumberOutlined = Outlined(_numberFont, .075f, .075f);
+            _battleNumberOutlined.name = "Battle HUD numbers";
+            _battleNumberOutlined.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+            _battleNumberOutlined.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, .58f));
+            _battleNumberOutlined.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0);
+            _battleNumberOutlined.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -.065f);
+            _battleNumberOutlined.SetFloat(ShaderUtilities.ID_UnderlayDilate, -.025f);
+            _battleNumberOutlined.SetFloat(ShaderUtilities.ID_UnderlaySoftness, .10f);
         }
 
         private static TMP_FontAsset CreateFont(Font source, TMP_FontAsset spare)
@@ -103,6 +114,12 @@ namespace MythicalWars.Game
             var image = Image(name, parent, sprite, x, y, width, height, raycast);
             image.color = color;
             return image;
+        }
+
+        internal static void ApplyBodyFont(TextMeshProUGUI label)
+        {
+            label.font = _textFont;
+            label.fontSharedMaterial = _textOutlined;
         }
 
         public static TextMeshProUGUI Text(string name, Transform parent, string text, float size, float x, float y, float width, float height,
@@ -155,6 +172,14 @@ namespace MythicalWars.Game
             label.characterSpacing = 6;
             label.textWrappingMode = TextWrappingModes.NoWrap;
             label.overflowMode = TextOverflowModes.Overflow;
+            return label;
+        }
+
+        public static TextMeshProUGUI BattleNumber(string name, Transform parent, string text, float size,
+            float x, float y, float width, float height, Color? color = null)
+        {
+            var label = Number(name, parent, text, size, x, y, width, height, color);
+            label.fontSharedMaterial = _battleNumberOutlined;
             return label;
         }
 

@@ -17,6 +17,12 @@ namespace MythicalWars.Game
             Action<DeckDefinition, DeckDefinition> onStart, Action onBack)
         {
             var decks = data.Decks.Where(deck => Presentation(art, deck.DeckId).Name != null).ToList();
+            var trizna = decks.FirstOrDefault(deck => deck.DeckId == GameBootstrap.TriznaDeckId);
+            if (trizna != null)
+            {
+                decks.Remove(trizna);
+                decks.Insert(Math.Min(2, decks.Count), trizna);
+            }
             var valid = decks.Where(deck => DeckRules.Check(deck, data).Ok).ToList();
             _deckId = Pick(valid, _deckId, 0);
             _enemyDeckId = Pick(valid, _enemyDeckId, 1);
@@ -203,6 +209,15 @@ namespace MythicalWars.Game
         {
             return deckId switch
             {
+                GameBootstrap.TriznaDeckId => (HeroArt.BattlePortrait(art, HeroArt.TriznaHeroName, CardClass.Necromancer, true),
+                    CardLocalization.Text(HeroArt.TriznaHeroName, "Правадыр Наўцаў", "Przywódca nawii", "Leader of the Nawcy"),
+                    CardLocalization.Text("Некромант · Тризна", "Некрамант · Трызна", "Nekromanta · Tryzna", "Necromancer · Trizna")),
+                "D_BANDITS_START" => (HeroArt.BattlePortrait(art, "Шиш", CardClass.Rogue, true),
+                    CardLocalization.Label("Шиш"), CardLocalization.Text("Стартовая колода разбойников", "Стартавая калода разбойнікаў", "Talia startowa rozbójników", "Bandit starter deck")),
+                "D_YAROMIR_START" => (HeroArt.BattlePortrait(art, "Яромир", CardClass.Warrior, true),
+                    CardLocalization.YaromirName, CardLocalization.YaromirDeckRole(false)),
+                "D_YAROMIR_TEST" => (HeroArt.BattlePortrait(art, "Яромир", CardClass.Warrior, true),
+                    CardLocalization.YaromirName, CardLocalization.YaromirDeckRole(true)),
                 "D_TUTORIAL_WARRIOR" => (art.Find("Heroes/warrior_day"),
                     CardLocalization.Text("Рагвалод", "Рагвалод", "Ragnvald", "Ragnvald"),
                     CardLocalization.Text("Старт", "Старт", "Start", "Start")),

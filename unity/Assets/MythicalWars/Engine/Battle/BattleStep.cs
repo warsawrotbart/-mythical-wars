@@ -24,7 +24,7 @@ namespace MythicalWars.Engine.Battle
         TrapReveal
     }
 
-    public enum DamageVisual { Default, Fire, Infection, Poison }
+    public enum DamageVisual { Default, Fire, Infection, Poison, Ice }
 
     // One event of an action as player 0 sees it: what happened and how the table looks right after it.
     public sealed class BattleStep
@@ -35,6 +35,7 @@ namespace MythicalWars.Engine.Battle
         public string Uid { get; internal set; }
         public string CardId { get; internal set; }
         public Target Target { get; internal set; }
+        public Target DeclaredTarget { get; internal set; }
         public DamageVisual DamageVisual { get; internal set; }
         public int Amount { get; internal set; }
         public CardSnapshot PlayedCard { get; internal set; }
@@ -78,6 +79,8 @@ namespace MythicalWars.Engine.Battle
         public bool HeroProtectedFromAttacks { get; internal set; }
         public bool PowerUsed { get; internal set; }
         public bool HeroAttacked { get; internal set; }
+        public int PermanentHeroAttack { get; internal set; }
+        public bool HeroImmune { get; internal set; }
         public int TemporaryHeroAttack { get; internal set; }
         // Null when the hero has no weapon.
         public string WeaponCardId { get; internal set; }
@@ -112,6 +115,8 @@ namespace MythicalWars.Engine.Battle
         public bool Vulnerable { get; internal set; }
         public bool Taunt { get; internal set; }
         public bool Stealth { get; internal set; }
+        public bool Legendary { get; internal set; }
+        public bool Tethered { get; internal set; }
         public bool Frozen { get; internal set; }
         public bool EndOfTurn { get; internal set; }
         public bool CurseSource { get; internal set; }

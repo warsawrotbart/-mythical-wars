@@ -27,16 +27,17 @@ namespace MythicalWars.Engine.Tests
         [Test]
         public void EverySectionIsRead()
         {
-            Assert.That(_data.Cards.Count, Is.EqualTo(206));
-            Assert.That(_data.CardsById.Count, Is.EqualTo(206));
+            Assert.That(_data.Cards.Count, Is.EqualTo(239));
+            Assert.That(_data.CardsById.Count, Is.EqualTo(239));
             Assert.That(_data.Tokens.Select(token => token.CardId), Is.EqualTo(new[]
             {
-                "TKN-015", "TKN-016", "TKN-014", "TKN-001", "TKN-002", "TKN-003", "TKN-004", "TKN-006", "TKN-005", "TKN-007", "TKN-008", "TKN-009", "TKN-010", "TKN-011", "TKN-013", "TKN-012", "TKN-017", "TKN-018", "TKN-019", "TKN-020"
+                "TKN-015", "TKN-016", "TKN-014", "TKN-001", "TKN-002", "TKN-003", "TKN-004", "TKN-006", "TKN-005", "TKN-007", "TKN-008", "TKN-009", "TKN-010", "TKN-011", "TKN-013", "TKN-012", "TKN-017", "TKN-018", "TKN-019", "TKN-020", "TKN-021", "TKN-022",
+                "TKN-025", "TKN-026", "TKN-027", "TKN-028", "TKN-029", "TKN-030", "TKN-031", "TKN-023", "TKN-024"
             }));
-            Assert.That(_data.Heroes.Select(hero => hero.Id), Is.EqualTo(new[] { "ragvalod", "velimir", "chernobog", "HERO-DRAGON" }));
+            Assert.That(_data.Heroes.Select(hero => hero.Id), Is.EqualTo(new[] { "ragvalod", "velimir", "chernobog", "HERO-DRAGON", "yaromir", "shish" }));
             Assert.That(_data.Decks.Select(deck => deck.DeckId), Is.EqualTo(new[]
             {
-                "sample-necro", "D_TUTORIAL_WARRIOR", "D_TUTORIAL_CHERNOBOG", "D_START_MILITIA", "D_TRAINING_WARRIOR", "D_FORGE", "D_MILL", "D_PEASANTS", "D_VARGIN", "D_HILL_WARLOCK", "D_FINAL_CHERNOBOG", "D_WARRIOR_BOGATYR_TEST", "D_WARRIOR_MARCH", "D_VELIMIR_TWILIGHT", "D_DRAGON"
+                "sample-necro", "D_TUTORIAL_WARRIOR", "D_TUTORIAL_CHERNOBOG", "D_START_MILITIA", "D_TRAINING_WARRIOR", "D_FORGE", "D_MILL", "D_PEASANTS", "D_VARGIN", "D_HILL_WARLOCK", "D_FINAL_CHERNOBOG", "D_WARRIOR_BOGATYR_TEST", "D_WARRIOR_MARCH", "D_VELIMIR_TWILIGHT", "D_DRAGON", "D_YAROMIR_START", "D_YAROMIR_TEST", "D_BANDITS_START"
             }));
         }
 
@@ -74,13 +75,13 @@ namespace MythicalWars.Engine.Tests
         }
 
         [Test]
-        public void OnlyQuestDecksHaveHeroNameAndQuest()
+        public void QuestAndYaromirDeckMetadataIsRead()
         {
             Assert.That(_data.Decks.Select(deck => deck.HeroName), Is.EqualTo(new[]
             {
-                null, "Рагвалод", "Чернобог", "Пакацігарошак", "Іван-Дараган", "Кузьма-Каваль", "Менеск", "Іван-Прастачок", "Варгін", "Велімір", "Чернобог", null, null, null, "Азёрны Цмок"
+                null, "Рагвалод", "Чернобог", "Пакацігарошак", "Іван-Дараган", "Кузьма-Каваль", "Менеск", "Іван-Прастачок", "Варгін", "Велімір", "Чернобог", null, null, null, "Азёрны Цмок", "Яромир", "Яромир", "Шиш"
             }));
-            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, "Q000", "Q000", "Q005", "Q010", "Q020", "Q050", "Q030", "Q070", "Q080", "Q130", null, null, null, "Q120" }));
+            Assert.That(_data.Decks.Select(deck => deck.QuestId), Is.EqualTo(new[] { null, "Q000", "Q000", "Q005", "Q010", "Q020", "Q050", "Q030", "Q070", "Q080", "Q130", null, null, null, "Q120", null, null, "Q015" }));
         }
 
         [Test]

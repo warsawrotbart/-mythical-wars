@@ -45,6 +45,7 @@ namespace MythicalWars.Game
         private readonly Action<string> _tell;
         private readonly Action _onDeck;
         private readonly Action _onCards;
+        private readonly Action<CardDefinition> _previewCard;
         private readonly RectTransform _panel;
         private readonly List<Deck> _ready;
         private readonly List<Deck> _own;
@@ -57,7 +58,8 @@ namespace MythicalWars.Game
         private ListScroll _scroll;
 
         // onDeck: a deck was opened or closed; onCards: the cards of the open deck changed.
-        public DeckEditor(RectTransform stage, BattleArt art, CardData data, SaveStore store, Action<string> tell, Action onDeck, Action onCards)
+        public DeckEditor(RectTransform stage, BattleArt art, CardData data, SaveStore store, Action<string> tell, Action onDeck, Action onCards,
+            Action<CardDefinition> previewCard)
         {
             _stage = stage;
             _art = art;
@@ -66,6 +68,7 @@ namespace MythicalWars.Game
             _tell = tell;
             _onDeck = onDeck;
             _onCards = onCards;
+            _previewCard = previewCard;
             Ui.Window("Decks", stage, art["Board/panel"], 1350, 136, 530, 932);
             _panel = Ui.Rect("Deck Panel", stage, 0, 0, Ui.Width, Ui.Height);
             _ready = data.Decks.OrderBy(deck => DeckScreen.Presentation(art, deck.DeckId).Name == null)
@@ -245,7 +248,7 @@ namespace MythicalWars.Game
             // The web shows its warning under a ready deck only.
             if (!_open.Own)
                 lines.AddRange(check.Warnings.Select(warning =>
-                    "<size=20><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Bronze) + ">" + warning + "</color></size>"));
+                    "<size=20><color=#" + ColorUtility.ToHtmlStringRGB(Ui.Bronze) + ">" + CardLocalization.Label(warning) + "</color></size>"));
             _reasons.text = string.Join("\n", lines);
             Contents();
         }
@@ -281,9 +284,9 @@ namespace MythicalWars.Game
             if (_open.Own)
                 pointer.Clicked = () => Change(DeckRules.WithRemoved(_open.Cards, entry.CardId));
             else if (card != null)
-                pointer.Clicked = () => CardZoom.Show(_stage, _art, card);
+                pointer.Clicked = () => _previewCard(card);
             if (card != null)
-                pointer.RightClicked = () => CardZoom.Show(_stage, _art, card);
+                pointer.RightClicked = () => _previewCard(card);
         }
 
         private void Change(IReadOnlyList<DeckEntry> cards)

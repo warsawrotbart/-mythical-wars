@@ -8,5 +8,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/MythicalWars/Scenes/Boot.unity
     guid: bc2c34077e0f5b24fb95e9fbe5c63815
+  - enabled: 1
+    path: Assets/MythicalWars/Scenes/Belchitsy_Prototype.unity
+    guid: a87ef9686a7f0f64aab0c8482f248c33
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

@@ -1,0 +1,527 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7ed20bdd058849be8cf5b47466e17cac, type: 3}
+  m_Name: BattleHudLayout
+  m_EditorClassIdentifier: MythicalWars.Game::MythicalWars.Game.BattleHudLayout
+  entries:
+  - Key: clock
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: end-turn
+    Offset: {x: 26.179993, y: 3}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: deck-0
+    Offset: {x: 26.183838, y: 56.73175}
+    Scale: {x: 1.3117125, y: 1.4281641}
+    Hidden: 0
+  - Key: graveyard-0
+    Offset: {x: -25.756287, y: -27.457062}
+    Scale: {x: 1.0571622, y: 1.28195}
+    Hidden: 0
+  - Key: corpses-0
+    Offset: {x: -22.135193, y: -27.459991}
+    Scale: {x: 1.122983, y: 1.2819474}
+    Hidden: 0
+  - Key: mana-0
+    Offset: {x: -59.932312, y: -9.709991}
+    Scale: {x: 1.0173724, y: 0.75921875}
+    Hidden: 0
+  - Key: deck-1
+    Offset: {x: 26.183838, y: -56.73175}
+    Scale: {x: 1.3117125, y: 1.4281641}
+    Hidden: 0
+  - Key: graveyard-1
+    Offset: {x: -25.756287, y: 106}
+    Scale: {x: 1.0571622, y: 1.1}
+    Hidden: 0
+  - Key: corpses-1
+    Offset: {x: -22.135193, y: 106}
+    Scale: {x: 1.122983, y: 1.1}
+    Hidden: 0
+  - Key: mana-1
+    Offset: {x: -59.932312, y: 1.709991}
+    Scale: {x: 1.0173724, y: 0.75921875}
+    Hidden: 0
+  - Key: background-art
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: board-divider
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 1
+  - Key: battle-menu
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: battle-log
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: hero-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: hero-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: board-divider-left
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: board-divider-right
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: board-divider-medallion
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: battle-menu-label
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: battle-menu-frame
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: battle-log-panel
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: battle-log-text
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-value-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 0.81, y: 1.08}
+    Hidden: 0
+  - Key: graveyard-value-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: corpses-value-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-panel-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1.025, y: 1.13}
+    Hidden: 0
+  - Key: deck-base-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: deck-count-frame-0
+    Offset: {x: 0, y: 20}
+    Scale: {x: 0.79, y: 0.76}
+    Hidden: 0
+  - Key: graveyard-icon-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: graveyard-background-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: corpses-icon-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: corpses-background-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: deck-cards-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystals-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1.12}
+    Hidden: 0
+  - Key: mana-value-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 0.81, y: 1.08}
+    Hidden: 0
+  - Key: graveyard-value-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: corpses-value-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-panel-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1.025, y: 1.13}
+    Hidden: 0
+  - Key: deck-base-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: deck-count-frame-1
+    Offset: {x: 0, y: 32}
+    Scale: {x: 0.79, y: 0.76}
+    Hidden: 0
+  - Key: graveyard-icon-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: graveyard-background-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: corpses-icon-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: corpses-background-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: deck-cards-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystals-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1.12}
+    Hidden: 0
+  - Key: row-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: hand-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: row-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: hand-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-0
+    Offset: {x: -11, y: -34.4}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-1
+    Offset: {x: -11, y: -34.4}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: clock-dial
+    Offset: {x: 91.816666, y: 3.0333338}
+    Scale: {x: 0.6865493, y: 0.71472466}
+    Hidden: 0
+  - Key: end-turn-label
+    Offset: {x: 0, y: -15.2}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: clock-label
+    Offset: {x: 91.816666, y: 48}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: deck-value-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-2
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-3
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-4
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-5
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-6
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-7
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-8
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-0-9
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: deck-value-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-2
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-3
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-4
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-5
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-6
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-7
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-8
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: mana-crystal-1-9
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: weapon-0
+    Offset: {x: 9.899994, y: -27.5}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: health-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: armor-0
+    Offset: {x: 0, y: -15.5}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: attack-0
+    Offset: {x: -7.800003, y: 8.099998}
+    Scale: {x: 1.3131517, y: 1.3489393}
+    Hidden: 0
+  - Key: weapon-1
+    Offset: {x: 9.899994, y: -27.5}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: health-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: armor-1
+    Offset: {x: 0, y: -15.5}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: attack-1
+    Offset: {x: -7.800003, y: 8.099998}
+    Scale: {x: 1.3131517, y: 1.3489393}
+    Hidden: 0
+  - Key: clock-landscape
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: clock-ring
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: clock-hour-marks
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: clock-hand
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-cost-value-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: portrait-art-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: portrait-frame-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: hero-protection-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-art-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-frame-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-cost-icon-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-cost-value-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: portrait-art-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: portrait-frame-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: hero-protection-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-art-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-frame-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: power-cost-icon-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: health-value-0
+    Offset: {x: 1.0686, y: 0.3069}
+    Scale: {x: 0.9604222, y: 1.012274}
+    Hidden: 0
+  - Key: armor-value-0
+    Offset: {x: -0.00000023842, y: 2}
+    Scale: {x: 0.9095371, y: 0.96953005}
+    Hidden: 0
+  - Key: attack-value-0
+    Offset: {x: 0.00000071526, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: weapon-attack-icon-0
+    Offset: {x: 1.9000015, y: 4.700001}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: weapon-attack-value-0
+    Offset: {x: 1.8999939, y: 5.6999817}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: weapon-durability-icon-0
+    Offset: {x: 5.5, y: -12.421001}
+    Scale: {x: 1.078308, y: 0.83058435}
+    Hidden: 0
+  - Key: weapon-durability-value-0
+    Offset: {x: 5.2109985, y: -7.299999}
+    Scale: {x: 1.0677663, y: 1}
+    Hidden: 0
+  - Key: weapon-art-0
+    Offset: {x: -1.3728, y: 3.3461}
+    Scale: {x: 1.021964, y: 1.0514785}
+    Hidden: 0
+  - Key: weapon-frame-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: health-icon-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: armor-icon-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: attack-icon-0
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: health-value-1
+    Offset: {x: 1.0686, y: 0.3069}
+    Scale: {x: 0.9604222, y: 1.012274}
+    Hidden: 0
+  - Key: armor-value-1
+    Offset: {x: -0.00000023842, y: 2}
+    Scale: {x: 0.9095371, y: 0.96953005}
+    Hidden: 0
+  - Key: attack-value-1
+    Offset: {x: 0.00000071526, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: weapon-attack-icon-1
+    Offset: {x: 1.9000015, y: 4.700001}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: weapon-attack-value-1
+    Offset: {x: 1.8999939, y: 5.6999817}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: weapon-durability-icon-1
+    Offset: {x: 5.5, y: -12.421001}
+    Scale: {x: 1.078308, y: 0.83058435}
+    Hidden: 0
+  - Key: weapon-durability-value-1
+    Offset: {x: 5.2109985, y: -7.299999}
+    Scale: {x: 1.0677663, y: 1}
+    Hidden: 0
+  - Key: weapon-art-1
+    Offset: {x: -1.3728, y: 3.3461}
+    Scale: {x: 1.021964, y: 1.0514785}
+    Hidden: 0
+  - Key: weapon-frame-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: health-icon-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: armor-icon-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0
+  - Key: attack-icon-1
+    Offset: {x: 0, y: 0}
+    Scale: {x: 1, y: 1}
+    Hidden: 0

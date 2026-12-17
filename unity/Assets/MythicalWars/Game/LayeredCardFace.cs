@@ -46,7 +46,11 @@ namespace MythicalWars.Game
         private Material _embroideryBurn;
         private int? _baseCost;
         private bool _costsCorpses;
-        private readonly TextMeshProUGUI _costResource;
+        private int _additionalCorpseCost;
+        private readonly TextMeshProUGUI _additionalCorpseNumber;
+        private readonly Image _corpseCostPlate;
+        private readonly Image _corpseCostIcon;
+        internal static readonly Color32 CorpseCostTint = new Color32(180, 161, 133, 255);
         private int _iconCount;
 
         public LayeredCardFace(Transform parent, BattleArt art, float width)
@@ -86,13 +90,19 @@ namespace MythicalWars.Game
             _title.OnPreRenderText += CurveTitle;
             var ink = new Color(.095f, .058f, .033f);
             _effect = Label("Effect", 145, EffectTop, 734, EffectHeight, 68, ink);
-            _costResource = Label("Cost resource", 185, 51, 205, 56, 35, Ui.Pale);
-            _costResource.fontStyle = FontStyles.Bold;
-            _costResource.alignment = TextAlignmentOptions.MidlineLeft;
+            _corpseCostPlate = Ui.Image("Corpse cost plate", _root, EffectSprites.Disc,
+                25 * _scale, 62 * _scale, 190 * _scale, 146 * _scale);
+            _corpseCostPlate.color = new Color32(52, 48, 42, 244);
+            _corpseCostIcon = Ui.Image("Corpse cost icon", _root, _art["Board/deathrattle"],
+                44 * _scale, 104 * _scale, 68 * _scale, 68 * _scale);
+            _corpseCostIcon.preserveAspect = true;
+            _corpseCostIcon.color = CorpseCostTint;
             _effect.richText = true;
             _effect.lineSpacing = 0;
             _effect.lineSpacingAdjustment = -14;
             _cost = Number("Cost", 77, 87, 104, 108, 110);
+            _additionalCorpseNumber = Number("Additional corpse cost", 302, 87, 104, 108, 110);
+            _additionalCorpseNumber.color = CorpseCostTint;
             const float combatNumberY = 1350;
             _attack = Number("Attack", 62, combatNumberY, 120, 114, 116);
             _health = Number("Health", 839, combatNumberY, 120, 114, 113);
@@ -107,7 +117,7 @@ namespace MythicalWars.Game
         public void SetCard(string id, CardDefinition card, Sprite artSource)
         {
             var type = card?.Type ?? CardType.Spell;
-            var imported = _art.Find("Illustrations/" + id);
+            var imported = _art.CardIllustration(id);
             var illustration = imported ?? Sprite("art-" + id);
             var portrait = illustration ?? artSource;
             _portrait.texture = portrait != null ? portrait.texture : null;
@@ -123,10 +133,14 @@ namespace MythicalWars.Game
             var cardClass = card?.Class ?? CardClass.Neutral;
             var forestCard = cardClass == CardClass.ForestKeeper;
             var sorcererCard = cardClass == CardClass.Sorcerer;
-            var palette = forestCard || sorcererCard ? "neutral" : Key(cardClass);
-            _ribbon.color = forestCard ? new Color(.55f, .68f, .50f) : sorcererCard ? new Color(.22f, .44f, .72f) : Color.white;
-            _ribbon.sprite = Sprite("ribbon-" + palette);
-            _frame.sprite = Sprite("frame-" + palette);
+            var rogueCard = cardClass == CardClass.Rogue;
+            var palette = forestCard || sorcererCard || rogueCard ? "neutral" : Key(cardClass);
+            _ribbon.color = rogueCard ? Fx.RogueClassColor : forestCard ? new Color(.55f, .68f, .50f) : sorcererCard ? new Color(.22f, .44f, .72f) : Color.white;
+            _ribbon.sprite = Sprite("ribbon-" + palette) ?? Sprite("ribbon");
+            _ribbon.enabled = _ribbon.sprite != null;
+            // A sprite-less Image draws an opaque quad over the portrait.
+            _frame.sprite = Sprite("frame-" + palette) ?? Sprite("frame");
+            _frame.enabled = _frame.sprite != null;
             _frame.material = Fx.CardFrame(Sprite("frame").texture, cardClass);
             switch (type)
             {
@@ -151,21 +165,29 @@ namespace MythicalWars.Game
                 // Keep the full-height figure visible in the guard's oval.
                 _portrait.uvRect = id == "TKN-020"
                     ? new Rect((1 - ratio) / 2, 0, ratio, 1)
-                    : new Rect((1 - width) / 2, (1 - height) / 2, width, height);
+                    // The medic's hairline is close to the source's top edge. Pad with the clamped sky edge.
+                    : id == "NEU-048"
+                        ? new Rect((1 - width) / 2, 1 - height + .10f, width, height)
+                        : new Rect((1 - width) / 2, (1 - height) / 2, width, height);
             }
 
             if (!CardLocalization.TryReadFace(id, out var text))
                 text = (card?.Name ?? id, card?.Ability ?? "", "");
             _title.text = text.Title;
+            _effect.fontSizeMax = CardView.EffectFontSize(id) * _scale;
             _printedEffect = text.Effect;
             _printedCardId = id;
 
             _baseCost = card == null ? 0 : card.CostValue;
             _costsCorpses = card?.CostType == CostType.Corpses;
-            _costResource.text = CardLocalization.Text("Трупы", "Трупы", "Zwłoki", "Corpses");
+            _additionalCorpseCost = card?.AdditionalCorpseCost ?? 0;
+            var corpseShift = _additionalCorpseCost > 0 ? 197 : 0;
+            Ui.Place(_corpseCostPlate.rectTransform, (25 + corpseShift) * _scale, 62 * _scale);
+            Ui.Place(_corpseCostIcon.rectTransform, (44 + corpseShift) * _scale, 104 * _scale);
+            Ui.Place(_cost.rectTransform, (_costsCorpses ? 105 : 77) * _scale, 87 * _scale);
             var legendary = card?.Rarity == CardRarity.Legendary;
             _mana.sprite = Sprite(legendary ? "mana-gold" : "mana-silver");
-            _dragon.enabled = legendary;
+            _dragon.enabled = legendary && !_costsCorpses;
             _rarity.sprite = card?.Rarity != null ? Sprite("rarity-" + Key(card.Rarity.Value)) : null;
             _rarity.enabled = _rarity.sprite != null;
             _attackBadge.enabled = card?.Attack != null;
@@ -212,12 +234,15 @@ namespace MythicalWars.Game
         {
             ShowEffect(card);
             var value = card?.Cost ?? _baseCost;
-            _mana.enabled = _cost.enabled = value.HasValue;
+            _cost.enabled = value.HasValue;
+            _mana.enabled = !_costsCorpses && value.HasValue;
+            _additionalCorpseNumber.enabled = _additionalCorpseCost > 0;
+            _additionalCorpseNumber.text = _additionalCorpseCost > 0 ? _additionalCorpseCost.ToString() : "";
+            _corpseCostPlate.enabled = _corpseCostIcon.enabled =
+                (_costsCorpses && value.HasValue) || _additionalCorpseCost > 0;
             _cost.text = value?.ToString() ?? "";
-            _costResource.enabled = _costsCorpses && value.HasValue;
-            _mana.color = _costsCorpses ? new Color(.80f, .68f, .51f) : Color.white;
             _cost.color = card == null || card.Cost == card.BaseCost
-                ? Color.white
+                ? (_costsCorpses ? (Color)CorpseCostTint : Color.white)
                 : card.Cost < card.BaseCost ? Ui.Green : Ui.Red;
         }
 

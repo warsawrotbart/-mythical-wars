@@ -8,6 +8,7 @@ Shader "MythicalWars/UI Dissolve"
         _Dissolve ("Dissolve", Range(0, 1)) = 0
         _MatteGray ("Matte frame finish", Float) = 0
         _Bronze ("Bronze frame detail", Float) = 0
+        _RogueTint ("Rogue class color", Vector) = (.2862745,.2078431,.1294118,1)
         _FrameReference ("Original card frame", 2D) = "black" {}
         _Silver ("Silver dragon", Float) = 0
         _Embroidery ("Embroidered banner emblem", Float) = 0
@@ -89,6 +90,7 @@ Shader "MythicalWars/UI Dissolve"
             float _Dissolve;
             float _MatteGray;
             float _Bronze;
+            half4 _RogueTint;
             float _Silver;
             float _Embroidery;
             half4 _EdgeColor;
@@ -183,11 +185,14 @@ Shader "MythicalWars/UI Dissolve"
                     half light = dot(frame, half3(.2126, .7152, .0722));
                     // Keep the frame's texture in the midtones without lifting the whole surface.
                     half gray = .24 + .38 * smoothstep(.035, .43, light);
-                    half3 matte = _MatteGray > 2.5
-                        ? lerp(half3(.06, .12, .23), half3(.22, .44, .72), saturate((gray - .24) / .38))
-                        : gray + (_MatteGray > 1.5
-                        ? half3(-.052, .025, -.075)
-                        : half3(.009, .004, -.004));
+                    half tone = saturate((gray - .24) / .38);
+                    half3 matte = _MatteGray > 3.5
+                        ? _RogueTint.rgb * lerp(.55, 1.75, tone)
+                        : _MatteGray > 2.5
+                            ? lerp(half3(.06, .12, .23), half3(.22, .44, .72), tone)
+                            : gray + (_MatteGray > 1.5
+                                ? half3(-.052, .025, -.075)
+                                : half3(.009, .004, -.004));
                     #ifndef UNITY_COLORSPACE_GAMMA
                     matte = GammaToLinearSpace(matte);
                     #endif

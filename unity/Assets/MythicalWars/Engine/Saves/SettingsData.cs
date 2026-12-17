@@ -2,6 +2,7 @@ namespace MythicalWars.Engine.Saves
 {
     public sealed class SettingsData
     {
+        public bool Cinematic { get; set; }
         public bool Fast { get; set; }
         public bool ReducedMotion { get; set; }
         public bool MusicEnabled { get; set; } = true;

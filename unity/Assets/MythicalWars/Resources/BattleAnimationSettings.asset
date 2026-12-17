@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d8c096c5fa6c438f9bcd709a169c61b1, type: 3}
+  m_Name: BattleAnimationSettings
+  m_EditorClassIdentifier:
+  botPause: 0.3
+  drawReveal: 0.28
+  drawHold: 0.12
+  drawTravel: 0.19
+  playTravel: 0.34
+  playHold: 0.31
+  opponentReveal: 1.5
+  attackPrepare: 0.17
+  attackLunge: 0.15
+  attackReturn: 0.26
+  hit: 0.48
+  heal: 0.62
+  buff: 0.51
+  wave: 0.13
+  numbers: 1.1
+  summon: 0.34
+  death: 0.83
+  landing: 0.14
+  heroWindup: 0.12
+  shakeStrength: 0.8
+  opponentScale: 2.1
+  powerFlight: 0.62
+  counselSpread: 0.62
+  counselHold: 1.35
+  lift: 0.36
+  showBeforeSet: 0.42
+  turn: 0.28
+  toSlot: 0.44
+  settle: 0.18
+  anticipation: 0.2
+  pulse: 0.35
+  revealFlight: 0.47
+  readTime: 1.8
+  fade: 0.3
+  activation: 0.7
+  dim: 0.35
+  cardScale: 2.25

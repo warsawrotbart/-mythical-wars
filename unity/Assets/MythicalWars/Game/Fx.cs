@@ -8,6 +8,7 @@ namespace MythicalWars.Game
     internal static class Fx
     {
         private static readonly int MatteGrayId = Shader.PropertyToID("_MatteGray");
+        private static readonly int RogueTintId = Shader.PropertyToID("_RogueTint");
         private static readonly int BronzeId = Shader.PropertyToID("_Bronze");
         private static readonly int FrameReferenceId = Shader.PropertyToID("_FrameReference");
         private static readonly int SilverId = Shader.PropertyToID("_Silver");
@@ -32,6 +33,9 @@ namespace MythicalWars.Game
         private static Material _bronzeFrame;
         private static Material _forestFrame;
         private static Material _sorcererFrame;
+        private static Material _rogueFrame;
+
+        internal static readonly Color32 RogueClassColor = new Color32(0x49, 0x35, 0x21, 0xff);
 
         public static void Use(Shader glow, Shader dissolve)
         {
@@ -46,6 +50,9 @@ namespace MythicalWars.Game
             _forestFrame.SetFloat(MatteGrayId, 2);
             _sorcererFrame = new Material(MatteFrame) { hideFlags = HideFlags.DontSave };
             _sorcererFrame.SetFloat(MatteGrayId, 3);
+            _rogueFrame = new Material(MatteFrame) { hideFlags = HideFlags.DontSave };
+            _rogueFrame.SetFloat(MatteGrayId, 4);
+            _rogueFrame.SetVector(RogueTintId, (Vector4)(Color)RogueClassColor);
             SilverDragon = new Material(dissolve) { hideFlags = HideFlags.DontSave };
             SilverDragon.SetFloat(SilverId, 1);
             Embroidery = new Material(dissolve) { hideFlags = HideFlags.DontSave };
@@ -80,6 +87,7 @@ namespace MythicalWars.Game
             {
                 CardClass.ForestKeeper => _forestFrame,
                 CardClass.Sorcerer => _sorcererFrame,
+                CardClass.Rogue => _rogueFrame,
                 CardClass.Neutral => MatteFrame,
                 _ => _bronzeFrame
             };

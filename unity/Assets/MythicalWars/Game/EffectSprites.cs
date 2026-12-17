@@ -8,11 +8,39 @@ namespace MythicalWars.Game
     {
         private static Sprite _dot;
         private static Sprite _ring;
+        private static Sprite _rope;
+        public static Sprite Rope => _rope != null ? _rope : _rope = Draw(256, 256, point =>
+        {
+            var radius = point.magnitude;
+            var phase = Mathf.Atan2(point.y, point.x) * 54 + (radius - .88f) * 50;
+            var twist = .72f + .28f * Mathf.Cos(phase);
+            return Mathf.Clamp01((.046f - Mathf.Abs(radius - .88f)) * 150) * twist;
+        });
         private static Sprite _line;
         private static Sprite _shade;
         private static Sprite _disc;
+        private static Sprite _gravestone;
         private static Sprite _rim;
         private static Sprite _portraitRim;
+        private static Sprite _venom;
+        private static Sprite _blight;
+
+        public static Sprite Venom => _venom != null ? _venom : _venom = Draw(256, 256, p =>
+        {
+            float angle = Mathf.Atan2(p.y, p.x);
+            float d = p.magnitude - .885f - .013f * Mathf.Sin(13 * angle);
+            float haze = Mathf.Clamp01(1 - Mathf.Abs(d) * 9);
+            return haze * haze + .4f * Mathf.Clamp01(1 - Mathf.Abs(d) * 42);
+        });
+
+        public static Sprite Blight => _blight != null ? _blight : _blight = Draw(256, 256, p =>
+        {
+            float angle = Mathf.Atan2(p.y, p.x);
+            float d = p.magnitude - .765f + .018f * Mathf.Sin(19 * angle + Mathf.Sin(7 * angle));
+            float haze = Mathf.Clamp01(1 - Mathf.Abs(d) * 7);
+            return haze * haze * (.85f + .25f * Mathf.Cos(17 * angle)) +
+                .55f * Mathf.Clamp01(1 - Mathf.Abs(d) * 48);
+        });
         private static Sprite _star;
         private static Sprite _streak;
         private static Sprite _smoke;
@@ -20,6 +48,28 @@ namespace MythicalWars.Game
         private static Sprite _arrowhead;
         private static Sprite _edge;
         private static Sprite _rune;
+        private static Sprite[] _iceDebris;
+
+        // JMO / Cartoon FX 3 Remaster: cfxr debris ice 2x2.
+        // Split the original texture for the existing Canvas renderer; no third-party scripts or shader.
+        internal static Sprite[] IceDebris => _iceDebris ??= LoadIceDebris();
+
+        private static Sprite[] LoadIceDebris()
+        {
+            var atlas = Resources.Load<Texture2D>("IceHitDebris");
+            if (atlas == null)
+                return Array.Empty<Sprite>();
+            var width = atlas.width / 2;
+            var height = atlas.height / 2;
+            var shards = new Sprite[4];
+            for (var i = 0; i < shards.Length; i++)
+            {
+                var cell = new Rect(i % 2 * width, i / 2 * height, width, height);
+                shards[i] = Sprite.Create(atlas, cell, Vector2.one / 2, 100, 0, SpriteMeshType.FullRect);
+                shards[i].hideFlags = HideFlags.DontSave;
+            }
+            return shards;
+        }
 
         public static Sprite Dot => _dot != null ? _dot : _dot = Round(64, distance => Mathf.Pow(1 - distance, 2));
 
@@ -33,6 +83,19 @@ namespace MythicalWars.Game
 
         // A plate under a number.
         public static Sprite Disc => _disc != null ? _disc : _disc = Round(128, distance => Mathf.Clamp01((1 - distance) * 40));
+
+        // Engraved gravestone for the battle HUD, drawn at icon scale.
+        public static Sprite Gravestone => _gravestone != null ? _gravestone : _gravestone = Draw(64, 64, point =>
+        {
+            var x = Mathf.Abs(point.x);
+            var y = point.y;
+            var arch = new Vector2(point.x, Mathf.Max(0, y - .27f)).magnitude;
+            var stone = Mathf.Min(.58f - arch, y + .62f);
+            var foot = Mathf.Min(.76f - x, .13f - Mathf.Abs(y + .65f));
+            var cut = Mathf.Max(Mathf.Min(.068f - x, .29f - Mathf.Abs(y - .08f)),
+                Mathf.Min(.22f - x, .068f - Mathf.Abs(y - .17f)));
+            return Mathf.Clamp01(Mathf.Min(Mathf.Max(stone, foot), -cut) * 28);
+        });
 
         // The border of the plate, lit from above.
         public static Sprite Rim => _rim != null ? _rim : _rim = Draw(128, 128, point =>

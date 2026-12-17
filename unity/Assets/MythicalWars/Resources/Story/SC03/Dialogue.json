@@ -1,0 +1,194 @@
+{
+  "lines": [
+    {
+      "id": "SC03_D001",
+      "order": 1,
+      "speaker": "FATHER",
+      "ru": "Возьми рог, Яромир.",
+      "by": "Вазьмі рог, Ярамір.",
+      "pl": "Weź róg, Jaromirze.",
+      "en": "Take the horn, Yaromir.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D002",
+      "direction": "Отец передаёт Яромиру рог.",
+      "frameId": "home",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D002",
+      "order": 2,
+      "speaker": "YAROMIR",
+      "ru": "Ты же с ним всю службу прошёл.",
+      "by": "Ты ж з ім усю службу прайшоў.",
+      "pl": "Przecież służył ci przez tyle lat.",
+      "en": "You carried it all your years in service.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D003",
+      "direction": "Отец передаёт Яромиру рог.",
+      "frameId": "",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D003",
+      "order": 3,
+      "speaker": "FATHER",
+      "ru": "Теперь твой черёд. Далеко до Полоцка. Есть время передумать.",
+      "by": "Цяпер твая чарга. Далёка да Полацка. Ёсць час перадумаць.",
+      "pl": "Teraz twoja kolej. Do Połocka daleko. Masz czas się rozmyślić.",
+      "en": "Your turn now. It's a long way to Polotsk. Time enough to change your mind.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D004",
+      "direction": "Отец передаёт Яромиру рог.",
+      "frameId": "",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D004",
+      "order": 4,
+      "speaker": "YAROMIR",
+      "ru": "Я решил, отец. Попрошусь в княжескую дружину.",
+      "by": "Я вырашыў, бацька. Папрашуся ў княжацкую дружыну.",
+      "pl": "Zdecydowałem, ojcze. Poproszę o przyjęcie do książęcej drużyny.",
+      "en": "I've made up my mind, Father. I'll ask to join the prince's retinue.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D005",
+      "direction": "Отец передаёт Яромиру рог.",
+      "frameId": "",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D005",
+      "order": 5,
+      "speaker": "FATHER",
+      "ru": "Когда я уходил в первый поход, твой дед стоял вот здесь.",
+      "by": "Калі я ішоў у першы паход, твой дзед стаяў вось тут.",
+      "pl": "Kiedy ruszałem na pierwszą wyprawę, twój dziad stał właśnie tu.",
+      "en": "When I left on my first campaign, your grandfather stood right here.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D006",
+      "direction": "Рука отца на плече сына.",
+      "frameId": "gate",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D006",
+      "order": 6,
+      "speaker": "YAROMIR",
+      "ru": "И что он тебе сказал?",
+      "by": "І што ён табе сказаў?",
+      "pl": "I co ci powiedział?",
+      "en": "What did he say?",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D007",
+      "direction": "Рука отца на плече сына.",
+      "frameId": "",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D007",
+      "order": 7,
+      "speaker": "FATHER",
+      "ru": "«Возвращайся». А я всю дорогу гадал, почему он больше ничего не сказал.",
+      "by": "«Вяртайся». А я ўсю дарогу думаў, чаму ён больш нічога не сказаў.",
+      "pl": "„Wracaj”. Całą drogę myślałem, czemu nie powiedział nic więcej.",
+      "en": "“Come home.” All that way I wondered why that was all he said.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D008",
+      "direction": "Рука отца на плече сына.",
+      "frameId": "",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D008",
+      "order": 8,
+      "speaker": "YAROMIR",
+      "ru": "А теперь знаешь?",
+      "by": "А цяпер ведаеш?",
+      "pl": "A teraz wiesz?",
+      "en": "Do you know now?",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D009",
+      "direction": "Рука отца на плече сына.",
+      "frameId": "",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D009",
+      "order": 9,
+      "speaker": "FATHER",
+      "ru": "Теперь знаю. Возвращайся, сынок.",
+      "by": "Цяпер ведаю. Вяртайся, сынок.",
+      "pl": "Teraz wiem. Wracaj, synu.",
+      "en": "I do. Come home, son.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "SC03_D010",
+      "direction": "Рука отца на плече сына.",
+      "frameId": "",
+      "voiceId": ""
+    },
+    {
+      "id": "SC03_D010",
+      "order": 10,
+      "speaker": "YAROMIR",
+      "ru": "Вернусь, отец.",
+      "by": "Вярнуся, бацька.",
+      "pl": "Wrócę, ojcze.",
+      "en": "I will, Father.",
+      "statuses": [
+        "На проверке",
+        "На проверке",
+        "На проверке",
+        "На проверке"
+      ],
+      "next": "",
+      "direction": "Рука отца на плече сына.",
+      "frameId": "",
+      "voiceId": ""
+    }
+  ]
+}

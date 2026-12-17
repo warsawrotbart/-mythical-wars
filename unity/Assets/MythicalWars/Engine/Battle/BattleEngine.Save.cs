@@ -29,6 +29,7 @@ namespace MythicalWars.Engine.Battle
         };
 
         private static readonly string[] HandFields = { "uid", "cardId", "costAdjustment", "burnTurnsLeft", "burnStartedAt" };
+        private static readonly string[] CaptureFields = { "blockedThroughTurn", "wasResurrected" };
 
         private static readonly string[] MinionFields =
         {
@@ -62,7 +63,7 @@ namespace MythicalWars.Engine.Battle
 
         private static readonly SaveTable<TimedKind> TimedKinds = new SaveTable<TimedKind>(
             ("day", TimedKind.Day), ("night", TimedKind.Night), ("attack", TimedKind.Attack), ("frozen", TimedKind.Frozen),
-            ("zeroAttack", TimedKind.ZeroAttack));
+            ("zeroAttack", TimedKind.ZeroAttack), ("tethered", TimedKind.Tethered));
 
         private static readonly SaveTable<ScheduledKind> ScheduledKinds = new SaveTable<ScheduledKind>(
             ("remove-hp", ScheduledKind.RemoveHealth), ("second-turn", ScheduledKind.SecondTurn));
@@ -74,11 +75,11 @@ namespace MythicalWars.Engine.Battle
         private static readonly SaveTable<CreatureType> CreatureTypes = new SaveTable<CreatureType>(CardVocabulary.CreatureTypes);
         private static readonly SaveTable<CardSubtype> Subtypes = new SaveTable<CardSubtype>(CardVocabulary.Subtypes);
 
-        internal JObject WriteState()
+        internal JObject WriteState(bool includeHistory = true)
         {
             var players = new JArray();
             foreach (var player in _s.PlayerList)
-                players.Add(WritePlayer(player));
+                players.Add(WritePlayer(player, includeHistory));
             var rituals = new JArray();
             foreach (var ritual in _s.RitualList)
                 rituals.Add(new JObject { ["cardId"] = ritual.CardId, ["owner"] = ritual.Owner, ["progress"] = ritual.Progress });
@@ -98,7 +99,7 @@ namespace MythicalWars.Engine.Battle
             foreach (var offer in _s.DiscoveryOffers)
                 offers.Add(new JObject { ["key"] = offer.Key, ["cards"] = Strings(offer.Value) });
             var events = new JArray();
-            foreach (var e in _s.EventList)
+            foreach (var e in includeHistory ? _s.EventList : Enumerable.Empty<BattleEvent>())
                 events.Add(new JObject
                 {
                     ["id"] = e.Id,
@@ -128,28 +129,37 @@ namespace MythicalWars.Engine.Battle
                 ["rituals"] = rituals,
                 ["scheduled"] = scheduled,
                 ["discoveryOffers"] = offers,
-                ["logs"] = Strings(_s.LogList),
+                ["logs"] = includeHistory ? Strings(_s.LogList) : new JArray(),
                 ["events"] = events
             };
         }
 
-        private static JObject WritePlayer(PlayerState p)
+        private static JObject WritePlayer(PlayerState p, bool includeHistory)
         {
             var hand = new JArray();
             foreach (var card in p.HandList)
-                hand.Add(new JObject
+            {
+                var item = new JObject
                 {
                     ["uid"] = card.Uid,
                     ["cardId"] = card.CardId,
                     ["costAdjustment"] = card.CostAdjustment,
                     ["burnTurnsLeft"] = SaveJson.Value(card.BurnTurnsLeft),
                     ["burnStartedAt"] = card.BurnStartedAt
-                });
+                };
+                if (card.BlockedThroughTurn.HasValue || card.WasResurrected)
+                    item["khapunCapture"] = new JObject
+                    {
+                        ["blockedThroughTurn"] = SaveJson.Value(card.BlockedThroughTurn),
+                        ["wasResurrected"] = card.WasResurrected
+                    };
+                hand.Add(item);
+            }
             var board = new JArray();
             foreach (var minion in p.BoardList)
                 board.Add(WriteMinion(minion));
             var discarded = new JArray();
-            foreach (var card in p.DiscardedList)
+            foreach (var card in includeHistory ? p.DiscardedList : System.Array.Empty<DiscardedCard>().AsEnumerable())
                 discarded.Add(new JObject
                 {
                     ["cardId"] = card.CardId,
@@ -164,6 +174,7 @@ namespace MythicalWars.Engine.Battle
                     ["cardId"] = grave.CardId,
                     ["name"] = SaveJson.Value(grave.Name),
                     ["token"] = grave.Token,
+                    ["summonedWithCorpses"] = grave.SummonedWithCorpses,
                     ["turn"] = grave.Turn,
                     ["hour"] = grave.Hour,
                     ["attack"] = grave.Attack,
@@ -171,7 +182,7 @@ namespace MythicalWars.Engine.Battle
                     ["deathId"] = SaveJson.Value(grave.DeathId)
                 });
             var history = new JArray();
-            foreach (var entry in p.GraveyardHistoryList)
+            foreach (var entry in includeHistory ? p.GraveyardHistoryList : System.Array.Empty<GraveHistoryEntry>().AsEnumerable())
                 history.Add(new JObject
                 {
                     ["eventId"] = SaveJson.Value(entry.EventId),
@@ -185,7 +196,7 @@ namespace MythicalWars.Engine.Battle
                     ["source"] = SaveJson.Value(entry.Source)
                 });
             var ledger = new JArray();
-            foreach (var entry in p.CorpseLedgerList)
+            foreach (var entry in includeHistory ? p.CorpseLedgerList : System.Array.Empty<CorpseEntry>().AsEnumerable())
                 ledger.Add(new JObject
                 {
                     ["eventId"] = SaveJson.Value(entry.EventId),
@@ -205,6 +216,8 @@ namespace MythicalWars.Engine.Battle
                 ["armor"] = p.Armor,
                 ["heroPowerUsed"] = p.HeroPowerUsed,
                 ["heroAttacked"] = p.HeroAttacked,
+                ["heroImmune"] = p.HeroImmune,
+                ["permanentHeroAttack"] = p.PermanentHeroAttack,
                 ["temporaryHeroAttack"] = p.TemporaryHeroAttack,
                 ["forestIgnoresTaunt"] = p.ForestIgnoresTaunt,
                 ["heroProtectedFromAttacks"] = p.HeroProtectedFromAttacks,
@@ -218,6 +231,7 @@ namespace MythicalWars.Engine.Battle
                 ["nextSpellDiscount"] = p.NextSpellDiscount,
                 ["enemySpellTax"] = p.EnemySpellTax,
                 ["turnAttackReduction"] = p.TurnAttackReduction,
+                ["torchlight"] = p.Torchlight,
                 ["nextTurnAttackReduction"] = p.NextTurnAttackReduction,
                 ["deck"] = Strings(p.DeckList),
                 ["traps"] = Strings(p.Traps),
@@ -279,6 +293,7 @@ namespace MythicalWars.Engine.Battle
                 ["unsupported"] = m.Unsupported,
                 ["token"] = m.Token,
                 ["summonedWithCorpses"] = m.SummonedWithCorpses,
+                ["wasResurrected"] = m.WasResurrected,
                 ["auraHealth"] = m.AuraHealth,
                 ["summonedTurn"] = m.SummonedTurn,
                 ["healTriggeredTurn"] = m.HealTriggeredTurn,
@@ -321,6 +336,10 @@ namespace MythicalWars.Engine.Battle
                     throw SaveJson.Error(where, $"repeated card \"{id}\"");
                 s.CardTable.Add(id, card);
             }
+            // Saves made before the seven lessons did not include these generated cards.
+            foreach (var id in FatherLessons)
+                if (engine._tokens.TryGetValue(id, out var lesson))
+                    s.CardTable[id] = lesson;
             s.Serial = SaveJson.Number(state, path, "serial", 0, MaxInt);
             s.GraveSerial = SaveJson.Number(state, path, "graveSerial", 0, MaxInt);
             s.EventSerial = SaveJson.Number(state, path, "eventSerial", 0, MaxInt);
@@ -454,7 +473,7 @@ namespace MythicalWars.Engine.Battle
 
         private static PlayerState ReadPlayer(BattleState s, JObject item, string path)
         {
-            var fields = PlayerFields.Concat(new[] { "traps", "frozenThroughTurn", "spellHistory", "lakeMist" }.Where(name => item[name] != null)).ToArray();
+            var fields = PlayerFields.Concat(new[] { "traps", "frozenThroughTurn", "spellHistory", "lakeMist", "permanentHeroAttack", "heroImmune", "torchlight" }.Where(name => item[name] != null)).ToArray();
             SaveJson.CheckFields(item, path, fields, "temporaryHeroAttack");
             var classId = SaveJson.Id(item, path, "classId");
             if (!CardVocabulary.Classes.TryGetValue(classId, out var playerClass))
@@ -471,10 +490,13 @@ namespace MythicalWars.Engine.Battle
                 HeroPowerUsed = SaveJson.Flag(item, path, "heroPowerUsed"),
                 HeroAttacked = SaveJson.Flag(item, path, "heroAttacked"),
                 LakeMist = item["lakeMist"] != null && SaveJson.Flag(item, path, "lakeMist"),
+                Torchlight = item["torchlight"] != null && SaveJson.Flag(item, path, "torchlight"),
                 FrozenThroughTurn = item["frozenThroughTurn"] == null ? null : SaveJson.NullableNumber(item, path, "frozenThroughTurn", 0, MaxInt),
                 ForestIgnoresTaunt = item["forestIgnoresTaunt"] != null && SaveJson.Flag(item, path, "forestIgnoresTaunt"),
                 HeroProtectedFromAttacks = item["heroProtectedFromAttacks"] != null && SaveJson.Flag(item, path, "heroProtectedFromAttacks"),
-                TemporaryHeroAttack = item["temporaryHeroAttack"] == null ? 0 : SaveJson.Number(item, path, "temporaryHeroAttack", 0, 1),
+                HeroImmune = item["heroImmune"] != null && SaveJson.Flag(item, path, "heroImmune"),
+                PermanentHeroAttack = item["permanentHeroAttack"] == null ? 0 : SaveJson.Number(item, path, "permanentHeroAttack", 0, MaxInt),
+                TemporaryHeroAttack = item["temporaryHeroAttack"] == null ? 0 : SaveJson.Number(item, path, "temporaryHeroAttack", 0, MaxInt),
                 MaxMana = SaveJson.Number(item, path, "maxMana", MinInt, MaxInt),
                 Mana = SaveJson.Number(item, path, "mana", MinInt, MaxInt),
                 Corpses = SaveJson.Number(item, path, "corpses", MinInt, MaxInt),
@@ -520,13 +542,17 @@ namespace MythicalWars.Engine.Battle
             for (var i = 0; i < hand.Count; i++)
             {
                 var where = SaveJson.Index(path + ".hand", i);
-                var card = Entry(hand[i], where, HandFields);
+                var card = Entry(hand[i], where, HandFields, "khapunCapture");
+                var capturePath = where + ".khapunCapture";
+                var capture = card["khapunCapture"] == null ? null : Entry(card["khapunCapture"], capturePath, CaptureFields);
                 var uid = SaveJson.Id(card, where, "uid");
                 var cardId = CardRef(s, card, where, "cardId", true);
                 player.HandList.Add(new HandCard(uid, cardId, SaveJson.Number(card, where, "costAdjustment", MinInt, MaxInt))
                 {
                     BurnTurnsLeft = SaveJson.NullableNumber(card, where, "burnTurnsLeft", MinInt, MaxInt),
-                    BurnStartedAt = SaveJson.Number(card, where, "burnStartedAt", MinInt, MaxInt)
+                    BurnStartedAt = SaveJson.Number(card, where, "burnStartedAt", MinInt, MaxInt),
+                    BlockedThroughTurn = capture == null ? null : SaveJson.NullableNumber(capture, capturePath, "blockedThroughTurn", MinInt, MaxInt),
+                    WasResurrected = capture != null && SaveJson.Flag(capture, capturePath, "wasResurrected")
                 });
             }
 
@@ -534,7 +560,7 @@ namespace MythicalWars.Engine.Battle
             for (var i = 0; i < board.Count; i++)
             {
                 var where = SaveJson.Index(path + ".board", i);
-                player.BoardList.Add(ReadMinion(s, Entry(board[i], where, MinionFields), where));
+                player.BoardList.Add(ReadMinion(s, Entry(board[i], where, MinionFields, "wasResurrected"), where));
             }
 
             var weapon = SaveJson.NullableObject(item, path, "weapon");
@@ -566,13 +592,16 @@ namespace MythicalWars.Engine.Battle
             for (var i = 0; i < graveyard.Count; i++)
             {
                 var where = SaveJson.Index(path + ".graveyard", i);
-                var entry = Entry(graveyard[i], where, GraveFields);
+                var entry = Entry(graveyard[i], where, GraveFields, "summonedWithCorpses");
                 player.GraveyardList.Add(new GraveEntry
                 {
                     Uid = SaveJson.NullableText(entry, where, "uid"),
                     CardId = CardRef(s, entry, where, "cardId"),
                     Name = SaveJson.NullableText(entry, where, "name"),
                     Token = SaveJson.Flag(entry, where, "token"),
+                    SummonedWithCorpses = entry["summonedWithCorpses"] != null
+                        ? SaveJson.Flag(entry, where, "summonedWithCorpses")
+                        : s.Card(SaveJson.NullableText(entry, where, "cardId"))?.CostType == CostType.Corpses,
                     Turn = SaveJson.Number(entry, where, "turn", MinInt, MaxInt),
                     Hour = SaveJson.Number(entry, where, "hour", 0, 23),
                     Attack = SaveJson.Number(entry, where, "attack", MinInt, MaxInt),
@@ -644,6 +673,7 @@ namespace MythicalWars.Engine.Battle
                 Unsupported = SaveJson.Flag(item, path, "unsupported"),
                 Token = SaveJson.Flag(item, path, "token"),
                 SummonedWithCorpses = SaveJson.Flag(item, path, "summonedWithCorpses"),
+                WasResurrected = item["wasResurrected"] != null && SaveJson.Flag(item, path, "wasResurrected"),
                 AuraHealth = SaveJson.Number(item, path, "auraHealth", MinInt, MaxInt),
                 SummonedTurn = SaveJson.Number(item, path, "summonedTurn", MinInt, MaxInt),
                 HealTriggeredTurn = SaveJson.Number(item, path, "healTriggeredTurn", MinInt, MaxInt),
@@ -671,17 +701,17 @@ namespace MythicalWars.Engine.Battle
                     var where = SaveJson.Index(path + ".swallowed", index);
                     var entry = Entry(swallowed[index], where, new[] { "owner", "minion" });
                     var owner = SaveJson.Number(entry, where, "owner", 0, 1);
-                    var creature = ReadMinion(s, Entry(entry["minion"], where + ".minion", MinionFields), where + ".minion");
+                    var creature = ReadMinion(s, Entry(entry["minion"], where + ".minion", MinionFields, "wasResurrected"), where + ".minion");
                     minion.Swallowed.Add((owner, creature));
                 }
             }
             return minion;
         }
 
-        private static JObject Entry(JToken token, string path, string[] fields)
+        private static JObject Entry(JToken token, string path, string[] fields, string optionalField = null)
         {
             var item = SaveJson.ObjectItem(token, path);
-            SaveJson.CheckFields(item, path, fields);
+            SaveJson.CheckFields(item, path, fields, optionalField);
             return item;
         }
 

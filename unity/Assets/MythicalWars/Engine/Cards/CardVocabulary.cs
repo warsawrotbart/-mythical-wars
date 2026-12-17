@@ -18,7 +18,8 @@ namespace MythicalWars.Engine.Cards
         Necromancer,
         Neutral,
         ForestKeeper,
-        Sorcerer
+        Sorcerer,
+        Rogue
     }
 
     public enum CardRarity
@@ -81,7 +82,7 @@ namespace MythicalWars.Engine.Cards
         Beast,
         Kasna,
         Shadow,
-        Wolf, Bear, Plant
+        Wolf, Bear, Plant, Bandit
     }
 
     public enum SpellSchool
@@ -119,7 +120,8 @@ namespace MythicalWars.Engine.Cards
             ("Некромант", CardClass.Necromancer),
             ("Нейтральная", CardClass.Neutral),
             ("Хранитель леса", CardClass.ForestKeeper),
-            ("Чародей", CardClass.Sorcerer));
+            ("Чародей", CardClass.Sorcerer),
+            ("Разбойник", CardClass.Rogue));
 
         internal static readonly IReadOnlyDictionary<string, CardRarity> Rarities = Table(
             ("common", CardRarity.Common),
@@ -172,7 +174,8 @@ namespace MythicalWars.Engine.Cards
             ("Звер", CardSubtype.Beast),
             ("Касны", CardSubtype.Kasna),
             ("Цень", CardSubtype.Shadow),
-            ("Воўк", CardSubtype.Wolf), ("Мядзведзь", CardSubtype.Bear), ("Расліна", CardSubtype.Plant));
+            ("Воўк", CardSubtype.Wolf), ("Мядзведзь", CardSubtype.Bear), ("Расліна", CardSubtype.Plant),
+            ("Разбойнік", CardSubtype.Bandit));
 
         internal static readonly IReadOnlyDictionary<string, SpellSchool> Schools = Table(
             ("", SpellSchool.None),

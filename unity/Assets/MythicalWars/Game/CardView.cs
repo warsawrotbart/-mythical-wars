@@ -27,6 +27,12 @@ namespace MythicalWars.Game
         private Image _burn;
         private TextMeshProUGUI _burnTurns;
         private Image _costGem;
+        private Image _corpseCostIcon;
+        private int? _legacyCorpseCost;
+        private int _additionalCorpseCost;
+        private int? _mixedManaCost;
+        private Image _additionalCorpsePlate;
+        private TextMeshProUGUI _additionalCorpseNumber;
         private TextMeshProUGUI _cost;
         private Material _burning;
         private Vector2? _place;
@@ -37,7 +43,7 @@ namespace MythicalWars.Game
         public RectTransform Rect { get; private set; }
         public PointerRelay Pointer { get; private set; }
 
-        public static CardView Create(Transform parent, BattleArt art, string cardId, string uid, float width = Width)
+        public static CardView Create(Transform parent, BattleArt art, string cardId, string uid, float width = Width, Sprite back = null)
         {
             var scale = width / Width;
             var rect = Ui.Rect("Card " + cardId, parent, 0, 0, width, Height * scale);
@@ -61,8 +67,20 @@ namespace MythicalWars.Game
             view._burnTurns.enabled = false;
             view._costGem = Ui.Image("Cost", rect, art["Board/cost"], -7 * scale, -6 * scale, 58 * scale, 60 * scale);
             view._cost = Ui.Number("CostValue", rect, "", 40 * scale, -18 * scale, -4 * scale, 80 * scale, 56 * scale);
+            view._corpseCostIcon = Ui.Image("Corpse cost icon", rect, art["Board/deathrattle"],
+                1 * scale, 14 * scale, 22 * scale, 22 * scale);
+            view._corpseCostIcon.preserveAspect = true;
+            view._corpseCostIcon.color = LayeredCardFace.CorpseCostTint;
+            view._corpseCostIcon.enabled = false;
+            view._additionalCorpsePlate = Ui.Image("Additional corpse plate", rect, EffectSprites.Disc,
+                44 * scale, 4 * scale, 55 * scale, 43 * scale);
+            view._additionalCorpsePlate.color = new Color32(52, 48, 42, 244);
+            view._additionalCorpsePlate.transform.SetSiblingIndex(view._corpseCostIcon.transform.GetSiblingIndex());
+            view._additionalCorpseNumber = Ui.Number("Additional corpse cost", rect, "", 26 * scale,
+                64 * scale, 4 * scale, 36 * scale, 40 * scale, LayeredCardFace.CorpseCostTint);
             view._costGem.enabled = false;
-            view._back = Ui.Image("Back", rect, art["Board/card_back"], 0, 0, width, Height * scale);
+            view._back = Ui.Image("Back", rect, back ?? art["Board/card_back"], 0, 0, width, Height * scale);
+            view._back.preserveAspect = back != null;
             view._back.enabled = false;
             view.RefreshFace();
             CardLocalization.LanguageChanged += view.RefreshFace;
@@ -91,11 +109,17 @@ namespace MythicalWars.Game
             return label;
         }
 
+        internal static float EffectFontSize(string id) => id == "NCR-027" ? 58 : 68;
+
         private void RefreshFace()
         {
             var id = CardId == BattleEngine.CoinId ? "SYS-001" : CardId;
+            _effect.fontSizeMax = EffectFontSize(id) * Rect.rect.width / 1024f;
             var card = _art.Card(id);
-            var illustration = _art.Find("Illustrations/" + id);
+            _legacyCorpseCost = card?.CostType == CostType.Corpses ? card.CostValue : null;
+            _additionalCorpseCost = card?.AdditionalCorpseCost ?? 0;
+            _mixedManaCost = _additionalCorpseCost > 0 ? card.CostValue : null;
+            var illustration = _art.CardIllustration(id);
             var artSource = illustration ?? (card?.Type == CardType.Creature ? _art.Portrait(id) : _art.Find("CardTemplates/" + id));
             var hasFace = id != null && _art.Face(id) != null;
             _layered = (card != null || id == "SYS-001") &&
@@ -128,9 +152,9 @@ namespace MythicalWars.Game
                 _layers.ShowCost(card);
             else
                 ShowLegacyEffect();
-            _cost.text = card != null && !_layered ? card.Cost.ToString() : "";
+
             RefreshVisibility();
-            _cost.color = card == null || card.Cost == card.BaseCost ? Color.white : card.Cost < card.BaseCost ? Ui.Green : Ui.Red;
+
             _burnTurns.text = card?.BurnTurnsLeft?.ToString() ?? "";
             if (card == null)
                 Glow(null);
@@ -157,11 +181,34 @@ namespace MythicalWars.Game
             _burn.enabled = _burnTurns.enabled = !_faceDown && _snapshot?.CardId == CardId && _snapshot?.Burns == true;
             var legacy = !_faceDown && !_layered;
             _face.enabled = _title.enabled = _effect.enabled = legacy;
-            _costGem.enabled = _cost.enabled = legacy && _snapshot != null && _snapshot.CardId == CardId;
+            var snapshot = _snapshot?.CardId == CardId ? _snapshot : null;
+            var corpse = _legacyCorpseCost.HasValue;
+            var showCost = legacy && (snapshot != null || corpse || _mixedManaCost.HasValue);
+            var cost = snapshot?.Cost ?? _legacyCorpseCost ?? _mixedManaCost;
+            _costGem.enabled = _cost.enabled = showCost;
+            var additional = legacy && _additionalCorpseCost > 0;
+            var iconScale = Rect.rect.width / Width;
+            Ui.Place(_corpseCostIcon.rectTransform, (additional ? 49 : 1) * iconScale, 14 * iconScale);
+            _corpseCostIcon.enabled = showCost && corpse || additional;
+            _additionalCorpsePlate.enabled = _additionalCorpseNumber.enabled = additional;
+            _additionalCorpseNumber.text = additional ? _additionalCorpseCost.ToString() : "";
+            if (showCost)
+            {
+                var scale = Rect.rect.width / Width;
+                _costGem.sprite = corpse ? EffectSprites.Disc : _art["Board/cost"];
+                _costGem.color = corpse ? new Color32(52, 48, 42, 244) : Color.white;
+                Ui.Place(_cost.rectTransform, (corpse ? -2 : -18) * scale, -4 * scale);
+                _cost.text = cost?.ToString() ?? "";
+                _cost.color = snapshot != null && snapshot.Cost != snapshot.BaseCost
+                    ? snapshot.Cost < snapshot.BaseCost ? Ui.Green : Ui.Red
+                    : corpse ? (Color)LayeredCardFace.CorpseCostTint : Color.white;
+            }
             _layers?.SetVisible(!_faceDown && _layered);
             _burn.transform.SetAsLastSibling();
             _burnTurns.transform.SetAsLastSibling();
         }
+
+        internal Vector3 LayoutScale { get; set; } = Vector3.one;
 
         // Does nothing when the card already goes there.
         public void MoveTo(Vector2 position, float angle)
@@ -176,8 +223,8 @@ namespace MythicalWars.Game
                 Rect.localRotation = rotation;
             else
                 Tween.LocalRotation(Rect, rotation, Motion.Layout, Ease.OutCubic);
-            if (Rect.localScale != Vector3.one)
-                Rect.localScale = Vector3.one;
+            if (Rect.localScale != LayoutScale)
+                Rect.localScale = LayoutScale;
         }
 
         // The card follows the pointer and leans to the side it goes.

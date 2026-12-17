@@ -27,7 +27,7 @@ namespace MythicalWars.Engine.Battle
 
         private void Record(BattleStepKind kind, int owner, string uid = null, string cardId = null, Target target = null, int amount = 0,
             string source = null, IReadOnlyList<Target> dead = null, DamageVisual damageVisual = DamageVisual.Default,
-            CardSnapshot playedCard = null)
+            CardSnapshot playedCard = null, Target declaredTarget = null)
         {
             if (!RecordsSteps)
                 return;
@@ -38,6 +38,7 @@ namespace MythicalWars.Engine.Battle
                 Uid = uid,
                 CardId = cardId,
                 Target = target,
+                DeclaredTarget = declaredTarget,
                 Amount = amount,
                 DamageVisual = damageVisual,
                 PlayedCard = playedCard,
@@ -114,6 +115,8 @@ namespace MythicalWars.Engine.Battle
                 HeroProtectedFromAttacks = player.HeroProtectedFromAttacks,
                 PowerUsed = power.Used,
                 HeroAttacked = player.HeroAttacked,
+                HeroImmune = player.HeroImmune,
+                PermanentHeroAttack = player.PermanentHeroAttack,
                 TemporaryHeroAttack = player.TemporaryHeroAttack,
                 WeaponCardId = player.Weapon?.CardId,
                 WeaponAttack = player.Weapon?.Attack ?? 0,
@@ -161,8 +164,10 @@ namespace MythicalWars.Engine.Battle
                 Affinity = minion.Affinity,
                 Vulnerable = IncomingMultiplier(minion) > 1,
                 Taunt = IsTaunting(minion),
-                Stealth = minion.Stealth,
+                Stealth = IsStealthed(minion),
                 Frozen = minion.Has(TimedKind.Frozen),
+                Legendary = card?.Rarity == MythicalWars.Engine.Cards.CardRarity.Legendary,
+                Tethered = minion.Has(TimedKind.Tethered),
                 Infected = minion.Infected,
                 EndOfTurn = !minion.Silenced && minion.CardId is "ARC-017" or "CHR-045" or "KNZ-023"
                     or "NEU-006" or "NEU-031" or "NEU-037" or "NEU-040" or "NEU-041" or "CHR-035",

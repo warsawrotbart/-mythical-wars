@@ -19,21 +19,35 @@ namespace MythicalWars.Game
         private float _nextPicture = Hold;
         private int _shown;
 
-        public static void Create(RectTransform stage, BattleArt art)
+        public static void Create(RectTransform stage, BattleArt art, bool menu = false)
         {
             Ui.Panel("Black", stage, null, new Color32(10, 9, 9, 255), 0, 0, Ui.Width, Ui.Height);
             var backdrop = Ui.Rect("Backdrop", stage, 0, 0, Ui.Width, Ui.Height).gameObject.AddComponent<Backdrop>();
             backdrop._shown = _first++ % Pictures.Length;
             for (var i = 0; i < Pictures.Length; i++)
             {
-                var image = Ui.Image(Pictures[i], backdrop.transform, art[Pictures[i]], 760, -40, 1160, 1160);
+                var image = Ui.Image(Pictures[i], backdrop.transform, art[Pictures[i]], menu ? 557 : 760, menu ? -181 : -40, menu ? 1555 : 1160, menu ? 1555 : 1160);
                 image.color = new Color(1, 1, 1, i == backdrop._shown ? 1 : 0);
                 backdrop._images[i] = image;
                 if (!GameSettings.ReducedMotion)
                     Tween.Scale(image.rectTransform, 1.07f, 18, Ease.InOutSine, -1, CycleMode.Yoyo, useUnscaledTime: true);
             }
-            Ui.Panel("Left", stage, null, new Color32(10, 9, 9, 255), 0, 0, 770, Ui.Height);
-            Ui.Panel("Shade", stage, EffectSprites.Shade, new Color32(10, 9, 9, 255), 760, 0, 620, Ui.Height);
+            if (menu)
+            {
+                Ui.Panel("Left", stage, null, new Color32(10, 9, 9, 255), 0, 0, 560, Ui.Height);
+                Ui.Panel("Shade", stage, EffectSprites.Shade, new Color32(10, 9, 9, 255), 559, 0, 360, Ui.Height);
+                if (!GameSettings.ReducedMotion)
+                {
+                    var group = backdrop.gameObject.AddComponent<CanvasGroup>();
+                    group.alpha = 0;
+                    Tween.Alpha(group, 1, 1.1f, useUnscaledTime: true);
+                }
+            }
+            else
+            {
+                Ui.Panel("Left", stage, null, new Color32(10, 9, 9, 255), 0, 0, 770, Ui.Height);
+                Ui.Panel("Shade", stage, EffectSprites.Shade, new Color32(10, 9, 9, 255), 760, 0, 620, Ui.Height);
+            }
             backdrop._sparks = SparkLayer.Create(stage);
         }
 

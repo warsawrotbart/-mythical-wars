@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -52,9 +53,11 @@ namespace MythicalWars.Game.Tests
             Sound.Use(_bank, _host.transform);
 
             var sources = _host.GetComponentsInChildren<AudioSource>();
-            Assert.That(sources, Has.Length.EqualTo(Sound.BattleVoices + Sound.UiVoices));
+            Assert.That(sources, Has.Length.EqualTo(Sound.BattleVoices + Sound.UiVoices + 1));
             Assert.That(sources, Has.All.Matches<AudioSource>(source => !source.playOnAwake && source.spatialBlend == 0));
-            Assert.That(sources, Has.Exactly(Sound.UiVoices).Matches<AudioSource>(source => source.ignoreListenerPause));
+            Assert.That(sources, Has.Exactly(1).Matches<AudioSource>(source => source.loop));
+            Assert.That(sources.Single(source => source.loop).ignoreListenerPause, Is.True);
+            Assert.That(sources.Where(source => !source.loop), Has.Exactly(Sound.UiVoices).Matches<AudioSource>(source => source.ignoreListenerPause));
         }
     }
 }

@@ -14,13 +14,36 @@ namespace MythicalWars.Engine.Tests
     {
         private static readonly string[] Extra = { "Нейтральная", "" };
 
+        private static readonly string[] ForestKeeperCats = { "NEU-020", "NEU-021", "NEU-023" };
         private CardData _data;
+        private CardData _archivedWebData;
         private JObject _cases;
 
         [OneTimeSetUp]
         public void Load()
         {
-            _data = CardData.Parse(AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/MythicalWars/Data/card-data.json").text);
+            var catalog = AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/MythicalWars/Data/card-data.json").text;
+            _data = CardData.Parse(catalog);
+            // The preserved web fixture predates the class reassignment of these three cards.
+            var archivedWebCatalog = JObject.Parse(catalog);
+            foreach (var card in archivedWebCatalog["cards"])
+            {
+                if (ForestKeeperCats.Contains((string)card["cardId"]))
+                    card["classId"] = "Нейтральная";
+                if ((string)card["cardId"] == "NCR-013")
+                    card["name"] = "ЗАКЛАДНЫ НЯБОЖЧЫК";
+                if ((string)card["cardId"] == "NEU-028")
+                    card["name"] = "ВОГНЕННЫ ЦМОК";
+                if ((string)card["cardId"] == "NEU-036")
+                {
+                    // The original web fixture predates the approved Bialun balance.
+                    card["costValue"] = 3;
+                    card["health"] = 4;
+                    card["rarityId"] = "rare";
+                    card["maxCopies"] = 2;
+                }
+            }
+            _archivedWebData = CardData.Parse(archivedWebCatalog.ToString(Newtonsoft.Json.Formatting.None));
             _cases = JObject.Parse(File.ReadAllText(Path.Combine(Application.dataPath, "../TestData/deck_rules_regression.json")));
         }
 
@@ -74,7 +97,7 @@ namespace MythicalWars.Engine.Tests
             var failures = new List<string>();
             foreach (var item in checks)
             {
-                var check = DeckRules.Check((string)item["classId"], Counts(item), _data);
+                var check = DeckRules.Check((string)item["classId"], Counts(item), _archivedWebData);
                 var name = (string)item["name"];
                 if (check.Ok != (bool)item["ok"])
                     failures.Add($"{name}: ok {check.Ok}, web {item["ok"]}");
@@ -84,6 +107,16 @@ namespace MythicalWars.Engine.Tests
                 Compare(failures, name, "warnings", check.Warnings, item["warnings"]);
             }
             Assert.That(failures, Is.Empty);
+        }
+
+        [TestCase("NEU-020")]
+        [TestCase("NEU-021")]
+        [TestCase("NEU-023")]
+        public void FormerNeutralCatsAreAvailableOnlyToForestKeeper(string id)
+        {
+            var card = _data.CardsById[id];
+            Assert.That(DeckRules.Classes.Where(cls => DeckRules.AllowedForClass(card, cls)),
+                Is.EqualTo(new[] { "Хранитель леса" }));
         }
 
         [Test]
@@ -105,7 +138,7 @@ namespace MythicalWars.Engine.Tests
             var failures = new List<string>();
             foreach (var item in adds)
             {
-                var reason = DeckRules.AddRefusal((string)item["classId"], Counts(item), (string)item["cardId"], _data);
+                var reason = DeckRules.AddRefusal((string)item["classId"], Counts(item), (string)item["cardId"], _archivedWebData);
                 if (reason != (string)item["reason"])
                     failures.Add($"{item["name"]}: «{reason}», web «{item["reason"]}»");
             }
